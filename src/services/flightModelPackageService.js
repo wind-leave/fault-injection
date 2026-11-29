@@ -1,5 +1,20 @@
+// 模块定位：src/services/flightModelPackageService.js。
+// 公开接口：FLIGHT_MODEL_SCHEMA_VERSION、FLIGHT_MODEL_PACKAGE_TYPE、validateFlightModelPackage、createFlightModelPackageDescriptor、applyFlightModelPackage、buildFlightModelPackage、exportFlightModelPackage。
+// 依赖入口：../composables/useWorkbenchState.js、./workbenchSnapshotService.js、./modelStore.js、./faultBindingRuntimeService.js、./simulationInterfaceLockService.js、./componentRegistry.js。
+/**
+ * 飞行模型结构定义版本（FLIGHT_MODEL_SCHEMA_VERSION）。
+ * 初始值：1。
+ */
 export const FLIGHT_MODEL_SCHEMA_VERSION = 1;
+/**
+ * 支持的飞行模型结构定义VERSIONS（SUPPORTED_FLIGHT_MODEL_SCHEMA_VERSIONS）。
+ * 初始值：new Set([FLIGHT_MODEL_SCHEMA_VERSION, '2.0'])。
+ */
 const SUPPORTED_FLIGHT_MODEL_SCHEMA_VERSIONS = new Set([FLIGHT_MODEL_SCHEMA_VERSION, '2.0']);
+/**
+ * 飞行模型包类型（FLIGHT_MODEL_PACKAGE_TYPE）。
+ * 初始值：'flight-control-model'。
+ */
 export const FLIGHT_MODEL_PACKAGE_TYPE = 'flight-control-model';
 
 import { createSimulationBlockPythonBinding } from '../composables/useWorkbenchState.js';
@@ -14,10 +29,20 @@ import { restoreFaultBindingsFromInstances } from './faultBindingRuntimeService.
 import { lockSimulationInterfaces } from './simulationInterfaceLockService.js';
 import { COMPONENT_REGISTRY } from './componentRegistry.js';
 
+/**
+ * 复制（clone）。
+ * @param value 值。
+ * 返回路径：JSON.parse(JSON.stringify(value))。
+ */
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+/**
+ * 规范化模块（normalizeModule）。
+ * @param module 模块。
+ * 返回字段：moduleId（module标识）、fileName（文件名称）、entryFunction（条目Function）、category（category）、sourcePackageId（源包标识）、sourcePackageName（源包名称）、parsedInterface（parsedInterface）。
+ */
 function normalizeModule(module) {
   const safeModule = clone(module ?? {});
 
@@ -32,6 +57,11 @@ function normalizeModule(module) {
   };
 }
 
+/**
+ * 创建模块注册表（createModuleRegistry）。
+ * @param pythonModules Python模块集合。
+ * 返回路径：registry。
+ */
 function createModuleRegistry(pythonModules) {
   const registry = new Map();
 
@@ -50,9 +80,21 @@ function createModuleRegistry(pythonModules) {
   return registry;
 }
 
+/**
+ * 收集快照节点集合（collectSnapshotNodes）。
+ * @param snapshot 快照。
+ * 返回路径：nodes。
+ * 分支条件：isPlainObject(snapshot?.canvases)；满足时进入对应处理路径。
+ */
 function collectSnapshotNodes(snapshot) {
   const nodes = [];
   const seenNodeIds = new Set();
+  /**
+   * 追加节点集合（appendNodes）。
+   * @param items 项集合。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 分支条件：!Array.isArray(items)；满足时进入对应处理路径。
+   */
   const appendNodes = (items) => {
     if (!Array.isArray(items)) {
       return;
@@ -87,9 +129,21 @@ function collectSnapshotNodes(snapshot) {
   return nodes;
 }
 
+/**
+ * 收集快照连线集合（collectSnapshotEdges）。
+ * @param snapshot 快照。
+ * 返回路径：edges。
+ * 分支条件：isPlainObject(snapshot?.canvases)；满足时进入对应处理路径。
+ */
 function collectSnapshotEdges(snapshot) {
   const edges = [];
   const seenEdgeIds = new Set();
+  /**
+   * 追加连线集合（appendEdges）。
+   * @param items 项集合。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 分支条件：!Array.isArray(items)；满足时进入对应处理路径。
+   */
   const appendEdges = (items) => {
     if (!Array.isArray(items)) {
       return;
@@ -123,6 +177,11 @@ function collectSnapshotEdges(snapshot) {
   return edges;
 }
 
+/**
+ * 故障模型标识从记录（faultModelIdFromRecord）。
+ * @param record 记录；省略时使用 {}。
+ * 返回路径：record?.modelId || record?.faultModelId || record?.faultTypeId || record?.faultId || ''。
+ */
 function faultModelIdFromRecord(record = {}) {
   return record?.modelId
     || record?.faultModelId
@@ -131,6 +190,13 @@ function faultModelIdFromRecord(record = {}) {
     || '';
 }
 
+/**
+ * 创建Embedded故障模型（createEmbeddedFaultModel）。
+ * @param record 记录；省略时使用 {}。
+ * 返回字段：id（标识）、name（名称）、layer（layer）、layerKey（layer键）、modelClass（模型Class）、runtimeBehavior（运行态行为）、defaultParameters（默认参数）。
+ * 返回路径：null。
+ * 分支条件：!hasUsableText(id)；满足时进入对应处理路径。
+ */
 function createEmbeddedFaultModel(record = {}) {
   const payload = isPlainObject(record?.injectedFault) ? record.injectedFault : record;
   const id = faultModelIdFromRecord(payload) || faultModelIdFromRecord(record);
@@ -155,6 +221,11 @@ function createEmbeddedFaultModel(record = {}) {
   };
 }
 
+/**
+ * 收集Embedded故障模型集合（collectEmbeddedFaultModels）。
+ * @param snapshot 快照；省略时使用 {}。
+ * 返回路径：Array.from(models.values())。
+ */
 function collectEmbeddedFaultModels(snapshot = {}) {
   const records = [
     ...(Array.isArray(snapshot.faultInstances) ? snapshot.faultInstances : []),
@@ -183,11 +254,25 @@ function collectEmbeddedFaultModels(snapshot = {}) {
   return Array.from(models.values());
 }
 
+/**
+ * embedReferenced故障模型集合（embedReferencedFaultModels）。
+ * @param pkg 包；省略时使用 {}。
+ * 返回路径：nextPackage。
+ * 分支条件：missingModels.length > 0；满足时进入对应处理路径。
+ * 分支条件：Array.isArray(nextPackage.faultLibrary)；满足时进入对应处理路径。
+ * 成员写入：nextPackage.faultLibrary；调用时需考虑这些状态变更。
+ */
 function embedReferencedFaultModels(pkg = {}) {
   const nextPackage = clone(pkg ?? {});
   const existingLibrary = Array.isArray(nextPackage.faultLibrary) ? nextPackage.faultLibrary : [];
   const existingIds = new Set();
 
+  /**
+   * 注册标识集合（registerIds）。
+   * @param models 模型集合。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 分支条件：!Array.isArray(models)；满足时进入对应处理路径。
+   */
   const registerIds = (models) => {
     if (!Array.isArray(models)) {
       return;
@@ -214,6 +299,14 @@ function embedReferencedFaultModels(pkg = {}) {
   return nextPackage;
 }
 
+/**
+ * 映射快照节点集合（mapSnapshotNodes）。
+ * @param snapshot 快照。
+ * @param transformNode transform节点。
+ * 返回路径：safeSnapshot。
+ * 分支条件：isPlainObject(safeSnapshot.canvases)；满足时进入对应处理路径。
+ * 成员写入：safeSnapshot.modelNodes；调用时需考虑这些状态变更。
+ */
 function mapSnapshotNodes(snapshot, transformNode) {
   const safeSnapshot = clone(snapshot ?? {});
 
@@ -237,6 +330,11 @@ function mapSnapshotNodes(snapshot, transformNode) {
   return safeSnapshot;
 }
 
+/**
+ * 判断内置仿真绑定（isBuiltinSimulationBinding）。
+ * @param binding 绑定。
+ * 返回路径：Boolean( binding?.bound && (binding?.sourceKind === 'builtin' // Models saved before sourceKind was introduced retain th。
+ */
 function isBuiltinSimulationBinding(binding) {
   return Boolean(
     binding?.bound
@@ -249,6 +347,14 @@ function isBuiltinSimulationBinding(binding) {
   );
 }
 
+/**
+ * recover内置仿真绑定（recoverBuiltinSimulationBinding）。
+ * @param node 节点。
+ * 返回字段：pythonBinding（Python绑定）。
+ * 返回路径：node。
+ * 分支条件：!isPlainObject(node) || node.type !== 'simulation_block' || node?.pythonBinding?.bound；满足时进入对应处理路径。
+ * 分支条件：!isBuiltinSimulationBinding(binding)；满足时进入对应处理路径。
+ */
 function recoverBuiltinSimulationBinding(node) {
   if (!isPlainObject(node) || node.type !== 'simulation_block' || node?.pythonBinding?.bound) {
     return node;
@@ -280,6 +386,11 @@ function recoverBuiltinSimulationBinding(node) {
   };
 }
 
+/**
+ * 判断Hydrated绑定（isHydratedBinding）。
+ * @param binding 绑定。
+ * 返回路径：Boolean( binding?.bound && hasUsableText(binding.entryFunction) && (hasUsableText(binding.moduleId) || hasUsableText(bin。
+ */
 function isHydratedBinding(binding) {
   return Boolean(
     binding?.bound
@@ -288,6 +399,15 @@ function isHydratedBinding(binding) {
   );
 }
 
+/**
+ * hydrate仿真绑定（hydrateSimulationBinding）。
+ * @param binding 绑定。
+ * @param moduleEntry 模块条目。
+ * 返回路径：binding。
+ * 返回路径：mergedBinding。
+ * 分支条件：!binding?.bound || !moduleEntry || !isPlainObject(moduleEntry.parsedInterface)；满足时进入对应处理路径。
+ * 分支条件：isHydratedBinding(binding)；满足时进入对应处理路径。
+ */
 function hydrateSimulationBinding(binding, moduleEntry) {
   if (!binding?.bound || !moduleEntry || !isPlainObject(moduleEntry.parsedInterface)) {
     return binding;
@@ -330,9 +450,25 @@ function hydrateSimulationBinding(binding, moduleEntry) {
   return mergedBinding;
 }
 
+/**
+ * hydrate快照绑定集合（hydrateSnapshotBindings）。
+ * @param snapshot 快照。
+ * @param pythonModules Python模块集合。
+ * 返回字段：snapshot（快照）、errors（错误集合）。
+ */
 function hydrateSnapshotBindings(snapshot, pythonModules) {
   const registry = createModuleRegistry(pythonModules);
   const errors = [];
+  /**
+   * hydrate节点（hydrateNode）。
+   * @param node 节点。
+   * 返回字段：pythonBinding（Python绑定）。
+   * 返回路径：node。
+   * 分支条件：!isPlainObject(node) || node.type !== 'simulation_block' || !node?.pythonBinding?.bound；满足时进入对应处理路径。
+   * 分支条件：!moduleEntry；满足时进入对应处理路径。
+   * 后续分支条件：!isHydratedBinding(binding)；按函数中的先后顺序参与处理。
+   * 后续分支条件：!isHydratedBinding(hydratedBinding)；按函数中的先后顺序参与处理。
+   */
   const hydrateNode = (node) => {
     if (!isPlainObject(node) || node.type !== 'simulation_block' || !node?.pythonBinding?.bound) {
       return node;
@@ -368,6 +504,16 @@ function hydrateSnapshotBindings(snapshot, pythonModules) {
   };
 }
 
+/**
+ * 导出仿真节点（exportSimulationNode）。
+ * @param node 节点。
+ * 返回字段：pythonBinding（Python绑定）。
+ * 返回路径：node。
+ * 返回路径：clone(node)。
+ * 分支条件：!isPlainObject(node)；满足时进入对应处理路径。
+ * 分支条件：node?.type !== 'simulation_block'；满足时进入对应处理路径。
+ * 后续分支条件：!binding || !binding.bound；按函数中的先后顺序参与处理。
+ */
 function exportSimulationNode(node) {
   if (!isPlainObject(node)) {
     return node;
@@ -399,6 +545,11 @@ function exportSimulationNode(node) {
   };
 }
 
+/**
+ * 收集Python模块集合从快照（collectPythonModulesFromSnapshot）。
+ * @param snapshot 快照。
+ * 返回路径：collectSnapshotNodes(snapshot).reduce((modules, node) => { if (!isPlainObject(node) || node.type !== 'simulation_block' 。
+ */
 function collectPythonModulesFromSnapshot(snapshot) {
   return collectSnapshotNodes(snapshot).reduce((modules, node) => {
     if (!isPlainObject(node) || node.type !== 'simulation_block' || !node?.pythonBinding?.bound) {
@@ -411,14 +562,32 @@ function collectPythonModulesFromSnapshot(snapshot) {
   }, new Map());
 }
 
+/**
+ * 检查Usable文本（hasUsableText）。
+ * @param value 值。
+ * 返回路径：typeof value === 'string' && value.trim().length > 0。
+ */
 function hasUsableText(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+/**
+ * 判断普通对象（isPlainObject）。
+ * @param value 值。
+ * 返回路径：Boolean(value) && typeof value === 'object' && !Array.isArray(value)。
+ */
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * 校验普通对象数组（validatePlainObjectArray）。
+ * @param errors 错误集合。
+ * @param value 值。
+ * @param path 路径。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!Array.isArray(value)；满足时进入对应处理路径。
+ */
 function validatePlainObjectArray(errors, value, path) {
   if (!Array.isArray(value)) {
     errors.push(`${path} must be an array.`);
@@ -432,6 +601,16 @@ function validatePlainObjectArray(errors, value, path) {
   });
 }
 
+/**
+ * 校验飞行模型包（validateFlightModelPackage）。
+ * @param pkg 包。
+ * 返回字段：ok（ok）、errors（错误集合）。
+ * 分支条件：!isPlainObject(pkg)；满足时进入对应处理路径。
+ * 分支条件：!SUPPORTED_FLIGHT_MODEL_SCHEMA_VERSIONS.has(pkg.schemaVersion)；满足时进入对应处理路径。
+ * 后续分支条件：pkg.packageType !== FLIGHT_MODEL_PACKAGE_TYPE；按函数中的先后顺序参与处理。
+ * 后续分支条件：!Array.isArray(pkg.pythonModules)；按函数中的先后顺序参与处理。
+ * 后续分支条件：!isPlainObject(pkg.workbenchSnapshot)；按函数中的先后顺序参与处理。
+ */
 export function validateFlightModelPackage(pkg) {
   const errors = [];
   const seenModuleIds = new Set();
@@ -507,6 +686,12 @@ export function validateFlightModelPackage(pkg) {
   }
 
   const availableFaultIds = new Set();
+  /**
+   * 注册故障标识集合（registerFaultIds）。
+   * @param collection 集合。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 分支条件：!Array.isArray(collection)；满足时进入对应处理路径。
+   */
   const registerFaultIds = (collection) => {
     if (!Array.isArray(collection)) {
       return;
@@ -560,6 +745,11 @@ export function validateFlightModelPackage(pkg) {
   };
 }
 
+/**
+ * 创建飞行模型包Descriptor（createFlightModelPackageDescriptor）。
+ * @param pkg 包；省略时使用 {}。
+ * 返回字段：modelId（模型标识）、modelName（模型名称）、description（说明）、schemaVersion（结构定义版本）、packageType（包类型）、systemFamily（系统Family）、supportedFaultLibraries（支持的故障Libraries）、capabilities（capabilities）、moduleCount（module数量）、faultCount（故障数量）。
+ */
 export function createFlightModelPackageDescriptor(pkg = {}) {
   return {
     modelId: pkg.modelId ?? null,
@@ -577,6 +767,14 @@ export function createFlightModelPackageDescriptor(pkg = {}) {
   };
 }
 
+/**
+ * 应用飞行模型包（applyFlightModelPackage）。
+ * @param pkg 包。
+ * @param { existingSnapshot = null } 按字段解构的输入；省略时使用 {}。
+ * 返回字段：ok（ok）、errors（错误集合）、snapshot（快照）、descriptor（descriptor）、faultLibrary（故障库）、diagnosticModel（诊断模型）、pythonModules（PythonModules）。
+ * 分支条件：!validation.ok；满足时进入对应处理路径。
+ * 分支条件：hydratedSnapshot.errors.length > 0；满足时进入对应处理路径。
+ */
 export function applyFlightModelPackage(pkg, { existingSnapshot = null } = {}) {
   // Older workbench exports stored generated fault instance IDs only in the
   // snapshot. Rebuild their lightweight model definitions before validation so
@@ -628,6 +826,11 @@ export function applyFlightModelPackage(pkg, { existingSnapshot = null } = {}) {
   };
 }
 
+/**
+ * 构建飞行模型包（buildFlightModelPackage）。
+ * @param { meta = {}, snapshot = {}, faultLibrary = [] } 按字段解构的输入；省略时使用 {}。
+ * 返回路径：embedReferencedFaultModels({ schemaVersion: FLIGHT_MODEL_SCHEMA_VERSION, packageType: FLIGHT_MODEL_PACKAGE_TYPE, modelId。
+ */
 export function buildFlightModelPackage({ meta = {}, snapshot = {}, faultLibrary = [] } = {}) {
   const normalizedSnapshot = normalizeModelStoreSnapshot(createWorkbenchSnapshot(snapshot), {
     faultCapabilityMap: meta.faultCapabilityMap
@@ -663,6 +866,11 @@ export function buildFlightModelPackage({ meta = {}, snapshot = {}, faultLibrary
   });
 }
 
+/**
+ * 导出飞行模型包（exportFlightModelPackage）。
+ * @param { meta = {}, state = {}, faultLibrary = [] } 按字段解构的输入；省略时使用 {}。
+ * 返回路径：buildFlightModelPackage({ meta, snapshot: state, faultLibrary })。
+ */
 export function exportFlightModelPackage({ meta = {}, state = {}, faultLibrary = [] } = {}) {
   return buildFlightModelPackage({
     meta,

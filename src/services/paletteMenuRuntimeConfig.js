@@ -1,5 +1,19 @@
+// 模块定位：src/services/paletteMenuRuntimeConfig.js。
+// 公开接口：PALETTE_MENU_CONFIG_URL、loadPaletteMenuRuntimeConfig。
+/**
+ * 组件面板菜单配置地址（PALETTE_MENU_CONFIG_URL）。
+ * 初始值：`${import.meta.env?.BASE_URL ?? './'}config/palette-menus.json`。
+ */
 export const PALETTE_MENU_CONFIG_URL = `${import.meta.env?.BASE_URL ?? './'}config/palette-menus.json`;
 
+/**
+ * 校验组件面板菜单配置（validatePaletteMenuConfiguration）。
+ * @param document 文档。
+ * 返回路径：document。
+ * 分支条件：!document || typeof document !== 'object' || Array.isArray(document)；满足时进入对应处理路径。
+ * 分支条件：!['simulation', 'electrical'].includes(group) || !Array.isArray(sections)；满足时进入对应处理路径。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
 function validatePaletteMenuConfiguration(document) {
   if (!document || typeof document !== 'object' || Array.isArray(document)) {
     throw new Error('配置必须是包含 simulation 或 electrical 的对象');
@@ -35,6 +49,13 @@ function validatePaletteMenuConfiguration(document) {
   return document;
 }
 
+/**
+ * 加载组件面板菜单运行态配置（loadPaletteMenuRuntimeConfig）。
+ * @param { fetchImpl = globalThis.fetch, url = PALETTE_MENU_CONFIG_URL, timeoutMs = 5000 } 按字段解构的输入；省略时使用 {}。
+ * 返回字段：sections（sections）、error（错误）。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ * 外部交互：async () => { const response = await fetchImpl(url, { cache:。
+ */
 export async function loadPaletteMenuRuntimeConfig({
   fetchImpl = globalThis.fetch,
   url = PALETTE_MENU_CONFIG_URL,

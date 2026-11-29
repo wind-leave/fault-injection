@@ -1,12 +1,22 @@
+# Python 模块：backend/noise_runtime.py。
+# 公开定义：sample_noise。
+# 依赖模块：math、struct。
 """Additive noise shared by the backend and exported standalone fault modules."""
 
 import math
 import struct
 
 
+# 模块配置 NOISE_FAULT_TYPES：噪声故障类型集合。
+# 初始化值：{'gaussian_noise', 'uniform_white_noise', 'gaussian_colored_noise'}。
 NOISE_FAULT_TYPES = {"gaussian_noise", "uniform_white_noise", "gaussian_colored_noise"}
 
 
+# 有限噪声数值（_finite_noise_number）。
+# 参数 value：值。
+# 参数 fallback：回退值。
+# 返回路径：parsed if math.isfinite(parsed) else fallback。
+# 返回路径：fallback。
 def _finite_noise_number(value, fallback):
     try:
         parsed = float(value)
@@ -15,6 +25,12 @@ def _finite_noise_number(value, fallback):
         return fallback
 
 
+# 噪声uniform（_noise_uniform）。
+# 参数 seed：种子。
+# 参数 stream：stream。
+# 参数 time：时间。
+# 参数 salt：salt。
+# 返回路径：(hashed + 0.5) / 4294967296。
 def _noise_uniform(seed, stream, time, salt):
     seed_hex = struct.pack("<d", seed).hex()
     time_hex = struct.pack("<d", float(time)).hex()
@@ -28,6 +44,17 @@ def _noise_uniform(seed, stream, time, salt):
     return (hashed + 0.5) / 4294967296
 
 
+# 采样噪声（sample_noise）。
+# 参数 noise_type：噪声类型。
+# 参数 parameters：参数。
+# 参数 time：时间。
+# 参数 stream：stream。
+# 参数 state：状态。
+# 返回路径：mean + (2 * _noise_uniform(seed, stream, time, 'u') - 1) * amplitude。
+# 返回路径：mean + std * gaussian。
+# 返回路径：mean + previous['value']。
+# 分支条件：noise_type == 'uniform_white_noise'；满足时执行对应分支。
+# 分支条件：noise_type != 'gaussian_colored_noise'；满足时执行对应分支。
 def sample_noise(noise_type, parameters, time, stream, state):
     seed = _finite_noise_number(parameters.get("seed", 1), 1.0)
     mean = _finite_noise_number(parameters.get("mean", 0), 0.0)

@@ -1,8 +1,24 @@
+# Python 模块：backend/builtin_modules/rf_four_port_up_down_converter.py。
+# 公开定义：process。
+# 依赖模块：backend.simulation_functions。
 """Four-port RF frequency converter with two two-element vector inputs and outputs."""
 
 from backend.simulation_functions import downconvert_rf_signal, upconvert_rf_signal
 
 
+# Convert two-element RF and baseband input vectors.
+# 参数 downconvert_rf_inputs：downconvert射频输入集合；默认 None。
+# 参数 upconvert_baseband_inputs：upconvertbaseband输入集合；默认 None。
+# 参数 downconvert_lo_frequency_hz：downconvertlo频率Hz；默认 100.0。
+# 参数 upconvert_lo_frequency_hz：upconvertlo频率Hz；默认 100.0。
+# 参数 lo_phase_deg：lo相位deg；默认 0.0。
+# 参数 downconversion_gain：downconversion增益；默认 1.0。
+# 参数 upconversion_gain：upconversion增益；默认 1.0。
+# 参数 downconvert_low_pass_cutoff_hz：downconvertlow通过cutoffHz；默认 20.0。
+# 参数 time：时间；默认 0.0。
+# 参数 dt：dt；默认 0.0。
+# 参数 state：状态；默认 None。
+# 返回字段：outputs（输出集合）、state（状态）。
 def process(
     downconvert_rf_inputs=None,
     upconvert_baseband_inputs=None,
@@ -37,6 +53,10 @@ def process(
     previous_q_values = list(previous.get("downconversion_q") or [])
     low_pass_cutoff_hz = float(downconvert_low_pass_cutoff_hz)
 
+    # downconvert路径（downconvert_path）。
+    # 参数 rf_input：射频输入。
+    # 参数 index：索引。
+    # 返回路径：downconvert_rf_signal(rf_input, lo_frequency_hz=downconvert_lo_frequency_hz, lo_phase_deg=lo_phase_deg, conversion_gain=downconversion_gain, time=time。
     def downconvert_path(rf_input, index):
         previous_i = previous_i_values[index] if index < len(previous_i_values) else 0.0
         previous_q = previous_q_values[index] if index < len(previous_q_values) else 0.0

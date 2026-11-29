@@ -1,4 +1,7 @@
-<script setup>
+<script setup>// 模块定位：src/App.vue。
+// 依赖入口：vue、./components/layout/WorkbenchHeader.vue、./components/layout/LeftPalette.vue、./components/layout/CanvasWorkbench.vue、./components/layout/RightInspector.vue、./components/layout/WorkbenchStatusBar.vue、./components/dialogs/FaultLibraryDialog.vue、./components/dialogs/TemplateDialog.vue、./components/dialogs/ElectricalFaultDialog.vue、./components/dialogs/ProtocolFaultDialog.vue、./components/dialogs/ConfigDialog.vue、./components/dialogs/ScopeDialog.vue、./components/dialogs/PythonBindingDialog.vue、./components/dialogs/ComponentAuthoringDialog.vue、./components/dialogs/FaultAuthoringDialog.vue、./components/dialogs/ToastHost.vue、./components/KnowledgeGraphPage.vue、./components/TestPointAuthoringPage.vue、./components/FaultLocalizationPage.vue、./components/RuntimeConfigNotice.vue、./composables/useWorkbenchState.js、./services/legacyRuntimeBootstrap.js、./services/discoveredComponentCatalogService.js、./services/statusBarRuntime.js、./services/simulationRuntime.js。
+// 视图边界：包含组件模板；未声明 scoped 的样式参与全局层叠。
+
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import WorkbenchHeader from './components/layout/WorkbenchHeader.vue';
 import LeftPalette from './components/layout/LeftPalette.vue';
@@ -30,34 +33,92 @@ defineProps({
   paletteMenuConfig: { type: Object, default: () => ({}) }
 });
 
+/**
+ * 工作台（workbench）。
+ * 初始化来源：useWorkbenchState；调用结果作为该变量的初始值。
+ */
 const workbench = useWorkbenchState();
+/**
+ * 根El（rootEl）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const rootEl = ref(null);
+/**
+ * 判断左侧面板Collapsed（isLeftPanelCollapsed）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const isLeftPanelCollapsed = ref(false);
+/**
+ * 判断右侧面板Collapsed（isRightPanelCollapsed）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const isRightPanelCollapsed = ref(false);
+/**
+ * 判断画布TopChromeCollapsed（isCanvasTopChromeCollapsed）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const isCanvasTopChromeCollapsed = ref(false);
+/**
+ * 判断状态BarCollapsed（isStatusBarCollapsed）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const isStatusBarCollapsed = ref(false);
+/**
+ * 判断画布FloatingControls打开（isCanvasFloatingControlsOpen）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const isCanvasFloatingControlsOpen = ref(false);
 
+/**
+ * 布局存储键（LAYOUT_STORAGE_KEY）。
+ * 初始值：'gz.layoutSizes.v3'。
+ */
 const LAYOUT_STORAGE_KEY = 'gz.layoutSizes.v3';
+/**
+ * 默认布局尺寸集合（DEFAULT_LAYOUT_SIZES）。
+ * 初始化来源：Object.freeze；调用结果作为该变量的初始值。
+ */
 const DEFAULT_LAYOUT_SIZES = Object.freeze({
   left: 192,
   right: 320,
+  // 状态（status）：映射值为 100。
   status: 100
 });
+/**
+ * 布局限制集合（LAYOUT_LIMITS）。
+ * 初始化来源：Object.freeze；调用结果作为该变量的初始值。
+ */
 const LAYOUT_LIMITS = Object.freeze({
   left: { min: 168, max: 360 },
   right: { min: 260, max: 460 },
+  // 状态（status）：使用嵌套对象保存该项配置。
   status: { min: 100, max: 180 },
+  // 画布最小值（canvasMin）：映射值为 560。
   canvasMin: 560,
   splitterTotal: 12
 });
 
+/**
+ * 激活状态布局调整尺寸（activeLayoutResize）。
+ * 初始值：null。
+ */
 let activeLayoutResize = null;
 
+/**
+ * 限制（clamp）。
+ * @param value 值。
+ * @param min 最小值。
+ * @param max 最大值。
+ * 返回路径：Math.min(Math.max(value, min), max)。
+ */
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
+/**
+ * 读取已存储布局尺寸集合（readStoredLayoutSizes）。
+ * 返回字段：left（left）、right（right）、status（状态）。
+ */
 function readStoredLayoutSizes() {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(LAYOUT_STORAGE_KEY) || '{}');
@@ -71,11 +132,23 @@ function readStoredLayoutSizes() {
   }
 }
 
+/**
+ * 获取当前布局尺寸集合（getCurrentLayoutSizes）。
+ * 返回字段：left（left）、right（right）、status（状态）。
+ * 返回路径：readStoredLayoutSizes()。
+ * 分支条件：!root；满足时进入对应处理路径。
+ */
 function getCurrentLayoutSizes() {
   const root = rootEl.value;
   if (!root) {
     return readStoredLayoutSizes();
   }
+  /**
+   * 读取Var（readVar）。
+   * @param name 名称。
+   * @param fallback 回退值。
+   * 返回路径：Number.isFinite(value) ? value : fallback。
+   */
   const readVar = (name, fallback) => {
     const raw = root.style.getPropertyValue(name).trim();
     const value = Number.parseFloat(raw);
@@ -88,6 +161,12 @@ function getCurrentLayoutSizes() {
   };
 }
 
+/**
+ * 限制布局尺寸集合（limitLayoutSizes）。
+ * @param sizes 尺寸集合。
+ * @param mainRect mainRect；省略时使用 document.querySelector('.workbench-main')?.getBoundingClientRect()。
+ * 返回字段：left（left）、right（right）、status（状态）。
+ */
 function limitLayoutSizes(sizes, mainRect = document.querySelector('.workbench-main')?.getBoundingClientRect()) {
   const maxPanelSpace = mainRect?.width
     ? Math.max(0, mainRect.width - LAYOUT_LIMITS.canvasMin - LAYOUT_LIMITS.splitterTotal)
@@ -103,6 +182,15 @@ function limitLayoutSizes(sizes, mainRect = document.querySelector('.workbench-m
   };
 }
 
+/**
+ * 应用布局尺寸集合（applyLayoutSizes）。
+ * @param sizes 尺寸集合。
+ * @param options 选项；省略时使用 {}。
+ * 返回路径：nextSizes。
+ * 分支条件：root；满足时进入对应处理路径。
+ * 分支条件：options.persist !== false；满足时进入对应处理路径。
+ * 外部交互：window.localStorage.setItem。
+ */
 function applyLayoutSizes(sizes, options = {}) {
   const nextSizes = limitLayoutSizes(sizes, options.mainRect);
   const root = rootEl.value;
@@ -117,6 +205,16 @@ function applyLayoutSizes(sizes, options = {}) {
   return nextSizes;
 }
 
+/**
+ * 处理布局调整尺寸Move（handleLayoutResizeMove）。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!activeLayoutResize；满足时进入对应处理路径。
+ * 分支条件：target === 'left'；满足时进入对应处理路径。
+ * 后续分支条件：target === 'right'；按函数中的先后顺序参与处理。
+ * 后续分支条件：target === 'bottom'；按函数中的先后顺序参与处理。
+ * 成员写入：nextSizes.left、nextSizes.right、nextSizes.status；调用时需考虑这些状态变更。
+ */
 function handleLayoutResizeMove(event) {
   if (!activeLayoutResize) {
     return;
@@ -133,6 +231,11 @@ function handleLayoutResizeMove(event) {
   applyLayoutSizes(nextSizes, { mainRect });
 }
 
+/**
+ * 停止布局调整尺寸（stopLayoutResize）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!activeLayoutResize；满足时进入对应处理路径。
+ */
 function stopLayoutResize() {
   if (!activeLayoutResize) {
     return;
@@ -143,6 +246,15 @@ function stopLayoutResize() {
   window.removeEventListener('pointerup', stopLayoutResize);
 }
 
+/**
+ * 启动布局调整尺寸（startLayoutResize）。
+ * @param target 目标。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：event.button !== 0；满足时进入对应处理路径。
+ * 分支条件：!mainRect；满足时进入对应处理路径。
+ * 外部交互：window.addEventListener。
+ */
 function startLayoutResize(target, event) {
   if (event.button !== 0) {
     return;
@@ -164,6 +276,12 @@ function startLayoutResize(target, event) {
   window.addEventListener('pointerup', stopLayoutResize);
 }
 
+/**
+ * 重置布局尺寸（resetLayoutSize）。
+ * @param target 目标。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：target === 'all'；满足时进入对应处理路径。
+ */
 function resetLayoutSize(target) {
   const sizes = getCurrentLayoutSizes();
   if (target === 'all') {
@@ -176,22 +294,47 @@ function resetLayoutSize(target) {
   });
 }
 
+/**
+ * 切换左侧面板（toggleLeftPanel）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：isLeftPanelCollapsed.value；调用时需考虑这些状态变更。
+ */
 function toggleLeftPanel() {
   isLeftPanelCollapsed.value = !isLeftPanelCollapsed.value;
 }
 
+/**
+ * 切换右侧面板（toggleRightPanel）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：isRightPanelCollapsed.value；调用时需考虑这些状态变更。
+ */
 function toggleRightPanel() {
   isRightPanelCollapsed.value = !isRightPanelCollapsed.value;
 }
 
+/**
+ * 切换画布TopChrome（toggleCanvasTopChrome）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：isCanvasTopChromeCollapsed.value；调用时需考虑这些状态变更。
+ */
 function toggleCanvasTopChrome() {
   isCanvasTopChromeCollapsed.value = !isCanvasTopChromeCollapsed.value;
 }
 
+/**
+ * 切换状态Bar（toggleStatusBar）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：isStatusBarCollapsed.value；调用时需考虑这些状态变更。
+ */
 function toggleStatusBar() {
   isStatusBarCollapsed.value = !isStatusBarCollapsed.value;
 }
 
+/**
+ * 切换画布FloatingControls（toggleCanvasFloatingControls）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：isCanvasFloatingControlsOpen.value；调用时需考虑这些状态变更。
+ */
 function toggleCanvasFloatingControls() {
   isCanvasFloatingControlsOpen.value = !isCanvasFloatingControlsOpen.value;
 }

@@ -1,6 +1,16 @@
+# Python 模块：backend/practice_scoring.py。
+# 公开定义：round_practice_total_score、calculate_single_step_decision_reasonability_score、calculate_information_gain_score、grade_for_score、evaluate_path_quality、evaluate_practice_submission_score。
+# 依赖模块：decimal。
 from decimal import Decimal, ROUND_HALF_UP
 
 
+# 复制（_clone）。
+# 参数 value：值。
+# 返回路径：{key: _clone(item) for key, item in value.items()}。
+# 返回路径：[_clone(item) for item in value]。
+# 返回路径：value。
+# 分支条件：isinstance(value, dict)；满足时执行对应分支。
+# 分支条件：isinstance(value, list)；满足时执行对应分支。
 def _clone(value):
     if isinstance(value, dict):
         return {key: _clone(item) for key, item in value.items()}
@@ -9,18 +19,33 @@ def _clone(value):
     return value
 
 
+# arr（_arr）。
+# 参数 value：值。
+# 返回路径：value if isinstance(value, list) else []。
 def _arr(value):
     return value if isinstance(value, list) else []
 
 
+# round评分（_round_score）。
+# 参数 value：值。
+# 返回路径：round(float(value), 3)。
 def _round_score(value):
     return round(float(value), 3)
 
 
+# round实训total评分（round_practice_total_score）。
+# 参数 value：值。
+# 返回路径：float(Decimal(str(value)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))。
 def round_practice_total_score(value):
     return float(Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
+# 文本（_text）。
+# 参数 value：值。
+# 参数 fallback：回退值；默认 ''。
+# 返回路径：fallback。
+# 返回路径：result or fallback。
+# 分支条件：value is None；满足时执行对应分支。
 def _text(value, fallback=""):
     if value is None:
         return fallback
@@ -28,6 +53,9 @@ def _text(value, fallback=""):
     return result or fallback
 
 
+# repairidentity（_repair_identity）。
+# 参数 step：阶跃。
+# 返回路径：(_text(step.get('actionType')), _text(step.get('faultId')), _text(target.get('type')), _text(target.get('id')))。
 def _repair_identity(step):
     target = step.get("target") if isinstance(step.get("target"), dict) else {}
     return (
@@ -38,6 +66,10 @@ def _repair_identity(step):
     )
 
 
+# duplicaterepair数量（_duplicate_repair_count）。
+# 参数 repairs：repairs。
+# 返回路径：duplicate_count。
+# 分支条件：identity in seen；满足时执行对应分支。
 def _duplicate_repair_count(repairs):
     seen = set()
     duplicate_count = 0
@@ -50,10 +82,20 @@ def _duplicate_repair_count(repairs):
     return duplicate_count
 
 
+# 阶跃目标（_step_target）。
+# 参数 step：阶跃。
+# 返回路径：step.get('target') if isinstance(step.get('target'), dict) else {}。
 def _step_target(step):
     return step.get("target") if isinstance(step.get("target"), dict) else {}
 
 
+# covers物理evidence（_covers_physical_evidence）。
+# 参数 node：节点。
+# 参数 initial_physical_measurement_snapshot：初始物理测量快照。
+# 返回路径：False。
+# 返回路径：True。
+# 分支条件：not point_code；满足时执行对应分支。
+# 分支条件：_text(point.get('pointCode')) == point_code and observed in {'normal', 'abnormal'}；满足时执行对应分支。
 def _covers_physical_evidence(node, initial_physical_measurement_snapshot):
     point_code = _text(node.get("pointCode"))
     if not point_code:
@@ -65,6 +107,10 @@ def _covers_physical_evidence(node, initial_physical_measurement_snapshot):
     return False
 
 
+# covers测量点（_covers_measure_point）。
+# 参数 node：节点。
+# 参数 steps：步数。
+# 返回路径：bool(point_code and any((step.get('actionType') == 'measurePoint' and _text(step.get('pointCode')) == point_code for step in steps)))。
 def _covers_measure_point(node, steps):
     point_code = _text(node.get("pointCode"))
     return bool(point_code and any(
@@ -74,6 +120,13 @@ def _covers_measure_point(node, steps):
     ))
 
 
+# coversrepair目标（_covers_repair_target）。
+# 参数 node：节点。
+# 参数 steps：步数。
+# 返回路径：True。
+# 返回路径：False。
+# 分支条件：step.get('actionType') not in {'replaceComponent', 'replaceWire'}；满足时执行对应分支。
+# 分支条件：_text(target.get('type')) != _text(expected_target.get('type'))；满足时执行对应分支。
 def _covers_repair_target(node, steps):
     expected_target = node.get("target") if isinstance(node.get("target"), dict) else {}
     for step in steps:
@@ -88,6 +141,13 @@ def _covers_repair_target(node, steps):
     return False
 
 
+# covers显示控制台参数（_covers_display_console_parameter）。
+# 参数 node：节点。
+# 参数 steps：步数。
+# 返回路径：True。
+# 返回路径：False。
+# 分支条件：step.get('actionType') != 'adjustDisplayConsoleParameter'；满足时执行对应分支。
+# 分支条件：_text(step.get('componentId')) != expected_component_id；满足时执行对应分支。
 def _covers_display_console_parameter(node, steps):
     expected_component_id = _text(node.get("componentId"))
     expected_parameter = _text(node.get("parameter"))
@@ -105,6 +165,13 @@ def _covers_display_console_parameter(node, steps):
     return False
 
 
+# 求值键节点coverage（_evaluate_key_node_coverage）。
+# 参数 fault_tree_key_nodes：故障tree键节点集合。
+# 参数 steps：步数。
+# 参数 initial_physical_measurement_snapshot：初始物理测量快照。
+# 返回字段：score（评分）、maxScore（最大值评分）、coveredNodeIds（covered节点标识集合）、missedNodeIds（missed节点标识集合）。
+# 分支条件：node_type == 'physicalEvidence'；满足时执行对应分支。
+# 分支条件：node_type == 'measurePoint'；满足时执行对应分支。
 def _evaluate_key_node_coverage(fault_tree_key_nodes, steps, initial_physical_measurement_snapshot):
     nodes = _arr(fault_tree_key_nodes)
     covered_node_ids = []
@@ -139,11 +206,21 @@ def _evaluate_key_node_coverage(fault_tree_key_nodes, steps, initial_physical_me
     }
 
 
+# 路径efficiency评分（_path_efficiency_score）。
+# 参数 ineffective_repairs：ineffectiverepairs。
+# 参数 repairs：repairs。
+# 参数 unmatched_count：unmatched数量。
+# 返回路径：max(0, 8 - min(8, deductions))。
 def _path_efficiency_score(ineffective_repairs, repairs, unmatched_count):
     deductions = (len(ineffective_repairs) * 2) + _duplicate_repair_count(repairs) + unmatched_count
     return max(0, 8 - min(8, deductions))
 
 
+# 规范化后的匹配评分（_normalized_match_score）。
+# 参数 entry：条目。
+# 返回路径：0.0。
+# 返回路径：max(0.0, min(1.0, score))。
+# 分支条件：not isinstance(match_result, dict)；满足时执行对应分支。
 def _normalized_match_score(entry):
     match_result = entry.get("matchResult") if isinstance(entry, dict) else {}
     if not isinstance(match_result, dict):
@@ -155,6 +232,10 @@ def _normalized_match_score(entry):
     return max(0.0, min(1.0, score))
 
 
+# 计算单个阶跃decisionreasonability评分（calculate_single_step_decision_reasonability_score）。
+# 参数 dynamic_reference_history：dynamicreference历史。
+# 返回字段：metric（metric）、score（评分）、maxScore（最大值评分）、stepCount（阶跃数量）、averageDecisionScore（averageDecision评分）、stepScores（阶跃Scores）。
+# 分支条件：not isinstance(match_result, dict)；满足时执行对应分支。
 def calculate_single_step_decision_reasonability_score(dynamic_reference_history):
     step_scores = []
     for entry in _arr(dynamic_reference_history):
@@ -187,17 +268,34 @@ def calculate_single_step_decision_reasonability_score(dynamic_reference_history
     }
 
 
+# 计算information增益评分（calculate_information_gain_score）。
+# 参数 dynamic_reference_history：dynamicreference历史。
+# 返回路径：calculate_single_step_decision_reasonability_score(dynamic_reference_history)。
 def calculate_information_gain_score(dynamic_reference_history):
     return calculate_single_step_decision_reasonability_score(dynamic_reference_history)
 
 
+# 模块配置 FAULT_DETECTION_SCORE：故障DETECTION评分。
+# 初始化值：30。
 FAULT_DETECTION_SCORE = 30
+# 模块配置 ROUTE_QUALITY_SCORE：ROUTEQUALITY评分。
+# 初始化值：50。
 ROUTE_QUALITY_SCORE = 50
+# 模块配置 DIAGNOSTIC_TREE_PATH_SCORE：诊断TREE路径评分。
+# 初始化值：20。
 DIAGNOSTIC_TREE_PATH_SCORE = 20
+# 模块配置 INFORMATION_GAIN_SCORE：INFORMATION增益评分。
+# 初始化值：30。
 INFORMATION_GAIN_SCORE = 30
+# 模块配置 EFFICIENCY_SCORE：EFFICIENCY评分。
+# 初始化值：5。
 EFFICIENCY_SCORE = 5
+# 模块配置 SAFETY_SCORE：SAFETY评分。
+# 初始化值：15。
 SAFETY_SCORE = 15
 
+# 模块配置 ROUTE_QUALITY_BREAKDOWN：ROUTEQUALITYBREAKDOWN。
+# 初始化值：{'evidenceCollection': 12, 'pathOrder': 10, 'repairLocalization': 15, 'recoveryVerification': 8, 'operationControl': 5}。
 ROUTE_QUALITY_BREAKDOWN = {
     "evidenceCollection": 12,
     "pathOrder": 10,
@@ -207,6 +305,13 @@ ROUTE_QUALITY_BREAKDOWN = {
 }
 
 
+# grade面向评分（grade_for_score）。
+# 参数 score：评分。
+# 返回路径：'优秀'。
+# 返回路径：'良好'。
+# 返回路径：'中等'。
+# 分支条件：score >= 90；满足时执行对应分支。
+# 分支条件：score >= 80；满足时执行对应分支。
 def grade_for_score(score):
     if score >= 90:
         return "优秀"
@@ -219,6 +324,15 @@ def grade_for_score(score):
     return "不合格"
 
 
+# 求值路径quality（evaluate_path_quality）。
+# 参数 actual_troubleshooting_steps：实际troubleshooting步数。
+# 参数 student_actions：student动作集合。
+# 参数 dynamic_reference_history：dynamicreference历史。
+# 参数 initial_physical_measurement_snapshot：初始物理测量快照。
+# 参数 fault_tree_key_nodes：故障tree键节点集合；默认 None。
+# 返回字段：totalStepCount（total阶跃数量）、measuredVirtualPointCount（measuredVirtual点数量）、componentRepairAttemptCount（组件RepairAttempt数量）、wireRepairAttemptCount（wireRepairAttempt数量）、repairAttemptCount（repairAttempt数量）、effectiveRepairCount（生效的Repair数量）、ineffectiveRepairCount（ineffectiveRepair数量）、safetyViolationCount（safetyViolation数量）、evidenceBeforeFirstRepair（evidenceBefore首个Repair）、dynamicReferenceMatchedCount（dynamicReferenceMatched数量）、dynamicReferenceUnmatchedCount（dynamicReferenceUnmatched数量）、dynamicReferenceMatchScore（dynamicReference匹配评分）。
+# 分支条件：quality not in dynamic_quality_counts；满足时执行对应分支。
+# 分支条件：repairs；满足时执行对应分支。
 def evaluate_path_quality(
     actual_troubleshooting_steps,
     student_actions,
@@ -372,6 +486,16 @@ def evaluate_path_quality(
     }
 
 
+# 求值实训submission评分（evaluate_practice_submission_score）。
+# 参数 correct：correct。
+# 参数 elapsed_seconds：elapsedseconds。
+# 参数 scoring_rules：评分rules。
+# 参数 student_actions：student动作集合。
+# 参数 path_evaluation：路径evaluation。
+# 参数 fault_set_accuracy：故障集合accuracy；默认 None。
+# 返回字段：score（评分）、grade（grade）、scoreBreakdown（评分Breakdown）、deductions（deductions）。
+# 分支条件：diagnostic_tree_path is None；满足时执行对应分支。
+# 分支条件：information_gain is None；满足时执行对应分支。
 def evaluate_practice_submission_score(
     correct,
     elapsed_seconds,

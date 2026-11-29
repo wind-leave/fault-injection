@@ -1,3 +1,6 @@
+// 模块定位：src/services/displayConsoleRuntimeConfig.js。
+// 公开接口：DISPLAY_CONSOLE_CONFIG_URL、validateDisplayConsolePresets、validateDisplayConsoleRuntimeConfiguration、loadDisplayConsoleRuntimeConfig。
+// 依赖入口：../constants/displayConsoleConfig.js。
 import {
   DISPLAY_CONSOLE_COLUMNS,
   DISPLAY_CONSOLE_INPUTS,
@@ -6,26 +9,62 @@ import {
   applyDisplayConsoleConfiguration
 } from '../constants/displayConsoleConfig.js';
 
+/**
+ * 默认配置（DEFAULT_CONFIGURATION）。
+ * 初始化来源：JSON.parse；调用结果作为该变量的初始值。
+ */
 const DEFAULT_CONFIGURATION = JSON.parse(JSON.stringify({
   DISPLAY_CONSOLE_INPUTS,
   DISPLAY_CONSOLE_VECTOR_PORT_ID,
   DISPLAY_CONSOLE_COLUMNS,
   DISPLAY_CONSOLE_PRESETS
 }));
+/**
+ * 显示控制台配置地址（DISPLAY_CONSOLE_CONFIG_URL）。
+ * 初始值：`${import.meta.env?.BASE_URL ?? './'}config/display-console.json`。
+ */
 export const DISPLAY_CONSOLE_CONFIG_URL = `${import.meta.env?.BASE_URL ?? './'}config/display-console.json`;
 
+/**
+ * 检查（check）。
+ * @param condition condition。
+ * @param path 路径。
+ * @param message 消息。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!condition；满足时进入对应处理路径。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
 function check(condition, path, message) {
   if (!condition) throw new Error(`${path}：${message}`);
 }
 
+/**
+ * 对象（object）。
+ * @param value 值。
+ * @param path 路径。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function object(value, path) {
   check(value !== null && typeof value === 'object' && !Array.isArray(value), path, '必须是对象');
 }
 
+/**
+ * 文本（text）。
+ * @param value 值。
+ * @param path 路径。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function text(value, path) {
   check(typeof value === 'string' && value.trim().length > 0, path, '必须是非空字符串');
 }
 
+/**
+ * 键集合（keys）。
+ * @param value 值。
+ * @param allowed 允许的。
+ * @param path 路径。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function keys(value, allowed, path) {
   object(value, path);
   for (const key of Object.keys(value)) {
@@ -33,19 +72,48 @@ function keys(value, allowed, path) {
   }
 }
 
+/**
+ * 数组（array）。
+ * @param value 值。
+ * @param path 路径。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function array(value, path) {
   check(Array.isArray(value), path, '必须是数组');
 }
 
+/**
+ * 唯一（unique）。
+ * @param values 值集合。
+ * @param path 路径。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function unique(values, path) {
   check(new Set(values).size === values.length, path, '存在重复标识');
 }
 
+/**
+ * identifier（identifier）。
+ * @param value 值。
+ * @param path 路径。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function identifier(value, path) {
   text(value, path);
   check(/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !Object.hasOwn(Object.prototype, value) && value !== 'prototype', path, '必须是有效且非保留的字段标识');
 }
 
+/**
+ * 校验输入属性集合（validateInputProperties）。
+ * @param value 值。
+ * @param location location。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：'label' in value；满足时进入对应处理路径。
+ * 分支条件：'type' in value；满足时进入对应处理路径。
+ * 后续分支条件：'unit' in value；按函数中的先后顺序参与处理。
+ * 后续分支条件：'displayScale' in value；按函数中的先后顺序参与处理。
+ * 后续分支条件：'generateMeasurementPoint' in value；按函数中的先后顺序参与处理。
+ */
 function validateInputProperties(value, location) {
   if ('label' in value) text(value.label, `${location}.label`);
   if ('type' in value) check(value.type === 'float', `${location}.type`, '当前仅支持 float');
@@ -54,6 +122,14 @@ function validateInputProperties(value, location) {
   if ('generateMeasurementPoint' in value) check(typeof value.generateMeasurementPoint === 'boolean', `${location}.generateMeasurementPoint`, '必须是布尔值');
 }
 
+/**
+ * 校验输入集合（validateInputs）。
+ * @param inputs 输入集合。
+ * @param path 路径。
+ * @param definitions 定义集合。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：typeof value === 'string'；满足时进入对应处理路径。
+ */
 function validateInputs(inputs, path, definitions) {
   keys(inputs, definitions.map((input) => input.key), path);
   for (const [key, value] of Object.entries(inputs)) {
@@ -67,6 +143,18 @@ function validateInputs(inputs, path, definitions) {
   }
 }
 
+/**
+ * 校验列（validateColumn）。
+ * @param column 列。
+ * @param path 路径。
+ * @param inputCount 输入数量。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：'label' in column；满足时进入对应处理路径。
+ * 分支条件：'value' in column；满足时进入对应处理路径。
+ * 后续分支条件：typeof column.value === 'number'；按函数中的先后顺序参与处理。
+ * 后续分支条件：'source' in column；按函数中的先后顺序参与处理。
+ * 后续分支条件：'inputIndex' in column；按函数中的先后顺序参与处理。
+ */
 function validateColumn(column, path, inputCount) {
   if ('label' in column) text(column.label, `${path}.label`);
   if ('value' in column) {
@@ -80,6 +168,17 @@ function validateColumn(column, path, inputCount) {
 
 // Validate the entire document before touching the live configuration. A failed
 // edit must never partially change port layouts or control permissions.
+/**
+ * 校验显示控制台Presets（validateDisplayConsolePresets）。
+ * @param presets presets。
+ * @param { inputs = DISPLAY_CONSOLE_INPUTS, columns = DISPLAY_CONSOLE_COLUMNS } 按字段解构的输入；省略时使用 {}。
+ * 返回路径：JSON.parse(JSON.stringify(presets))。
+ * 分支条件：'name' in preset；满足时进入对应处理路径。
+ * 分支条件：'inputs' in preset；满足时进入对应处理路径。
+ * 后续分支条件：'fields' in preset；按函数中的先后顺序参与处理。
+ * 后续分支条件：'ports' in preset；按函数中的先后顺序参与处理。
+ * 后续分支条件：'controls' in preset；按函数中的先后顺序参与处理。
+ */
 export function validateDisplayConsolePresets(presets, {
   inputs = DISPLAY_CONSOLE_INPUTS,
   columns = DISPLAY_CONSOLE_COLUMNS
@@ -147,6 +246,13 @@ export function validateDisplayConsolePresets(presets, {
   return JSON.parse(JSON.stringify(presets));
 }
 
+/**
+ * 校验显示控制台运行态配置（validateDisplayConsoleRuntimeConfiguration）。
+ * @param document 文档。
+ * 返回路径：JSON.parse(JSON.stringify(configuration))。
+ * 分支条件：isFullConfiguration；满足时进入对应处理路径。
+ * 成员写入：configuration.DISPLAY_CONSOLE_PRESETS；调用时需考虑这些状态变更。
+ */
 export function validateDisplayConsoleRuntimeConfiguration(document) {
   object(document, '配置');
   const configuration = JSON.parse(JSON.stringify(DEFAULT_CONFIGURATION));
@@ -187,6 +293,13 @@ export function validateDisplayConsoleRuntimeConfiguration(document) {
   return JSON.parse(JSON.stringify(configuration));
 }
 
+/**
+ * 加载显示控制台运行态配置（loadDisplayConsoleRuntimeConfig）。
+ * @param { fetchImpl = globalThis.fetch, url = DISPLAY_CONSOLE_CONFIG_URL, timeoutMs = 5000 } 按字段解构的输入；省略时使用 {}。
+ * 返回字段：source（源）、error（错误）。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ * 外部交互：async () => { const response = await fetchImpl(url, { cache:。
+ */
 export async function loadDisplayConsoleRuntimeConfig({
   fetchImpl = globalThis.fetch,
   url = DISPLAY_CONSOLE_CONFIG_URL,

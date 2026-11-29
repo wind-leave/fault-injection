@@ -1,3 +1,6 @@
+// 模块定位：src/services/backendStepSimulationRuntime.js。
+// 公开接口：appendBackendSimulationChunk、installBackendStepSimulationRuntime。
+// 依赖入口：./multimeterMeasurementService.js、./rfComplexEnvelopeWaveform.js。
 import {
   getMultimeterMeasurementKind,
   getMultimeterTargetKind,
@@ -6,10 +9,30 @@ import {
 } from './multimeterMeasurementService.js';
 import { reconstructRealRfSample } from './rfComplexEnvelopeWaveform.js';
 
+/**
+ * 默认采样限制（DEFAULT_SAMPLE_LIMIT）。
+ * 初始值：1000。
+ */
 const DEFAULT_SAMPLE_LIMIT = 1000;
+/**
+ * 最大值后端阶跃批次（MAX_BACKEND_STEP_BATCH）。
+ * 初始值：100000。
+ */
 const MAX_BACKEND_STEP_BATCH = 100000;
+/**
+ * 后端视图刷新INTERVALMS（BACKEND_VIEW_REFRESH_INTERVAL_MS）。
+ * 初始值：100。
+ */
 const BACKEND_VIEW_REFRESH_INTERVAL_MS = 100;
 
+/**
+ * 获取Requested后端阶跃批次（getRequestedBackendStepBatch）。
+ * @param sim 仿真。
+ * @param state 状态；省略时使用 {}。
+ * 返回路径：1。
+ * 返回路径：Math.min(MAX_BACKEND_STEP_BATCH, Math.max(1, requested))。
+ * 分支条件：!Number.isFinite(requested)；满足时进入对应处理路径。
+ */
 function getRequestedBackendStepBatch(sim, state = {}) {
   const requested = Number.parseInt(sim?.requestSteps ?? state?.simulationRequestSteps, 10);
   if (!Number.isFinite(requested)) {
@@ -18,18 +41,38 @@ function getRequestedBackendStepBatch(sim, state = {}) {
   return Math.min(MAX_BACKEND_STEP_BATCH, Math.max(1, requested));
 }
 
+/**
+ * 获取后端Api（getBackendApi）。
+ * @param target 目标。
+ * 返回路径：target.__GZ_BACKEND_SIMULATION__。
+ */
 function getBackendApi(target) {
   return target.__GZ_BACKEND_SIMULATION__;
 }
 
+/**
+ * 获取仿真状态（getSimulationState）。
+ * @param target 目标。
+ * 返回路径：target.__GZ_SIM__。
+ */
 function getSimulationState(target) {
   return target.__GZ_SIM__;
 }
 
+/**
+ * 获取工作台状态（getWorkbenchState）。
+ * @param target 目标。
+ * 返回路径：target.__GZ_STATE__ ?? {}。
+ */
 function getWorkbenchState(target) {
   return target.__GZ_STATE__ ?? {};
 }
 
+/**
+ * 观测签名（observationSignature）。
+ * @param state 状态；省略时使用 {}。
+ * 返回路径：JSON.stringify(points)。
+ */
 function observationSignature(state = {}) {
   const pointLists = [
     state.manualDiagnosticTestPoints,
@@ -51,6 +94,14 @@ function observationSignature(state = {}) {
   return JSON.stringify(points);
 }
 
+/**
+ * 追加Limited采样（pushLimitedSample）。
+ * @param list 列表。
+ * @param sample 采样。
+ * @param limit 限制；省略时使用 DEFAULT_SAMPLE_LIMIT。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：list.length > limit；满足时进入对应处理路径。
+ */
 function pushLimitedSample(list, sample, limit = DEFAULT_SAMPLE_LIMIT) {
   list.push(sample);
   if (list.length > limit) {
@@ -58,6 +109,15 @@ function pushLimitedSample(list, sample, limit = DEFAULT_SAMPLE_LIMIT) {
   }
 }
 
+/**
+ * 追加复数频谱采样（pushComplexSpectrumSample）。
+ * @param list 列表。
+ * @param sample 采样。
+ * @param limit 限制。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：list.length < limit；满足时进入对应处理路径。
+ * 成员写入：list[start]；调用时需考虑这些状态变更。
+ */
 function pushComplexSpectrumSample(list, sample, limit) {
   if (list.length < limit) {
     list.push(sample);
@@ -75,6 +135,11 @@ function pushComplexSpectrumSample(list, sample, limit) {
   });
 }
 
+/**
+ * 频谱Analysis采样限制（spectrumAnalysisSampleLimit）。
+ * @param node 节点。
+ * 返回路径：Math.min(Math.max(Number.isFinite(requested) ? requested : 1024, 16), 1048576)。
+ */
 function spectrumAnalysisSampleLimit(node) {
   const requested = Math.round(Number(node?.props?.fftSize));
   // The spectrum analyzer keeps one FFT-sized ring capture.  This preserves
@@ -82,6 +147,12 @@ function spectrumAnalysisSampleLimit(node) {
   return Math.min(Math.max(Number.isFinite(requested) ? requested : 1024, 16), 1048576);
 }
 
+/**
+ * 工作台项集合（workbenchItems）。
+ * @param state 状态。
+ * @param key 键。
+ * 返回路径：Array.from(new Map(items.filter((item) => item?.id).map((item) => [item.id, item])).values())。
+ */
 function workbenchItems(state, key) {
   const fallbackKey = key === 'modelNodes' ? 'nodes' : key === 'modelEdges' ? 'edges' : key;
   const canvasKey = key === 'modelNodes' ? 'nodes' : key === 'modelEdges' ? 'edges' : key;
@@ -95,6 +166,11 @@ function workbenchItems(state, key) {
   return Array.from(new Map(items.filter((item) => item?.id).map((item) => [item.id, item])).values());
 }
 
+/**
+ * 输出端口集合面向节点（outputPortsForNode）。
+ * @param node 节点。
+ * 返回路径：candidates.find((ports) => Array.isArray(ports) && ports.length) ?? []。
+ */
 function outputPortsForNode(node) {
   const candidates = [
     node?.outputs,
@@ -104,12 +180,28 @@ function outputPortsForNode(node) {
   return candidates.find((ports) => Array.isArray(ports) && ports.length) ?? [];
 }
 
+/**
+ * 复制运行态信号（cloneRuntimeSignal）。
+ * @param value 值。
+ * 返回路径：Array.isArray(value) ? value.map(cloneRuntimeSignal) : value。
+ */
 function cloneRuntimeSignal(value) {
   return Array.isArray(value)
     ? value.map(cloneRuntimeSignal)
     : value;
 }
 
+/**
+ * 输出信号面向端口（outputSignalForPort）。
+ * @param outputs 输出集合。
+ * @param node 节点。
+ * @param portIndex 端口索引；省略时使用 0。
+ * 返回路径：index === 0 ? cloneRuntimeSignal(outputs) : undefined。
+ * 返回路径：undefined。
+ * 分支条件：Array.isArray(outputs) || Number.isFinite(Number(outputs))；满足时进入对应处理路径。
+ * 分支条件：!outputs || typeof outputs !== 'object'；满足时进入对应处理路径。
+ * 后续分支条件：Object.prototype.hasOwnProperty.call(outputs, key)；按函数中的先后顺序参与处理。
+ */
 function outputSignalForPort(outputs, node, portIndex = 0) {
   const index = Math.max(0, Math.trunc(Number(portIndex) || 0));
   if (Array.isArray(outputs) || Number.isFinite(Number(outputs))) {
@@ -143,6 +235,15 @@ function outputSignalForPort(outputs, node, portIndex = 0) {
   return cloneRuntimeSignal(Object.values(outputs)[index]);
 }
 
+/**
+ * ordered后端节点输出集合（orderedBackendNodeOutputs）。
+ * @param outputs 输出集合。
+ * @param node 节点。
+ * 返回路径：[cloneRuntimeSignal(outputs)]。
+ * 返回路径：[]。
+ * 分支条件：Array.isArray(outputs) || Number.isFinite(Number(outputs))；满足时进入对应处理路径。
+ * 分支条件：!outputs || typeof outputs !== 'object'；满足时进入对应处理路径。
+ */
 function orderedBackendNodeOutputs(outputs, node) {
   if (Array.isArray(outputs) || Number.isFinite(Number(outputs))) {
     return [cloneRuntimeSignal(outputs)];
@@ -155,6 +256,15 @@ function orderedBackendNodeOutputs(outputs, node) {
   return Array.from({ length: count }, (_, index) => outputSignalForPort(outputs, node, index));
 }
 
+/**
+ * 同步后端运行态状态（syncBackendRuntimeState）。
+ * @param target 目标。
+ * @param componentSteps 组件步数。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!sim || !latestStep；满足时进入对应处理路径。
+ * 分支条件：!stepOutputs || typeof stepOutputs !== 'object'；满足时进入对应处理路径。
+ * 成员写入：sim.actual、runtimeBucket.nodeStates、runtimeBucket.edgeStates；调用时需考虑这些状态变更。
+ */
 function syncBackendRuntimeState(target, componentSteps) {
   const sim = getSimulationState(target);
   const latestStep = componentSteps.at(-1);
@@ -197,6 +307,14 @@ function syncBackendRuntimeState(target, componentSteps) {
   });
 }
 
+/**
+ * 输出值面向端口（outputValueForPort）。
+ * @param outputs 输出集合。
+ * @param node 节点。
+ * @param portIndex 端口索引；省略时使用 0。
+ * @param vectorIndex 向量索引；省略时使用 null。
+ * 返回路径：Number.isFinite(value) ? value : NaN。
+ */
 function outputValueForPort(outputs, node, portIndex = 0, vectorIndex = null) {
   const signal = outputSignalForPort(outputs, node, portIndex);
   const selected = Array.isArray(signal)
@@ -206,6 +324,14 @@ function outputValueForPort(outputs, node, portIndex = 0, vectorIndex = null) {
   return Number.isFinite(value) ? value : NaN;
 }
 
+/**
+ * 复数包络值面向端口（complexEnvelopeValueForPort）。
+ * @param outputs 输出集合。
+ * @param node 节点。
+ * @param portIndex 端口索引；省略时使用 0。
+ * @param vectorIndex 向量索引；省略时使用 0。
+ * 返回路径：Array.isArray(signal) ? signal[Math.min(Math.max(0, Math.trunc(Number(vectorIndex) || 0)), Math.max(0, signal.length - 1。
+ */
 function complexEnvelopeValueForPort(outputs, node, portIndex = 0, vectorIndex = 0) {
   const signal = outputSignalForPort(outputs, node, portIndex);
   return Array.isArray(signal)
@@ -213,11 +339,26 @@ function complexEnvelopeValueForPort(outputs, node, portIndex = 0, vectorIndex =
     : signal;
 }
 
+/**
+ * 所选Instrument向量索引（selectedInstrumentVectorIndex）。
+ * @param node 节点。
+ * 返回路径：Number.isFinite(selectedChannel) && selectedChannel > 0 ? selectedChannel - 1 : 0。
+ */
 function selectedInstrumentVectorIndex(node) {
   const selectedChannel = Math.trunc(Number(node?.props?.vectorChannel));
   return Number.isFinite(selectedChannel) && selectedChannel > 0 ? selectedChannel - 1 : 0;
 }
 
+/**
+ * 解析Instrument输出源（resolveInstrumentOutputSource）。
+ * @param edge 连线。
+ * @param state 状态。
+ * @param nodesById 节点集合按标识。
+ * 返回字段：nodeId（节点标识）、node（节点）、portIndex（端口索引）。
+ * 分支条件：node?.type !== 'subsystem_block'；满足时进入对应处理路径。
+ * 分支条件：output?.componentNodeId；满足时进入对应处理路径。
+ * 后续分支条件：!mapping?.sourceNodeId；按函数中的先后顺序参与处理。
+ */
 function resolveInstrumentOutputSource(edge, state, nodesById) {
   let nodeId = String(edge?.sourceNodeId ?? '');
   let portIndex = Math.max(0, Math.trunc(Number(edge?.sourcePortIndex) || 0));
@@ -259,6 +400,15 @@ function resolveInstrumentOutputSource(edge, state, nodesById) {
   return { nodeId, node: nodesById.get(nodeId), portIndex };
 }
 
+/**
+ * 万用表目标面向（multimeterTargetFor）。
+ * @param node 节点。
+ * @param nodesById 节点集合按标识。
+ * @param edgesById 连线集合按标识。
+ * 返回路径：null。
+ * 返回路径：binding.measurementTargetKind === 'edge' ? edgesById.get(binding.measurementTargetId) ?? null : nodesById.get(binding.me。
+ * 分支条件：!binding.measurementTargetId；满足时进入对应处理路径。
+ */
 function multimeterTargetFor(node, nodesById, edgesById) {
   const binding = normalizeMultimeterBinding(node?.props);
   if (!binding.measurementTargetId) return null;
@@ -267,6 +417,19 @@ function multimeterTargetFor(node, nodesById, edgesById) {
     : nodesById.get(binding.measurementTargetId) ?? null;
 }
 
+/**
+ * 万用表节点Reading（multimeterNodeReading）。
+ * @param stepOutputs 阶跃输出集合。
+ * @param node 节点。
+ * @param mode 模式。
+ * @param incomingEdges incoming连线集合；省略时使用 []。
+ * @param nodesById 节点集合按标识。
+ * @param state 状态。
+ * 返回路径：1。
+ * 返回路径：NaN。
+ * 分支条件：kind === 'resistance' || kind === 'continuity'；满足时进入对应处理路径。
+ * 分支条件：!incoming；满足时进入对应处理路径。
+ */
 function multimeterNodeReading(stepOutputs, node, mode, incomingEdges = [], nodesById, state) {
   const kind = getMultimeterMeasurementKind(mode);
   if (kind === 'resistance' || kind === 'continuity') {
@@ -284,6 +447,13 @@ function multimeterNodeReading(stepOutputs, node, mode, incomingEdges = [], node
   );
 }
 
+/**
+ * 万用表LeadPair面向（multimeterLeadPairFor）。
+ * @param node 节点。
+ * @param nodes 节点集合。
+ * @param edges 连线集合。
+ * 返回路径：evaluateMultimeterLeads({ positiveLead: node?.props?.positiveLead, negativeLead: node?.props?.negativeLead }, nodes, edg。
+ */
 function multimeterLeadPairFor(node, nodes, edges) {
   return evaluateMultimeterLeads({
     positiveLead: node?.props?.positiveLead,
@@ -291,6 +461,22 @@ function multimeterLeadPairFor(node, nodes, edges) {
   }, nodes, edges);
 }
 
+/**
+ * 万用表LeadReading（multimeterLeadReading）。
+ * @param stepOutputs 阶跃输出集合。
+ * @param pair pair。
+ * @param mode 模式。
+ * @param nodesById 节点集合按标识。
+ * @param edges 连线集合。
+ * @param state 状态。
+ * 返回路径：NaN。
+ * 返回路径：Number.isFinite(value) ? value * pair.polarity : NaN。
+ * 分支条件：!pair?.valid；满足时进入对应处理路径。
+ * 分支条件：kind === 'current'；满足时进入对应处理路径。
+ * 后续分支条件：pair.targetKind !== 'edge'；按函数中的先后顺序参与处理。
+ * 后续分支条件：pair.targetKind !== 'component'；按函数中的先后顺序参与处理。
+ * 后续分支条件：kind === 'resistance' || kind === 'continuity'；按函数中的先后顺序参与处理。
+ */
 function multimeterLeadReading(stepOutputs, pair, mode, nodesById, edges, state) {
   if (!pair?.valid) return NaN;
   const kind = getMultimeterMeasurementKind(mode);
@@ -312,6 +498,18 @@ function multimeterLeadReading(stepOutputs, pair, mode, nodesById, edges, state)
   return Number.isFinite(value) ? value * pair.polarity : NaN;
 }
 
+/**
+ * 追加后端Instrument采样点集合（appendBackendInstrumentSamples）。
+ * @param target 目标。
+ * @param componentSteps 组件步数。
+ * @param componentTimes 组件Times。
+ * @param curveTimes curveTimes。
+ * @param sampleLimit 采样限制。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!sim || !componentSteps.length；满足时进入对应处理路径。
+ * 分支条件：!instruments.length；满足时进入对应处理路径。
+ * 成员写入：sim.actual.instrumentSamples；调用时需考虑这些状态变更。
+ */
 function appendBackendInstrumentSamples(target, componentSteps, componentTimes, curveTimes, sampleLimit) {
   const sim = getSimulationState(target);
   const state = getWorkbenchState(target);
@@ -413,6 +611,11 @@ function appendBackendInstrumentSamples(target, componentSteps, componentTimes, 
   });
 }
 
+/**
+ * 复制组件输出阶跃（cloneComponentOutputStep）。
+ * @param step 阶跃。
+ * 返回字段：time（时间）、actual（实际）。
+ */
 function cloneComponentOutputStep(step) {
   return {
     time: Number(step?.time ?? 0),
@@ -420,6 +623,15 @@ function cloneComponentOutputStep(step) {
   };
 }
 
+/**
+ * 确保组件输出Trace（ensureComponentOutputTrace）。
+ * @param sim 仿真。
+ * 返回路径：sim.componentOutputs。
+ * 分支条件：!sim.componentOutputs || typeof sim.componentOutputs !== 'object'；满足时进入对应处理路径。
+ * 分支条件：!Array.isArray(sim.componentOutputs.time)；满足时进入对应处理路径。
+ * 后续分支条件：!Array.isArray(sim.componentOutputs.steps)；按函数中的先后顺序参与处理。
+ * 成员写入：sim.componentOutputs、sim.componentOutputs.time、sim.componentOutputs.steps；调用时需考虑这些状态变更。
+ */
 function ensureComponentOutputTrace(sim) {
   if (!sim.componentOutputs || typeof sim.componentOutputs !== 'object') {
     sim.componentOutputs = { time: [], steps: [] };
@@ -433,6 +645,15 @@ function ensureComponentOutputTrace(sim) {
   return sim.componentOutputs;
 }
 
+/**
+ * 确保示波器通道Bucket（ensureScopeChannelBucket）。
+ * @param runtimeBucket 运行态Bucket。
+ * @param scopeId 示波器标识。
+ * 返回路径：runtimeBucket.scopeSamples[scopeId]。
+ * 分支条件：!runtimeBucket.scopeSamples；满足时进入对应处理路径。
+ * 分支条件：!current || Array.isArray(current)；满足时进入对应处理路径。
+ * 成员写入：runtimeBucket.scopeSamples、runtimeBucket.scopeSamples[scopeId]、current.ch1、current.ch2；调用时需考虑这些状态变更。
+ */
 function ensureScopeChannelBucket(runtimeBucket, scopeId) {
   if (!runtimeBucket.scopeSamples) {
     runtimeBucket.scopeSamples = {};
@@ -447,6 +668,15 @@ function ensureScopeChannelBucket(runtimeBucket, scopeId) {
   return runtimeBucket.scopeSamples[scopeId];
 }
 
+/**
+ * 解析通道键（parseChannelKey）。
+ * @param key 键。
+ * 返回字段：scopeId（示波器标识）、channel（通道）。
+ * 返回路径：null。
+ * 分支条件：!key.endsWith('.actual')；满足时进入对应处理路径。
+ * 分支条件：separatorIndex < 0；满足时进入对应处理路径。
+ * 后续分支条件：!scopeId || !['ch1', 'ch2'].includes(channel)；按函数中的先后顺序参与处理。
+ */
 function parseChannelKey(key) {
   if (!key.endsWith('.actual')) {
     return null;
@@ -464,6 +694,12 @@ function parseChannelKey(key) {
   return { scopeId, channel };
 }
 
+/**
+ * 刷新运行态Views（refreshRuntimeViews）。
+ * @param target 目标。
+ * @param status 状态；省略时使用 'stepped'。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function refreshRuntimeViews(target, status = 'stepped') {
   syncSimulationControls(target);
   target.renderScopeWindows?.();
@@ -475,6 +711,14 @@ function refreshRuntimeViews(target, status = 'stepped') {
   target.publishSimulationRuntimeSummary?.(status);
 }
 
+/**
+ * 集合Button启用（setButtonEnabled）。
+ * @param target 目标。
+ * @param id 标识。
+ * @param enabled 启用。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!element；满足时进入对应处理路径。
+ */
 function setButtonEnabled(target, id, enabled) {
   const element = target.document?.getElementById?.(id);
   if (!element) {
@@ -483,6 +727,15 @@ function setButtonEnabled(target, id, enabled) {
   element.classList.toggle('sim-btn-disabled', !enabled);
 }
 
+/**
+ * 同步仿真Controls（syncSimulationControls）。
+ * @param target 目标。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!sim || !state.sysLoaded；满足时进入对应处理路径。
+ * 分支条件：sim.running && !sim.paused；满足时进入对应处理路径。
+ * 后续分支条件：sim.paused；按函数中的先后顺序参与处理。
+ * 后续分支条件：sim.inited；按函数中的先后顺序参与处理。
+ */
 function syncSimulationControls(target) {
   const sim = getSimulationState(target);
   const state = getWorkbenchState(target);
@@ -517,6 +770,15 @@ function syncSimulationControls(target) {
   }
 }
 
+/**
+ * 重置后端运行态采样点集合（resetBackendRuntimeSamples）。
+ * @param sim 仿真。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!sim；满足时进入对应处理路径。
+ * 分支条件：sim.actual；满足时进入对应处理路径。
+ * 后续分支条件：sim.reference；按函数中的先后顺序参与处理。
+ * 成员写入：sim.actual.scopeSamples、sim.actual.instrumentSamples、sim.reference.scopeSamples、sim.reference.instrumentSamples、sim.componentOutputs、sim.spectrumSampling、sim.hasSamples；调用时需考虑这些状态变更。
+ */
 function resetBackendRuntimeSamples(sim) {
   if (!sim) {
     return;
@@ -534,6 +796,14 @@ function resetBackendRuntimeSamples(sim) {
   sim.hasSamples = false;
 }
 
+/**
+ * begin后端运行Generation（beginBackendRunGeneration）。
+ * @param sim 仿真。
+ * 返回路径：0。
+ * 返回路径：sim.backendRunGeneration。
+ * 分支条件：!sim；满足时进入对应处理路径。
+ * 成员写入：sim.backendRunGeneration、sim.backendStepPending；调用时需考虑这些状态变更。
+ */
 function beginBackendRunGeneration(sim) {
   if (!sim) {
     return 0;
@@ -543,6 +813,13 @@ function beginBackendRunGeneration(sim) {
   return sim.backendRunGeneration;
 }
 
+/**
+ * wait面向后端会话清理（waitForBackendSessionCleanup）。
+ * @param sim 仿真。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!cleanup || typeof cleanup.then !== 'function'；满足时进入对应处理路径。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ */
 async function waitForBackendSessionCleanup(sim) {
   const cleanup = sim?.backendSessionCleanup;
   if (!cleanup || typeof cleanup.then !== 'function') {
@@ -555,6 +832,17 @@ async function waitForBackendSessionCleanup(sim) {
   }
 }
 
+/**
+ * queue后端会话清理（queueBackendSessionCleanup）。
+ * @param sim 仿真。
+ * @param api api。
+ * @param sessionId 会话标识。
+ * @param options 选项；省略时使用 {}。
+ * 返回路径：Promise.resolve()。
+ * 返回路径：cleanup。
+ * 分支条件：!sim || !sessionId || !api?.deleteSession；满足时进入对应处理路径。
+ * 成员写入：sim.backendSessionCleanup；调用时需考虑这些状态变更。
+ */
 function queueBackendSessionCleanup(sim, api, sessionId, options = {}) {
   if (!sim || !sessionId || !api?.deleteSession) {
     return Promise.resolve();
@@ -574,6 +862,20 @@ function queueBackendSessionCleanup(sim, api, sessionId, options = {}) {
   return cleanup;
 }
 
+/**
+ * 追加后端仿真Chunk（appendBackendSimulationChunk）。
+ * @param target 目标。
+ * @param chunk chunk。
+ * @param { sampleLimit = DEFAULT_SAMPLE_LIMIT } 按字段解构的输入；省略时使用 {}。
+ * 返回路径：false。
+ * 返回路径：times.length > 0。
+ * 分支条件：!sim || chunk?.status === 'error'；满足时进入对应处理路径。
+ * 分支条件：Number.isFinite(Number(metrics.time))；满足时进入对应处理路径。
+ * 后续分支条件：times.length；按函数中的先后顺序参与处理。
+ * 后续分支条件：Number.isFinite(Number(metrics.stepIndex))；按函数中的先后顺序参与处理。
+ * 后续分支条件：Number(metrics.sampleCount ?? times.length) > 0；按函数中的先后顺序参与处理。
+ * 成员写入：sim.time、sim.stepIndex、sim.hasSamples、getWorkbenchState(target).step、getWorkbenchState(target).simDone；调用时需考虑这些状态变更。
+ */
 export function appendBackendSimulationChunk(target, chunk, { sampleLimit = DEFAULT_SAMPLE_LIMIT } = {}) {
   const sim = getSimulationState(target);
   if (!sim || chunk?.status === 'error') {
@@ -639,6 +941,11 @@ export function appendBackendSimulationChunk(target, chunk, { sampleLimit = DEFA
   return times.length > 0;
 }
 
+/**
+ * 判断后端运行态可用性（isBackendRuntimeAvailable）。
+ * @param target 目标。
+ * 返回路径：Boolean( api?.buildExecutablePackage && api?.createSession && api?.stepSession && api?.deleteSession )。
+ */
 function isBackendRuntimeAvailable(target) {
   const api = getBackendApi(target);
   return Boolean(
@@ -649,6 +956,13 @@ function isBackendRuntimeAvailable(target) {
   );
 }
 
+/**
+ * callLegacy（callLegacy）。
+ * @param options 选项。
+ * @param callback callback。
+ * 返回路径：callback?.()。
+ * 返回路径：undefined。
+ */
 function callLegacy(options, callback) {
   try {
     return callback?.();
@@ -658,6 +972,16 @@ function callLegacy(options, callback) {
   }
 }
 
+/**
+ * discard后端会话（discardBackendSession）。
+ * @param sim 仿真。
+ * @param api api。
+ * @param options 选项；省略时使用 {}。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：sim；满足时进入对应处理路径。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ * 成员写入：sim.backendSessionId、sim.backendRunId、sim.staleBackendSessionId；调用时需考虑这些状态变更。
+ */
 async function discardBackendSession(sim, api, options = {}) {
   const sessionId = sim?.backendSessionId || sim?.staleBackendSessionId;
   if (sim) {
@@ -669,6 +993,21 @@ async function discardBackendSession(sim, api, options = {}) {
   await queueBackendSessionCleanup(sim, api, sessionId, options);
 }
 
+/**
+ * 确保后端会话（ensureBackendSession）。
+ * @param target 目标。
+ * @param legacy legacy。
+ * @param options 选项；省略时使用 {}。
+ * 返回路径：null。
+ * 返回路径：sim.backendSessionId。
+ * 分支条件：!sim || !isBackendRuntimeAvailable(target)；满足时进入对应处理路径。
+ * 分支条件：sim.backendSessionId && sim.backendObservationSignature !== nextObservationSignature；满足时进入对应处理路径。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ * 后续分支条件：!sim.inited；按函数中的先后顺序参与处理。
+ * 后续分支条件：!sim.inited；按函数中的先后顺序参与处理。
+ * 后续分支条件：sim.backendSessionId；按函数中的先后顺序参与处理。
+ * 成员写入：sim.backendSessionId、sim.backendRunId、sim.backendObservationSignature；调用时需考虑这些状态变更。
+ */
 async function ensureBackendSession(target, legacy, options = {}) {
   const sim = getSimulationState(target);
   const state = getWorkbenchState(target);
@@ -719,6 +1058,16 @@ async function ensureBackendSession(target, legacy, options = {}) {
   return sim.backendSessionId;
 }
 
+/**
+ * 清理后端Timer（clearBackendTimer）。
+ * @param target 目标。
+ * @param sim 仿真。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：sim?.timer != null；满足时进入对应处理路径。
+ * 分支条件：sim?.backendViewTimer != null；满足时进入对应处理路径。
+ * 后续分支条件：sim；按函数中的先后顺序参与处理。
+ * 成员写入：sim.timer、sim.backendViewTimer、sim.backendViewsDirty；调用时需考虑这些状态变更。
+ */
 function clearBackendTimer(target, sim) {
   if (sim?.timer != null) {
     target.clearInterval?.(sim.timer);
@@ -733,6 +1082,22 @@ function clearBackendTimer(target, sim) {
   }
 }
 
+/**
+ * 运行后端阶跃（runBackendStep）。
+ * @param target 目标。
+ * @param legacy legacy。
+ * @param steps 步数；省略时使用 1。
+ * @param options 选项；省略时使用 {}。
+ * @param autoRun auto运行；省略时使用 false。
+ * 返回字段：completed（completed）、stale（stale）、chunk（chunk）。
+ * 返回路径：autoRun ? { fallback: true } : callLegacy(options, () => legacy.simStep?.())。
+ * 分支条件：!sim；满足时进入对应处理路径。
+ * 分支条件：sim.time >= sim.duration；满足时进入对应处理路径。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ * 后续分支条件：!sessionId；按函数中的先后顺序参与处理。
+ * 后续分支条件：requestedGeneration !== Number(sim.backendRunGeneration || 0)；按函数中的先后顺序参与处理。
+ * 后续分支条件：generation !== Number(sim.backendRunGeneration || 0) || sim.backendSessionId !== sessionId；按函数中的先后顺序参与处理。
+ */
 async function runBackendStep(target, legacy, steps = 1, options = {}, autoRun = false) {
   const sim = getSimulationState(target);
   if (!sim) {
@@ -767,6 +1132,22 @@ async function runBackendStep(target, legacy, steps = 1, options = {}, autoRun =
   return { completed: Boolean(chunk?.metrics?.done), chunk };
 }
 
+/**
+ * 运行后端Batches（runBackendBatches）。
+ * @param target 目标。
+ * @param legacy legacy。
+ * @param sim 仿真。
+ * @param generation generation。
+ * @param options 选项。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：sim.backendStepPending；满足时进入对应处理路径。
+ * 分支条件：generation !== Number(sim.backendRunGeneration || 0) || !sim.running || result?.stale；满足时进入对应处理路径。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ * 后续分支条件：result?.fallback；按函数中的先后顺序参与处理。
+ * 后续分支条件：result?.completed；按函数中的先后顺序参与处理。
+ * 后续分支条件：generation === Number(sim.backendRunGeneration || 0) && sim.paused && sim.backendViewsDirty；按函数中的先后顺序参与处理。
+ * 成员写入：sim.backendStepPending、sim.backendViewsDirty；调用时需考虑这些状态变更。
+ */
 async function runBackendBatches(target, legacy, sim, generation, options) {
   if (sim.backendStepPending) {
     return;
@@ -813,6 +1194,14 @@ async function runBackendBatches(target, legacy, sim, generation, options) {
   }
 }
 
+/**
+ * 启动后端视图Timer（startBackendViewTimer）。
+ * @param target 目标。
+ * @param sim 仿真。
+ * @param generation generation。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：sim.backendViewTimer；调用时需考虑这些状态变更。
+ */
 function startBackendViewTimer(target, sim, generation) {
   sim.backendViewTimer = target.setInterval?.(() => {
     if (
@@ -828,6 +1217,15 @@ function startBackendViewTimer(target, sim, generation) {
   }, BACKEND_VIEW_REFRESH_INTERVAL_MS);
 }
 
+/**
+ * install后端阶跃仿真运行态（installBackendStepSimulationRuntime）。
+ * @param target 目标；省略时使用 globalThis。
+ * @param options 选项；省略时使用 {}。
+ * 返回路径：false。
+ * 返回路径：true。
+ * 分支条件：!target || options.enabled === false || target.__GZ_BACKEND_STEP_RUNTIME_INSTALLED__；满足时进入对应处理路径。
+ * 成员写入：target.__GZ_BACKEND_STEP_RUNTIME_INSTALLED__、target.simInit、target.simStep、target.simRun、target.simPause、target.simStop；调用时需考虑这些状态变更。
+ */
 export function installBackendStepSimulationRuntime(target = globalThis, options = {}) {
   if (!target || options.enabled === false || target.__GZ_BACKEND_STEP_RUNTIME_INSTALLED__) {
     return false;

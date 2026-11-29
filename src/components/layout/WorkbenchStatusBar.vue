@@ -1,4 +1,7 @@
-<script setup>
+<script setup>// 模块定位：src/components/layout/WorkbenchStatusBar.vue。
+// 依赖入口：../../fragments/statusbar.html?raw。
+// 视图边界：包含组件模板；未声明 scoped 的样式参与全局层叠。
+
 import markup from '../../fragments/statusbar.html?raw';
 
 defineProps({
@@ -8,6 +11,10 @@ defineProps({
   }
 });
 
+/**
+ * 发出（emit）。
+ * 初始化来源：defineEmits；调用结果作为该变量的初始值。
+ */
 const emit = defineEmits(['toggle-collapse']);
 </script>
 

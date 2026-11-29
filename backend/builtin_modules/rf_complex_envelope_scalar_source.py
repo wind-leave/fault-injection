@@ -1,3 +1,6 @@
+# Python 模块：backend/builtin_modules/rf_complex_envelope_scalar_source.py。
+# 公开定义：process。
+# 依赖模块：math、backend.simulation_functions。
 """Configurable pulsed scalar source for an RF complex-envelope signal."""
 
 import math
@@ -5,6 +8,13 @@ import math
 from backend.simulation_functions import coerce_envelope
 
 
+# Return one rectangular-pulse I/Q envelope without a signal input.
+# 参数 pulse_width_seconds：脉冲宽度seconds；默认 0.001。
+# 参数 pulse_period_seconds：脉冲periodseconds；默认 0.01。
+# 参数 center_frequency_hz：center频率Hz；默认 10.0。
+# 参数 power_dbm：功率dbm；默认 0.0。
+# 参数 time：时间；默认 0.0。
+# 返回字段：output_envelope（输出包络）。
 def process(
     pulse_width_seconds=1e-3,
     pulse_period_seconds=10e-3,

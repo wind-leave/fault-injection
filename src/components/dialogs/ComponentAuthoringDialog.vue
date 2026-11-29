@@ -1,4 +1,7 @@
-<script setup>
+<script setup>// 模块定位：src/components/dialogs/ComponentAuthoringDialog.vue。
+// 依赖入口：vue、../../composables/useDialogsState.js、../../services/authoredComponentCatalogService.js、../../services/backendComponentRegistrationClient.js、../../services/pythonExecutionAdapter.js、../../services/pythonParserService.js。
+// 视图边界：包含组件模板；scoped 样式仅匹配本组件标记的元素。
+
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { closeComponentAuthoringDialog, openComponentAuthoringDialog, useDialogsState } from '../../composables/useDialogsState.js';
 import { registerAuthoredComponent } from '../../services/authoredComponentCatalogService.js';
@@ -7,27 +10,120 @@ import { executePythonBindingSync } from '../../services/pythonExecutionAdapter.
 import { parsePythonBindingSource } from '../../services/pythonParserService.js';
 
 const { dialogsState } = useDialogsState();
+/**
+ * 文件输入（fileInput）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const fileInput = ref(null);
+/**
+ * 图标文件输入（iconFileInput）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const iconFileInput = ref(null);
+/**
+ * 源Preview打开（sourcePreviewOpen）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const sourcePreviewOpen = ref(true);
+/**
+ * editing组件（editingComponent）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const editingComponent = ref(null);
+/**
+ * 图标Choices（iconChoices）。
+ * 按声明顺序保存 6 个初始条目；消费者可据此保持配置顺序。
+ */
 const iconChoices = ['仿', '信', '传', '控', '算', '波'];
+/**
+ * 已有Categories（existingCategories）。
+ * 按声明顺序保存 2 个初始条目；消费者可据此保持配置顺序。
+ */
 const existingCategories = ['信号处理', '射频信号'];
+/**
+ * 表单（form）。
+ * 初始化来源：reactive；调用结果作为该变量的初始值。
+ */
 const form = reactive({ displayName: '', category: '', customCategory: '', description: '', iconMode: 'preset', icon: '', iconImage: '', iconFileName: '', iconColor: '#1877d3', fileName: '', rawSource: '', entryFunction: 'process', inputs: [], outputs: [], parameters: [] });
+/**
+ * trial状态（trialState）。
+ * 初始化来源：reactive；调用结果作为该变量的初始值。
+ */
 const trialState = reactive({ passed: false, creating: false, draftSignature: '', message: '', error: '', outputs: null });
+/**
+ * 所选分类（selectedCategory）。
+ * 初始化来源：computed；调用结果作为该变量的初始值。
+ */
 const selectedCategory = computed(() => form.category === '__custom__' ? form.customCategory.trim() : form.category.trim());
+/**
+ * 草稿签名（draftSignature）。
+ * 初始化来源：computed；调用结果作为该变量的初始值。
+ */
 const draftSignature = computed(() => JSON.stringify(form));
+/**
+ * 判断Editing（isEditing）。
+ * 初始化来源：computed；调用结果作为该变量的初始值。
+ */
 const isEditing = computed(() => Boolean(editingComponent.value));
+/**
+ * 检查Python绑定（hasPythonBinding）。
+ * 初始化来源：computed；调用结果作为该变量的初始值。
+ */
 const hasPythonBinding = computed(() => Boolean(form.rawSource.trim()));
+/**
+ * 检查是否允许保存（canSave）。
+ * 初始化来源：computed；调用结果作为该变量的初始值。
+ */
 const canSave = computed(() => !trialState.creating && trialState.passed && trialState.draftSignature === draftSignature.value);
 
+/**
+ * 侧位置（sidePosition）。
+ * @param value 值。
+ * @param fallback 回退值。
+ * 返回路径：Number.isInteger(numeric) && numeric > 0 ? numeric : fallback。
+ */
 function sidePosition(value, fallback) { const numeric = Number.parseInt(value, 10); return Number.isInteger(numeric) && numeric > 0 ? numeric : fallback; }
+/**
+ * 空端口（emptyPort）。
+ * @param kind 类别。
+ * @param index 索引。
+ * 返回字段：name（名称）、varName（var名称）、type（类型）、defaultValue（默认值）、vectorLength（向量Length）、vectorElementNames（向量ElementNames）、unit（单位）、side（side）、sidePosition（side位置）。
+ */
 function emptyPort(kind, index) { return { name: `${kind}${index + 1}`, varName: '', type: 'number', defaultValue: '0', vectorLength: '', vectorElementNames: [], unit: '', side: kind === '输入' ? 'left' : 'right', sidePosition: index + 1 }; }
+/**
+ * 空参数（emptyParameter）。
+ * @param index 索引。
+ * 返回字段：name（名称）、key（键）、type（类型）、defaultValue（默认值）、vectorLength（向量Length）、unit（单位）。
+ */
 function emptyParameter(index) { return { name: `参数${index + 1}`, key: '', type: 'number', defaultValue: '0', vectorLength: '', unit: '' }; }
+/**
+ * 重置Trial（resetTrial）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function resetTrial() { Object.assign(trialState, { passed: false, creating: false, draftSignature: '', message: '', error: '', outputs: null }); }
+/**
+ * 重置表单（resetForm）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function resetForm() { Object.assign(form, { displayName: '', category: '', customCategory: '', description: '', iconMode: 'preset', icon: '', iconImage: '', iconFileName: '', iconColor: '#1877d3', fileName: '', rawSource: '', entryFunction: 'process', inputs: [], outputs: [], parameters: [] }); resetTrial(); }
+/**
+ * looks同形向量（looksLikeVector）。
+ * @param type 类型。
+ * 返回路径：/list|array|vector|tuple|sequence|\[\]/i.test(String(type ?? ''))。
+ */
 function looksLikeVector(type) { return /list|array|vector|tuple|sequence|\[\]/i.test(String(type ?? '')); }
 
+/**
+ * 源值（sourceValue）。
+ * @param value 值。
+ * @param type 类型。
+ * 返回路径：parsed.map(Number)。
+ * 返回路径：numeric。
+ * 分支条件：type === 'number[]'；满足时进入对应处理路径。
+ * 分支条件：!Array.isArray(parsed) || parsed.some((item) => !Number.isFinite(Number(item)))；满足时进入对应处理路径。
+ * 后续分支条件：!Number.isFinite(numeric)；按函数中的先后顺序参与处理。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
 function sourceValue(value, type) {
   if (type === 'number[]') {
     try {
@@ -41,12 +137,26 @@ function sourceValue(value, type) {
   return numeric;
 }
 
+/**
+ * fill从解析后的接口（fillFromParsedInterface）。
+ * @param parsed 解析后的。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!form.displayName.trim()；满足时进入对应处理路径。
+ * 成员写入：form.fileName、form.rawSource、form.entryFunction、form.displayName、form.inputs、form.parameters、form.outputs、sourcePreviewOpen.value；调用时需考虑这些状态变更。
+ */
 function fillFromParsedInterface(parsed) {
   form.fileName = parsed.fileName;
   form.rawSource = parsed.rawSource;
   form.entryFunction = parsed.entryFunction || 'process';
   if (!form.displayName.trim()) form.displayName = parsed.description || parsed.moduleName || '';
   const parsedInputs = parsed.inputs ?? [];
+  /**
+   * 转换为草稿（asDraft）。
+   * @param item 项。
+   * @param side 侧。
+   * @param index 索引。
+   * 返回字段：name（名称）、varName（var名称）、type（类型）、defaultValue（默认值）、vectorLength（向量Length）、vectorElementNames（向量ElementNames）、unit（单位）、side（side）、sidePosition（side位置）。
+   */
   const asDraft = (item, side, index) => ({ name: item.displayName || item.name, varName: item.name, type: looksLikeVector(item.type) ? 'number[]' : 'number', defaultValue: item.default ?? (looksLikeVector(item.type) ? '[]' : '0'), vectorLength: item.vectorLength || '', vectorElementNames: Array.isArray(item.vectorElementNames) ? [...item.vectorElementNames] : [], unit: '', side: item.side === 'right' ? 'right' : (item.side === 'left' ? 'left' : side), sidePosition: sidePosition(item.sidePosition, index + 1) });
   form.inputs = parsedInputs.filter((item) => item.parameter !== true).map((item, index) => asDraft(item, 'left', index));
   form.parameters = parsedInputs.filter((item) => item.parameter === true).map((item, index) => ({ ...asDraft(item, 'left', index), key: item.name }));
@@ -54,12 +164,26 @@ function fillFromParsedInterface(parsed) {
   sourcePreviewOpen.value = true;
 }
 
+/**
+ * 可编辑默认（editableDefault）。
+ * @param item 项。
+ * @param fallback 回退值；省略时使用 '0'。
+ * 返回路径：JSON.stringify(value)。
+ * 返回路径：value == null || value === '' ? fallback : String(value)。
+ * 分支条件：Array.isArray(value)；满足时进入对应处理路径。
+ */
 function editableDefault(item, fallback = '0') {
   const value = item?.defaultValue ?? item?.parsedValue ?? item?.default;
   if (Array.isArray(value)) return JSON.stringify(value);
   return value == null || value === '' ? fallback : String(value);
 }
 
+/**
+ * fill从已编制组件（fillFromAuthoredComponent）。
+ * @param component 组件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：editingComponent.value、sourcePreviewOpen.value；调用时需考虑这些状态变更。
+ */
 function fillFromAuthoredComponent(component) {
   editingComponent.value = JSON.parse(JSON.stringify(component));
   const categoryLabel = String(component.categoryLabel ?? '').trim();
@@ -87,6 +211,14 @@ function fillFromAuthoredComponent(component) {
   resetTrial();
 }
 
+/**
+ * 处理文件Change（handleFileChange）。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!file；满足时进入对应处理路径。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ * 成员写入：trialState.error、event.target.value；调用时需考虑这些状态变更。
+ */
 async function handleFileChange(event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -94,17 +226,39 @@ async function handleFileChange(event) {
   catch (error) { trialState.error = error?.message ?? '解析 Python 文件失败'; }
   finally { event.target.value = ''; }
 }
+/**
+ * 选择Preset图标（selectPresetIcon）。
+ * @param icon 图标。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：form.iconMode、form.icon、form.iconImage、form.iconFileName；调用时需考虑这些状态变更。
+ */
 function selectPresetIcon(icon) {
   form.iconMode = 'preset';
   form.icon = icon;
   form.iconImage = '';
   form.iconFileName = '';
 }
+/**
+ * 处理图标模式Change（handleIconModeChange）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：form.icon、form.iconImage、form.iconFileName；调用时需考虑这些状态变更。
+ */
 function handleIconModeChange() {
   form.icon = '';
   form.iconImage = '';
   form.iconFileName = '';
 }
+/**
+ * 处理图标文件Change（handleIconFileChange）。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!file；满足时进入对应处理路径。
+ * 分支条件：!/^image\/(png|jpeg|svg\+xml)$/.test(file.type)；满足时进入对应处理路径。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ * 后续分支条件：file.size > 300 * 1024；按函数中的先后顺序参与处理。
+ * 成员写入：form.iconImage、form.iconFileName、form.iconMode、form.icon、trialState.error、event.target.value；调用时需考虑这些状态变更。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
 async function handleIconFileChange(event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -123,20 +277,55 @@ async function handleIconFileChange(event) {
   } catch (error) { trialState.error = error?.message ?? '上传图标失败'; }
   finally { event.target.value = ''; }
 }
+/**
+ * 添加输入（addInput）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function addInput() { form.inputs.push(emptyPort('输入', form.inputs.length)); }
+/**
+ * 添加输出（addOutput）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function addOutput() { form.outputs.push(emptyPort('输出', form.outputs.length)); }
+/**
+ * 添加参数（addParameter）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function addParameter() { form.parameters.push(emptyParameter(form.parameters.length)); }
+/**
+ * 移除行（removeRow）。
+ * @param rows 行集合。
+ * @param index 索引。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function removeRow(rows, index) { rows.splice(index, 1); }
 
+/**
+ * 向量元素数量（vectorElementCount）。
+ * @param item 项。
+ * 返回路径：item?.type === 'number[]' && Number.isInteger(length) && length > 0 ? length : 0。
+ */
 function vectorElementCount(item) {
   const length = Number(item?.vectorLength);
   return item?.type === 'number[]' && Number.isInteger(length) && length > 0 ? length : 0;
 }
 
+/**
+ * 判断PythonIdentifier（isPythonIdentifier）。
+ * @param value 值。
+ * 返回路径：/^[A-Za-z_]\w*$/.test(value)。
+ */
 function isPythonIdentifier(value) {
   return /^[A-Za-z_]\w*$/.test(value);
 }
 
+/**
+ * 校验行集合（validateRows）。
+ * @param rows 行集合。
+ * @param role 角色。
+ * @param keyName 键名称。
+ * 返回路径：rows.map((item, index) => { const name = String(item.name ?? '').trim(); const key = String(item[keyName] ?? '').trim() 。
+ */
 function validateRows(rows, role, keyName) {
   const names = new Set();
   return rows.map((item, index) => {
@@ -162,6 +351,16 @@ function validateRows(rows, role, keyName) {
   });
 }
 
+/**
+ * 校验草稿（validateDraft）。
+ * 返回字段：parsed（parsed）、inputs（输入集合）、outputs（输出集合）、parameters（参数）。
+ * 分支条件：!form.displayName.trim()；满足时进入对应处理路径。
+ * 分支条件：form.iconMode === 'upload' ? !form.iconImage : !form.icon.trim()；满足时进入对应处理路径。
+ * 后续分支条件：Boolean(form.fileName) !== Boolean(form.rawSource.trim())；按函数中的先后顺序参与处理。
+ * 后续分支条件：form.category === '__custom__' && !form.customCategory.trim()；按函数中的先后顺序参与处理。
+ * 后续分支条件：duplicateParameter；按函数中的先后顺序参与处理。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
 function validateDraft() {
   if (!form.displayName.trim()) throw new Error('请填写仿真组件名称');
   if (form.iconMode === 'upload' ? !form.iconImage : !form.icon.trim()) throw new Error('请选择、设计或上传组件图标');
@@ -179,6 +378,12 @@ function validateDraft() {
   return { parsed, inputs, outputs, parameters };
 }
 
+/**
+ * 运行Trial（runTrial）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：parsed；满足时进入对应处理路径。
+ * 成员写入：trialState.passed、trialState.draftSignature、trialState.outputs、trialState.message、trialState.error；调用时需考虑这些状态变更。
+ */
 function runTrial() {
   resetTrial();
   try {
@@ -198,6 +403,13 @@ function runTrial() {
   } catch (error) { trialState.error = error?.message ?? '组件校验失败'; }
 }
 
+/**
+ * 保存组件（saveComponent）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!canSave.value；满足时进入对应处理路径。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ * 成员写入：trialState.creating、trialState.error；调用时需考虑这些状态变更。
+ */
 async function saveComponent() {
   if (!canSave.value) return;
   try {
@@ -229,6 +441,14 @@ async function saveComponent() {
     trialState.creating = false;
   }
 }
+/**
+ * 处理打开事件（handleOpenEvent）。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：component；满足时进入对应处理路径。
+ * 分支条件：parsed；满足时进入对应处理路径。
+ * 成员写入：editingComponent.value；调用时需考虑这些状态变更。
+ */
 function handleOpenEvent(event) {
   resetForm();
   editingComponent.value = null;
@@ -261,59 +481,148 @@ onBeforeUnmount(() => window.removeEventListener('gz:open-component-authoring', 
 </template>
 
 <style scoped>
+/* .component-authoring-modal：宽度=min(1040px,calc(100vw - 32px))。 */
 .component-authoring-modal{width:min(1040px,calc(100vw - 32px));}
+/* .component-authoring-modal__body：布局方式=grid；网格列分配=repeat(2,minmax(0,1fr))；元素间距=12px；内边距=16px。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .component-authoring-modal__body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:12px;padding:16px;}
+/* .component-authoring-modal__body>.authoring-card：外边距=0。 */
 .component-authoring-modal__body>.authoring-card{margin:0}
+/* .component-authoring-modal__body>.authoring-card:nth-child(n+3)：网格列范围=1/-1。 */
 .component-authoring-modal__body>.authoring-card:nth-child(n+3){grid-column:1/-1}
+/* .authoring-card__head,.component-file-row,.component-icon-picker,.component-trial：布局方式=flex；交叉轴对齐=center；元素间距=10px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .authoring-card__head,.component-file-row,.component-icon-picker,.component-trial{display:flex;align-items:center;gap:10px}
+/* .authoring-card__head：主轴对齐=space-between；交叉轴对齐=flex-start。 */
 .authoring-card__head{justify-content:space-between;align-items:flex-start}
+/* .authoring-add,.authoring-remove：边框=0；圆角=6px；指针样式=pointer；字号=11px。 */
 .authoring-add,.authoring-remove{border:0;border-radius:6px;cursor:pointer;font-size:11px}
+/* .authoring-add：弹性空间分配=none；内边距=5px 8px；背景=#e9f5ff；文字颜色=#1770c4。 */
 .authoring-add{flex:none;padding:5px 8px;background:#e9f5ff;color:#1770c4}
+/* .authoring-remove：内边距=5px 7px；背景=#fff1f1；文字颜色=#c83b3b。 */
 .authoring-remove{padding:5px 7px;background:#fff1f1;color:#c83b3b}
+/* .component-file-row span：最小宽度=0；溢出处理=hidden；文本截断=ellipsis；空白与换行规则=nowrap。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .component-file-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--textm);font-size:12px}
+/* .component-file-input：布局方式=none。 */
 .component-file-input{display:none}
+/* .component-source-card：最小高度=0。 */
+/* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
 .component-source-card{min-height:0}
+/* .component-source-card__hint,.component-definition-help：外边距=5px 0 0；文字颜色=var(--textm)；字号=11px；行高=1.55。 */
 .component-source-card__hint,.component-definition-help{margin:5px 0 0;color:var(--textm);font-size:11px;line-height:1.55}
+/* .component-source-preview：边框=1px solid #d9e6f3；圆角=7px；溢出处理=hidden；背景=#f7faff。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 .component-source-preview{margin-top:10px;border:1px solid #d9e6f3;border-radius:7px;overflow:hidden;background:#f7faff}
+/* .component-source-preview__toggle：布局方式=flex；宽度=100%；主轴对齐=space-between；边框=0。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .component-source-preview__toggle{display:flex;width:100%;justify-content:space-between;border:0;padding:8px 10px;background:#edf5fc;color:#24577f;cursor:pointer;font-size:11px;text-align:left}
+/* .component-source-preview pre：最大高度=200px；溢出处理=auto；外边距=0；内边距=10px。 */
+/* 内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .component-source-preview pre{max-height:200px;overflow:auto;margin:0;padding:10px;background:#172432;color:#e7f2ff;font:11px/1.5 Consolas,"Courier New",monospace;white-space:pre}
+/* .component-icon-row：交叉轴对齐=flex-start。 */
 .component-icon-row{align-items:flex-start}
+/* .component-icon-editor：布局方式=flex；最小宽度=0；弹性空间分配=1；主轴方向=column。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .component-icon-editor{display:flex;min-width:0;flex:1;flex-direction:column;gap:7px}
+/* .component-icon-mode：布局方式=flex；换行规则=wrap；元素间距=10px；文字颜色=var(--text2)。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .component-icon-mode{display:flex;flex-wrap:wrap;gap:10px;color:var(--text2);font-size:11px}
+/* .component-icon-mode label：布局方式=flex；交叉轴对齐=center；元素间距=3px；指针样式=pointer。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .component-icon-mode label{display:flex;align-items:center;gap:3px;cursor:pointer}
+/* .component-icon-picker：换行规则=wrap。 */
 .component-icon-picker{flex-wrap:wrap}
+/* .component-icon-picker button：宽度=30px；高度=30px；边框=1px solid var(--border)；圆角=7px。 */
 .component-icon-picker button{width:30px;height:30px;border:1px solid var(--border);border-radius:7px;background:#fff;color:var(--text2);cursor:pointer}
+/* .component-icon-picker button.active：背景=#e9f5ff；文字颜色=var(--blue)；阴影=0 0 0 2px rgba(54,143,234,.12)。 */
 .component-icon-picker button.active{border-color:var(--blue);background:#e9f5ff;color:var(--blue);box-shadow:0 0 0 2px rgba(54,143,234,.12)}
+/* .component-custom-icon-fields,.component-upload-icon：布局方式=flex；交叉轴对齐=center；元素间距=8px；最小宽度=0。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .component-custom-icon-fields,.component-upload-icon{display:flex;align-items:center;gap:8px;min-width:0}
+/* .component-custom-icon-fields>input：宽度=128px；高度=30px；内边距=4px 7px；边框=1px solid var(--border)。 */
 .component-custom-icon-fields>input{width:128px;height:30px;padding:4px 7px;border:1px solid var(--border);border-radius:6px;font-size:11px}
+/* .component-custom-icon-fields input[type="color"]：宽度=32px；高度=30px；内边距=2px；边框=1px solid var(--border)。 */
 .component-custom-icon-fields input[type="color"]{width:32px;height:30px;padding:2px;border:1px solid var(--border);border-radius:6px;cursor:pointer}
+/* .component-custom-icon-preview：布局方式=inline-flex；交叉轴对齐=center；主轴对齐=center；宽度=30px。 */
 .component-custom-icon-preview{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:7px;color:#fff;font-size:11px;font-weight:700}
+/* .component-upload-icon span：最小宽度=0；溢出处理=hidden；文字颜色=var(--textm)；字号=11px。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .component-upload-icon span{min-width:0;overflow:hidden;color:var(--textm);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+/* .component-upload-icon img：宽度=30px；高度=30px；弹性空间分配=none；边框=1px solid var(--border)。 */
 .component-upload-icon img{width:30px;height:30px;flex:none;border:1px solid var(--border);border-radius:7px;object-fit:contain;background:#fff}
+/* .component-definition-list：布局方式=flex；主轴方向=column；元素间距=7px。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
 .component-definition-list{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+/* .component-definition-labels,.component-definition-row：布局方式=grid；元素间距=7px；交叉轴对齐=center。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .component-definition-labels,.component-definition-row{display:grid;gap:7px;align-items:center}
+/* .component-definition-list--six .component-definition-labels,.component-definition-list--six .component-definition-row：网格列分配=1.05fr 1fr 88px 88px minmax(120px,.85fr) 54px。 */
 .component-definition-list--six .component-definition-labels,.component-definition-list--six .component-definition-row{grid-template-columns:1.05fr 1fr 88px 88px minmax(120px,.85fr) 54px}
+/* .component-definition-list--five .component-definition-labels,.component-definition-list--five .component-definition-row：网格列分配=1.05fr 1fr 120px minmax(100px,.85fr) 54px。 */
 .component-definition-list--five .component-definition-labels,.component-definition-list--five .component-definition-row{grid-template-columns:1.05fr 1fr 120px minmax(100px,.85fr) 54px}
+/* .component-definition-list--seven .component-definition-labels,.component-definition-list--seven .component-definition-row：网格列分配=1.05fr 1fr 88px 88px minmax(105px,.8fr) 72px 54px。 */
 .component-definition-list--seven .component-definition-labels,.component-definition-list--seven .component-definition-row{grid-template-columns:1.05fr 1fr 88px 88px minmax(105px,.8fr) 72px 54px}
+/* .component-definition-list--eight .component-definition-labels,.component-definition-list--eight .component-definition-row：网格列分配=1.05fr 1fr 78px 78px minmax(95px,.75fr) 70px 66px 54px。 */
 .component-definition-list--eight .component-definition-labels,.component-definition-list--eight .component-definition-row{grid-template-columns:1.05fr 1fr 78px 78px minmax(95px,.75fr) 70px 66px 54px}
+/* .component-definition-labels span：内边距=0 2px；文字颜色=var(--textm)；字号=10px；行高=1.3。 */
 .component-definition-labels span{padding:0 2px;color:var(--textm);font-size:10px;line-height:1.3}
+/* .component-definition-row input,.component-definition-row select：最小宽度=0；高度=30px；内边距=4px 7px；边框=1px solid var(--border)。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .component-definition-row input,.component-definition-row select{min-width:0;height:30px;padding:4px 7px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);font-size:11px}
+/* .component-definition-muted：内边距=0 6px；文字颜色=#9aa8b6；字号=10px；空白与换行规则=nowrap。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .component-definition-muted{padding:0 6px;color:#9aa8b6;font-size:10px;white-space:nowrap}
+/* .vector-element-names：布局方式=flex；交叉轴对齐=flex-start；元素间距=10px；内边距=8px 10px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .vector-element-names{display:flex;align-items:flex-start;gap:10px;margin-top:8px;padding:8px 10px;border:1px solid #d9e6f3;border-radius:7px;background:#f7faff;color:#48607e;font-size:11px}
+/* .vector-element-names>span：空白与换行规则=nowrap；字重=650。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .vector-element-names>span{padding-top:6px;white-space:nowrap;font-weight:650}
+/* .vector-element-names__items：布局方式=grid；弹性空间分配=1；网格列分配=repeat(auto-fit,minmax(130px,1fr))；元素间距=7px。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .vector-element-names__items{display:grid;flex:1;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px}
+/* .vector-element-names__items label：布局方式=flex；交叉轴对齐=center；元素间距=5px；最小宽度=0。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .vector-element-names__items label{display:flex;align-items:center;gap:5px;min-width:0;color:var(--textm);font-size:10px}
+/* .vector-element-names__items input：最小宽度=0；弹性空间分配=1；高度=30px；内边距=4px 7px。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .vector-element-names__items input{min-width:0;flex:1;height:30px;padding:4px 7px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);font-size:11px}
+/* .component-trial：网格列范围=1/-1；交叉轴对齐=flex-start；主轴方向=column；内边距=10px 12px。 */
 .component-trial{grid-column:1/-1;align-items:flex-start;flex-direction:column;padding:10px 12px;border:1px solid;border-radius:8px;font-size:12px}
+/* .component-trial--success：背景=#f0fbf3；文字颜色=#176b32。 */
 .component-trial--success{border-color:#9ed8b0;background:#f0fbf3;color:#176b32}
+/* .component-trial--error：背景=#fff4f4；文字颜色=#b42318。 */
 .component-trial--error{border-color:#f0b3b3;background:#fff4f4;color:#b42318}
+/* .component-trial code：布局方式=block；最大宽度=100%；溢出处理=auto；文字颜色=inherit。 */
+/* 内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .component-trial code{display:block;max-width:100%;overflow:auto;color:inherit;white-space:pre-wrap}
+/* .component-authoring-modal__foot：元素间距=10px；内边距=12px 16px；背景=linear-gradient(180deg,#fbfdff,#f2f7fc)。 */
 .component-authoring-modal__foot{gap:10px;padding:12px 16px;background:linear-gradient(180deg,#fbfdff,#f2f7fc)}
+/* .component-create-button：布局方式=inline-flex；交叉轴对齐=center；主轴对齐=center；元素间距=7px。 */
 .component-create-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:148px;height:36px;padding:0 15px;border:1px solid #c6d3e0;border-radius:8px;background:#e8edf3;color:#8b98a6;box-shadow:none;font-size:12px;font-weight:700;letter-spacing:.1px;cursor:not-allowed;transition:transform .16s ease,box-shadow .16s ease,background .16s ease,border-color .16s ease}
+/* .component-create-button__icon：布局方式=inline-flex；交叉轴对齐=center；主轴对齐=center；宽度=17px。 */
 .component-create-button__icon{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:rgba(255,255,255,.6);font-size:13px;line-height:1}
+/* .component-create-button.is-ready：背景=linear-gradient(135deg,#1677e8 0%,#075cbd 100%)；文字颜色=#fff；阴影=0 5px 12px rgba(19,103,203,.26)；指针样式=pointer。 */
 .component-create-button.is-ready{border-color:#1268cf;background:linear-gradient(135deg,#1677e8 0%,#075cbd 100%);color:#fff;box-shadow:0 5px 12px rgba(19,103,203,.26);cursor:pointer}
+/* .component-create-button.is-ready:hover：几何变换=translateY(-1px)；背景=linear-gradient(135deg,#2587f5 0%,#0753ad 100%)；阴影=0 8px 17px rgba(19,103,203,.32)。 */
 .component-create-button.is-ready:hover{transform:translateY(-1px);background:linear-gradient(135deg,#2587f5 0%,#0753ad 100%);box-shadow:0 8px 17px rgba(19,103,203,.32)}
+/* .component-create-button.is-ready:active：几何变换=translateY(0)；阴影=0 3px 8px rgba(19,103,203,.24)。 */
 .component-create-button.is-ready:active{transform:translateY(0);box-shadow:0 3px 8px rgba(19,103,203,.24)}
+/* .component-create-button:focus-visible：outline=3px solid rgba(45,139,239,.26)；outline-offset=2px。 */
 .component-create-button:focus-visible{outline:3px solid rgba(45,139,239,.26);outline-offset:2px}
-@media (max-width:720px){.component-authoring-modal__body{grid-template-columns:1fr}.component-definition-labels{display:none}.component-definition-row,.component-definition-list--six .component-definition-row,.component-definition-list--five .component-definition-row,.component-definition-list--seven .component-definition-row,.component-definition-list--eight .component-definition-row{grid-template-columns:1fr 1fr}.component-authoring-modal__body>.authoring-card:nth-child(n+3){grid-column:auto}}
+@media (max-width:720px){/* .component-authoring-modal__body：网格列分配=1fr。 */
+.component-authoring-modal__body{grid-template-columns:1fr}/* .component-definition-labels：布局方式=none。 */
+.component-definition-labels{display:none}/* .component-definition-row,.component-definition-list--six .component-definition-row,.component-definition-list--five .component-definition-row,.component-defini：网格列分配=1fr 1fr。 */
+.component-definition-row,.component-definition-list--six .component-definition-row,.component-definition-list--five .component-definition-row,.component-definition-list--seven .component-definition-row,.component-definition-list--eight .component-definition-row{grid-template-columns:1fr 1fr}/* .component-authoring-modal__body>.authoring-card:nth-child(n+3)：网格列范围=auto。 */
+.component-authoring-modal__body>.authoring-card:nth-child(n+3){grid-column:auto}}
 </style>

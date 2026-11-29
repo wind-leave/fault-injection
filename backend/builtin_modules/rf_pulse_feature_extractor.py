@@ -1,3 +1,6 @@
+# Python 模块：backend/builtin_modules/rf_pulse_feature_extractor.py。
+# 公开定义：process。
+# 依赖模块：math、backend.simulation_functions。
 """Extract pulse-RF features from separate A/D sampled I/Q inputs."""
 
 import math
@@ -11,6 +14,14 @@ from backend.simulation_functions import (
 )
 
 
+# One-pole complex low pass, applied after translating the wanted bin to DC.
+# 参数 sample：采样。
+# 参数 previous：前一。
+# 参数 cutoff_hz：cutoffHz。
+# 参数 dt：dt。
+# 返回路径：sample。
+# 返回路径：previous + min(1.0, max(0.0, alpha)) * (sample - previous)。
+# 分支条件：cutoff <= 0.0 or step <= 0.0；满足时执行对应分支。
 def _complex_low_pass(sample, previous, cutoff_hz, dt):
     """One-pole complex low pass, applied after translating the wanted bin to DC."""
     cutoff = float(cutoff_hz)
@@ -21,6 +32,19 @@ def _complex_low_pass(sample, previous, cutoff_hz, dt):
     return previous + min(1.0, max(0.0, alpha)) * (sample - previous)
 
 
+# Return detected-pulse count, center frequency, PRI, width and amplitude.
+# 参数 if_i：ifi；默认 0.0。
+# 参数 if_q：ifq；默认 0.0。
+# 参数 fft_size：fft尺寸；默认 1024.0。
+# 参数 adc_full_scale：adcfull缩放；默认 1.0。
+# 参数 envelope_threshold_adc：包络阈值adc；默认 12.0。
+# 参数 complex_filter_bandwidth_hz：复数滤波bandwidthHz；默认 2000000000.0。
+# 参数 time：时间；默认 0.0。
+# 参数 dt：dt；默认 0.0。
+# 参数 state：状态；默认 None。
+# 返回字段：outputs（输出集合）、state（状态）。
+# 分支条件：len(samples) == size and sample_period > 0.0；满足时执行对应分支。
+# 分支条件：filter_frequency > 0.0；满足时执行对应分支。
 def process(
     if_i=0.0,
     if_q=0.0,

@@ -1,3 +1,6 @@
+# Python 模块：backend/component_registration.py。
+# 公开定义：ComponentRegistrar。
+# 依赖模块：ast、argparse、importlib、json、os、re、sys、tempfile、threading、pathlib、backend.module_registry、backend.schemas。
 """Controlled registration for user-authored simulation components.
 
 The service intentionally supports a small mathematical Python subset.  It is
@@ -21,11 +24,23 @@ from backend.module_registry import ModuleRegistry, clear_module_call_cache
 from backend.schemas import SimulationBackendError, ensure_mapping, ensure_number
 
 
+# 模块配置 MAX_COMPONENT_SOURCE_BYTES：最大值组件源BYTES。
+# 初始化值：32 * 1024。
 MAX_COMPONENT_SOURCE_BYTES = 32 * 1024
+# 模块配置 MAX_COMPONENT_PORTS：最大值组件端口集合。
+# 初始化值：32。
 MAX_COMPONENT_PORTS = 32
+# 模块配置 MODULE_ID_PATTERN：模块标识PATTERN。
+# 初始化值：re.compile('^custom_[a-z][a-z0-9_]{2,63}$')。
 MODULE_ID_PATTERN = re.compile(r"^custom_[a-z][a-z0-9_]{2,63}$")
+# 模块配置 IDENTIFIER_PATTERN：IDENTIFIERPATTERN。
+# 初始化值：re.compile('^[A-Za-z_][A-Za-z0-9_]*$')。
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# 模块配置 ALLOWED_CALLS：允许的CALLS。
+# 初始化值：{'abs', 'float', 'int', 'max', 'min'}。
 ALLOWED_CALLS = {"abs", "float", "int", "max", "min"}
+# 模块配置 ALLOWED_AST_NODES：允许的AST节点集合。
+# 初始化值：{ast.Module, ast.FunctionDef, ast.arguments, ast.arg, ast.Return, ast.Assign, ast.AnnAssign, ast.Expr, ast.Name, ast.Load, ast.Store, ast.Constant, as。
 ALLOWED_AST_NODES = {
     ast.Module, ast.FunctionDef, ast.arguments, ast.arg, ast.Return,
     ast.Assign, ast.AnnAssign, ast.Expr, ast.Name, ast.Load, ast.Store,
@@ -35,12 +50,25 @@ ALLOWED_AST_NODES = {
 }
 
 
+# 校验identifier（_validate_identifier）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：value。
+# 分支条件：not isinstance(value, str) or not IDENTIFIER_PATTERN.fullmatch(value)；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _validate_identifier(value, field):
     if not isinstance(value, str) or not IDENTIFIER_PATTERN.fullmatch(value):
         raise SimulationBackendError("INVALID_SCHEMA", field, "must be a Python identifier")
     return value
 
 
+# 校验端口名称集合（_validate_port_names）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：names。
+# 分支条件：not isinstance(value, list) or len(value) > MAX_COMPONENT_PORTS；满足时执行对应分支。
+# 分支条件：name in names；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _validate_port_names(value, field):
     if not isinstance(value, list) or len(value) > MAX_COMPONENT_PORTS:
         raise SimulationBackendError("INVALID_SCHEMA", field, f"must contain at most {MAX_COMPONENT_PORTS} ports")
@@ -61,6 +89,12 @@ def _validate_port_names(value, field):
     return names
 
 
+# 校验参数（_validate_parameters）。
+# 参数 value：值。
+# 返回路径：result。
+# 分支条件：not isinstance(value, list) or len(value) > MAX_COMPONENT_PORTS；满足时执行对应分支。
+# 分支条件：name in result；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _validate_parameters(value):
     if not isinstance(value, list) or len(value) > MAX_COMPONENT_PORTS:
         raise SimulationBackendError("INVALID_SCHEMA", "parameters", f"must contain at most {MAX_COMPONENT_PORTS} parameters")
@@ -91,6 +125,14 @@ def _validate_parameters(value):
     return result
 
 
+# 校验安全源（_validate_safe_source）。
+# 参数 source：源。
+# 参数 entry_function：条目函数。
+# 参数 allowed_arguments：允许的arguments。
+# 无显式返回数据；主要通过状态更新或下游调用完成处理。
+# 分支条件：len(functions) != 1 or functions[0].name != entry_function or len(tree.body) != 1；满足时执行对应分支。
+# 分支条件：function.decorator_list or function.args.vararg or function.args.kwarg or function.args.kwonlyargs；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _validate_safe_source(source, entry_function, allowed_arguments):
     try:
         tree = ast.parse(source, mode="exec")
@@ -120,9 +162,16 @@ def _validate_safe_source(source, entry_function, allowed_arguments):
         raise SimulationBackendError("COMPONENT_SOURCE_INVALID", "source", "entry function must return an output mapping")
 
 
+# 组件Registrar（ComponentRegistrar）。
+# 类接口：for_persistent_storage, __init__, _atomic_write, register, update, migrate_legacy_components, unregister, unregister_many。
 class ComponentRegistrar:
     _lock = threading.Lock()
 
+    # Create the registrar backed by data outside the deployed backend package.
+    # 参数 data_dir：数据dir；默认 None。
+    # 返回路径：cls(modules_dir=modules_dir, manifest_path=manifest_path, import_package=package_name)。
+    # 分支条件：not init_path.exists()；满足时执行对应分支。
+    # 分支条件：not manifest_path.exists()；满足时执行对应分支。
     @classmethod
     def for_persistent_storage(cls, data_dir=None):
         """Create the registrar backed by data outside the deployed backend package.
@@ -157,12 +206,27 @@ class ComponentRegistrar:
                     sys.modules.pop(module_name, None)
         return cls(modules_dir=modules_dir, manifest_path=manifest_path, import_package=package_name)
 
+    # 初始化（__init__）。
+    # 参数 modules_dir：模块集合dir；默认 None。
+    # 参数 manifest_path：manifest路径；默认 None。
+    # 参数 import_package：导入包；默认 'backend.builtin_modules'。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def __init__(self, modules_dir=None, manifest_path=None, import_package="backend.builtin_modules"):
         default_dir = Path(__file__).parent / "builtin_modules"
+        # 实例状态 self.modules_dir：模块集合dir。
+        # 初始化值：Path(modules_dir or default_dir)。
         self.modules_dir = Path(modules_dir or default_dir)
+        # 实例状态 self.manifest_path：manifest路径。
+        # 初始化值：Path(manifest_path or self.modules_dir / 'manifest.json')。
         self.manifest_path = Path(manifest_path or self.modules_dir / "manifest.json")
+        # 实例状态 self.import_package：导入包。
+        # 初始化值：import_package。
         self.import_package = import_package
 
+    # atomic写入（_atomic_write）。
+    # 参数 path：路径。
+    # 参数 text：文本。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     @staticmethod
     def _atomic_write(path, text):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -178,6 +242,12 @@ class ComponentRegistrar:
                 pass
             raise
 
+    # 注册（register）。
+    # 参数 payload：载荷。
+    # 返回路径：module_record。
+    # 分支条件：not isinstance(module_id, str) or not MODULE_ID_PATTERN.fullmatch(module_id)；满足时执行对应分支。
+    # 分支条件：not isinstance(source, str) or not source.strip()；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def register(self, payload):
         ensure_mapping(payload, "request")
         module_id = payload.get("moduleId")
@@ -239,6 +309,13 @@ class ComponentRegistrar:
             raise
         return module_record
 
+    # Atomically replace an existing user component while preserving its id.
+    # 参数 module_id：模块标识。
+    # 参数 payload：载荷。
+    # 返回路径：module_record。
+    # 分支条件：not isinstance(module_id, str) or not MODULE_ID_PATTERN.fullmatch(module_id)；满足时执行对应分支。
+    # 分支条件：payload.get('moduleId') != module_id；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def update(self, module_id, payload):
         """Atomically replace an existing user component while preserving its id."""
         ensure_mapping(payload, "request")
@@ -311,6 +388,12 @@ class ComponentRegistrar:
             raise
         return module_record
 
+    # Copy previously registered ``custom_*`` modules into persistent storage.
+    # 参数 legacy_modules_dir：legacy模块集合dir。
+    # 返回路径：migrated。
+    # 分支条件：not isinstance(legacy_modules, list)；满足时执行对应分支。
+    # 分支条件：not isinstance(destination_modules, list)；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def migrate_legacy_components(self, legacy_modules_dir):
         """Copy previously registered ``custom_*`` modules into persistent storage.
 
@@ -351,6 +434,12 @@ class ComponentRegistrar:
         clear_module_call_cache()
         return migrated
 
+    # unregister（unregister）。
+    # 参数 module_id：模块标识。
+    # 返回路径：matching[0]。
+    # 分支条件：not isinstance(module_id, str) or not MODULE_ID_PATTERN.fullmatch(module_id)；满足时执行对应分支。
+    # 分支条件：not isinstance(modules, list)；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def unregister(self, module_id):
         if not isinstance(module_id, str) or not MODULE_ID_PATTERN.fullmatch(module_id):
             raise SimulationBackendError("INVALID_SCHEMA", "moduleId", "must match custom_[a-z][a-z0-9_]{2,63}")
@@ -379,6 +468,12 @@ class ComponentRegistrar:
         clear_module_call_cache()
         return matching[0]
 
+    # unregistermany（unregister_many）。
+    # 参数 module_ids：模块标识集合。
+    # 返回路径：[records_by_id[module_id] for module_id in module_ids]。
+    # 分支条件：not isinstance(module_ids, list) or not module_ids or len(module_ids) > MAX_COMPONENT_PORTS；满足时执行对应分支。
+    # 分支条件：len(set(module_ids)) != len(module_ids)；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def unregister_many(self, module_ids):
         if not isinstance(module_ids, list) or not module_ids or len(module_ids) > MAX_COMPONENT_PORTS:
             raise SimulationBackendError("INVALID_SCHEMA", "moduleIds", f"must contain from 1 to {MAX_COMPONENT_PORTS} module ids")
@@ -422,6 +517,8 @@ class ComponentRegistrar:
         return [records_by_id[module_id] for module_id in module_ids]
 
 
+# main（_main）。
+# 无显式返回数据；主要通过状态更新或下游调用完成处理。
 def _main():
     parser = argparse.ArgumentParser(description="Migrate legacy custom simulation components into persistent storage.")
     parser.add_argument("--legacy-modules-dir", required=True, help="legacy backend/builtin_modules directory")

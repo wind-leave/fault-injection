@@ -84,10 +84,12 @@ describe('practiceTaskPackageService', () => {
     });
     expect(result.publicData.initialSimulationResult.simulationConfig).toEqual({
       duration: 10,
-      stepSize: 0.1
+      stepSize: 0.1,
+      timeUnit: 's'
     });
     expect(result.publicData).not.toHaveProperty('modelTopology');
     expect(result.publicData.renderData).toEqual({
+      timeUnit: 's',
       devices: [],
       connections: []
     });
@@ -99,7 +101,9 @@ describe('practiceTaskPackageService', () => {
     expect(result.publicData).not.toHaveProperty('allowedActions');
     expect(JSON.stringify(result.publicData)).not.toContain('referenceScopeSamples');
 
-    expect(result.privateData.executableModel).toEqual(executableModel);
+    expect(result.privateData.executableModel).toEqual({
+      ...executableModel, simulationConfig: { ...executableModel.simulationConfig, timeUnit: 's' }
+    });
     expect(result.privateData).not.toHaveProperty('rerunConfig');
     expect(result.privateData.targetFaultId).toBe('fault-1');
     expect(result.privateData.initialRecommendedPath).toEqual(initialRecommendedPath);
@@ -131,9 +135,70 @@ describe('practiceTaskPackageService', () => {
     });
     expect(result.publicData.initialSimulationResult.simulationConfig).toEqual({
       duration: 2.5,
-      stepSize: 0.005
+      stepSize: 0.005,
+      timeUnit: 's'
     });
     expect(result.privateData).not.toHaveProperty('rerunConfig');
+  });
+
+  it.each([
+    ['s', 1, 's'], ['ms', 1e-3, 'ms'], ['us', 1e-6, 'us'],
+    ['µs', 1e-6, 'us'], ['ns', 1e-9, 'ns'], ['ps', 1e-12, 'ps']
+  ])('exports measurement and console times in %s without changing executable seconds', (timeUnit, scale, savedUnit) => {
+    const input = {
+      meta: { timeUnit },
+      executableModel: {
+        simulationConfig: { duration: 3 * scale, stepSize: scale },
+        nodes: [{ id: 'source', outputs: [{ id: 'out', name: 'out' }] }],
+        edges: [{ id: 'wire', sourceNodeId: 'source', sourcePortIndex: 0 }],
+        faultInstances: [], measurementPoints: []
+      },
+      dMatrix: { points: ['physical', 'virtual'].map((pointType) => ({
+        pointId: pointType, shortName: pointType, pointType, edgeId: 'wire'
+      })) },
+      componentOutputs: { steps: [0, 1, 2].map((t) => ({ time: t * scale, actual: { source: { out: 3 } } })) },
+      renderData: {
+        devices: [{ id: 'console', type: 'display_console', channels: {
+          voltage: { unit: 'V', series: [
+            { t: 0, value: 3, constantRangeBoundary: 'start' },
+            { t: 2 * scale, value: 3, constantRangeBoundary: 'end' }
+          ] }
+        } }], connections: []
+      }
+    };
+    const before = JSON.stringify(input);
+    const result = buildPracticeTaskPackage(input);
+    expect(result.meta.timeUnit).toBe(savedUnit);
+    expect(result.publicData.initialSimulationResult.simulationConfig).toEqual({
+      duration: 3 * scale, stepSize: scale, timeUnit: savedUnit
+    });
+    expect(result.privateData.executableModel.simulationConfig).toEqual({
+      duration: 3 * scale, stepSize: scale, timeUnit: savedUnit
+    });
+    for (const kind of ['physicalMeasurements', 'virtualMeasurements']) {
+      expect(result.publicData.initialSimulationResult[kind][0].samples).toEqual([
+        { time: 0, actual: 3, constantRangeBoundary: 'start' },
+        { time: 2, actual: 3, constantRangeBoundary: 'end' }
+      ]);
+    }
+    expect(result.publicData.renderData.timeUnit).toBe(savedUnit);
+    expect(result.publicData.renderData.devices[0].channels.voltage).toEqual({
+      unit: 'V', series: [
+        { t: 0, value: 3, constantRangeBoundary: 'start' },
+        { t: 2, value: 3, constantRangeBoundary: 'end' }
+      ]
+    });
+    expect(JSON.stringify(input)).toBe(before);
+    expect(buildPracticeTaskPackage(input)).toMatchObject({
+      publicData: { renderData: result.publicData.renderData }
+    });
+  });
+
+  it('reads the result time unit from executable configuration and defaults old packages to seconds', () => {
+    expect(buildPracticeTaskPackage({ executableModel: { simulationConfig: { timeUnit: 'ns' } } })
+      .meta.timeUnit).toBe('ns');
+    expect(buildPracticeTaskPackage().meta.timeUnit).toBe('s');
+    expect(buildPracticeTaskPackage({ meta: { timeUnit: 'invalid' } }).meta.timeUnit).toBe('s');
   });
 
   it('merges public connections with identical endpoints and keeps the earliest label', () => {
@@ -246,6 +311,7 @@ describe('practiceTaskPackageService', () => {
     });
 
     expect(result.publicData.renderData).toEqual({
+      timeUnit: 's',
       devices: [{
         id: 'controller-1',
         type: 'simulation_block',

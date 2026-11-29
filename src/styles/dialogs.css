@@ -1,263 +1,637 @@
+/* 样式入口：src/styles/dialogs.css；具体生效结果由选择器优先级、加载顺序和主题令牌共同决定。 */
+/* .overlay：定位方式=fixed；背景=rgba(30,58,95,0.2)；叠放顺序=1000；布局方式=none。 */
+/* 采用固定定位并脱离普通文档流；没有建立新包含块的祖先时以视口为参照。 */
+/* 叠放层级设为 1000；比较范围受所在层叠上下文限制。 */
 .overlay{position:fixed;inset:0;background:rgba(30,58,95,0.2);backdrop-filter:blur(4px);z-index:1000;display:none;align-items:center;justify-content:center;}
+/* .overlay.open：布局方式=flex。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .overlay.open{display:flex;}
+/* .modal：背景=var(--bg-panel)；边框=1.5px solid var(--border)；圆角=10px；阴影=0 20px 48px rgba(30,58,95,0.16)。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 .modal{background:var(--bg-panel);border:1.5px solid var(--border);border-radius:10px;box-shadow:0 20px 48px rgba(30,58,95,0.16);display:flex;flex-direction:column;overflow:hidden;animation:mup 0.2s ease;}
-@keyframes mup{from{transform:translateY(12px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+@keyframes mup{/* from：几何变换=translateY(12px)；透明度=0。 */
+from{transform:translateY(12px);opacity:0;}/* to：几何变换=translateY(0)；透明度=1。 */
+to{transform:translateY(0);opacity:1;}}
+/* .mhead：内边距=13px 18px；布局方式=flex；交叉轴对齐=center；主轴对齐=space-between。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 禁止该弹性子项在主轴空间不足时收缩，保留其声明尺寸。 */
 .mhead{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--bg-card);flex-shrink:0;}
+/* .mtitle：字号=15px；字重=700。 */
 .mtitle{font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;letter-spacing:0.2px;}
+/* .mclose：宽度=24px；高度=24px；圆角=4px；背景=transparent。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .mclose{width:24px;height:24px;border-radius:4px;background:transparent;border:1px solid var(--border);color:var(--text2);cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;transition:all 0.14s;}
+/* .mclose:hover：背景=var(--bg-hover)；文字颜色=var(--text)。 */
 .mclose:hover{background:var(--bg-hover);color:var(--text);}
+/* .mbody：弹性空间分配=1；溢出处理=hidden；布局方式=flex。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 .mbody{flex:1;overflow:hidden;display:flex;}
+/* .mfoot：内边距=10px 18px；布局方式=flex；交叉轴对齐=center；主轴对齐=flex-end。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 禁止该弹性子项在主轴空间不足时收缩，保留其声明尺寸。 */
 .mfoot{padding:10px 18px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:flex-end;gap:8px;background:var(--bg-card);flex-shrink:0;}
+/* .btn-cancel：内边距=5px 14px；圆角=4px；边框=1.5px solid var(--border)；背景=transparent。 */
 .btn-cancel{padding:5px 14px;border-radius:4px;border:1.5px solid var(--border);background:transparent;color:var(--text2);font-size:12px;cursor:pointer;transition:all 0.14s;}
+/* .btn-cancel:hover：背景=var(--bg-hover)；文字颜色=var(--text)。 */
 .btn-cancel:hover{background:var(--bg-hover);color:var(--text);}
+/* .btn-ok：内边距=5px 16px；圆角=4px；边框=none；字号=12px。 */
 .btn-ok{padding:5px 16px;border-radius:4px;border:none;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.18s;}
+/* .btn-ok-b：背景=var(--blue)；文字颜色=#fff。 */
 .btn-ok-b{background:var(--blue);color:#fff;}
+/* .btn-ok-b:hover：背景=#155fa0。 */
 .btn-ok-b:hover{background:#155fa0;}
+/* .btn-ok-p：背景=var(--purple)；文字颜色=#fff。 */
 .btn-ok-p{background:var(--purple);color:#fff;}
+/* .btn-ok-p:hover：背景=#5b21b6。 */
 .btn-ok-p:hover{background:#5b21b6;}
+/* .btn-ok-r：背景=var(--red)；文字颜色=#fff。 */
 .btn-ok-r{background:var(--red);color:#fff;}
+/* .btn-ok-r:hover：背景=#b91c1c。 */
 .btn-ok-r:hover{background:#b91c1c;}
+/* .btn-ok-g：背景=var(--green)；文字颜色=#fff。 */
 .btn-ok-g{background:var(--green);color:#fff;}
+/* .btn-ok-g:hover：背景=#15803d。 */
 .btn-ok-g:hover{background:#15803d;}
 
 /* ── 导入故障模型弹窗 ── */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 .ifm-body{flex:1;display:flex;flex-direction:column;gap:0;overflow:hidden;}
+/* .ifm-top：内边距=14px 18px 10px。 */
 .ifm-top{padding:14px 18px 10px;border-bottom:1px solid var(--border);}
+/* .ifm-drop：边框=2px dashed var(--border-mid)；圆角=7px；内边距=24px；指针样式=pointer。 */
 .ifm-drop{border:2px dashed var(--border-mid);border-radius:7px;padding:24px;text-align:center;cursor:pointer;transition:all 0.18s;background:var(--bg-card);}
+/* .ifm-drop:hover：背景=var(--red-bg)。 */
 .ifm-drop:hover{border-color:var(--red);background:var(--red-bg);}
+/* .ifm-drop-icon：字号=24px。 */
 .ifm-drop-icon{font-size:24px;margin-bottom:6px;}
+/* .ifm-drop-txt：字号=12px；文字颜色=var(--text2)。 */
 .ifm-drop-txt{font-size:12px;color:var(--text2);}
+/* .ifm-drop-sub：字号=10px；文字颜色=var(--textm)。 */
 .ifm-drop-sub{font-size:10px;color:var(--textm);margin-top:3px;}
+/* .ifm-list：弹性空间分配=1；纵向溢出=auto；内边距=10px 18px。 */
+/* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .ifm-list{flex:1;overflow-y:auto;padding:10px 18px;}
+/* .ifm-item：布局方式=flex；交叉轴对齐=center；元素间距=10px；内边距=8px 10px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .ifm-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:5px;border:1.5px solid var(--border);background:var(--bg-card);margin-bottom:6px;cursor:pointer;transition:all 0.14s;}
+/* .ifm-item:hover：背景=var(--bg-hover)。 */
 .ifm-item:hover{border-color:var(--border-mid);background:var(--bg-hover);}
+/* .ifm-item.on：背景=var(--red-bg)。 */
 .ifm-item.on{border-color:var(--red);background:var(--red-bg);}
+/* .ifm-item.is-imported：背景=#fff6f6。 */
 .ifm-item.is-imported{border-color:#f7c7c7;background:#fff6f6;}
+/* .ifm-icon：宽度=30px；高度=30px；圆角=10px；布局方式=inline-flex。 */
+/* 禁止该弹性子项在主轴空间不足时收缩，保留其声明尺寸。 */
 .ifm-icon{width:30px;height:30px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1;flex-shrink:0;box-shadow:inset 0 0 0 1px rgba(168,196,222,0.48);}
+/* .ifm-icon--electrical：背景=#fff4ea；文字颜色=var(--orange)。 */
 .ifm-icon--electrical{background:#fff4ea;color:var(--orange);}
+/* .ifm-icon--physical：背景=#eff6ff；文字颜色=var(--blue)。 */
 .ifm-icon--physical{background:#eff6ff;color:var(--blue);}
+/* .ifm-icon--protocol：背景=#f5f3ff；文字颜色=var(--purple)。 */
 .ifm-icon--protocol{background:#f5f3ff;color:var(--purple);}
+/* .ifm-name：字号=12px；字重=500；文字颜色=var(--text)；弹性空间分配=1。 */
 .ifm-name{font-size:12px;font-weight:500;color:var(--text);flex:1;}
+/* .ifm-meta：字号=10px；文字颜色=var(--textm)。 */
 .ifm-meta{font-size:10px;color:var(--textm);font-family:'JetBrains Mono',monospace;}
+/* .ifm-state：内边距=2px 7px；圆角=999px；边框=1px solid #f5c2c2；背景=#fff。 */
 .ifm-state{margin-left:auto;padding:2px 7px;border-radius:999px;border:1px solid #f5c2c2;background:#fff;font-size:9px;color:#c24141;font-weight:700;}
+/* .ifm-empty：布局方式=flex；交叉轴对齐=center；主轴对齐=center；内边距=22px 14px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .ifm-empty{display:flex;align-items:center;justify-content:center;padding:22px 14px;border:1.5px dashed var(--border-mid);border-radius:8px;color:var(--textm);font-size:11px;background:var(--bg-card);}
+/* .ifm-divider：高度=1px；背景=var(--border)；外边距=8px 0。 */
 .ifm-divider{height:1px;background:var(--border);margin:8px 0;}
+/* .ifm-build-row：内边距=10px 18px；背景=var(--bg-card)；布局方式=flex；交叉轴对齐=center。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 禁止该弹性子项在主轴空间不足时收缩，保留其声明尺寸。 */
 .ifm-build-row{padding:10px 18px;border-top:1px solid var(--border);background:var(--bg-card);display:flex;align-items:center;gap:10px;flex-shrink:0;}
+/* .ifm-build-hint：字号=11px；文字颜色=var(--textm)；弹性空间分配=1。 */
 .ifm-build-hint{font-size:11px;color:var(--textm);flex:1;}
+/* .btn-build-fault：布局方式=flex；交叉轴对齐=center；元素间距=5px；内边距=6px 14px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .btn-build-fault{display:flex;align-items:center;gap:5px;padding:6px 14px;border-radius:5px;border:1.5px solid var(--purple);background:var(--purple-bg);color:var(--purple);font-size:12px;font-weight:600;cursor:pointer;transition:all 0.18s;white-space:nowrap;}
+/* .btn-build-fault:hover：背景=#ede9fe。 */
 .btn-build-fault:hover{background:#ede9fe;}
+/* .ifm-modal：宽度=min(1040px,calc(100vw - 56px))；高度=min(700px,calc(100vh - 56px))。 */
 .ifm-modal{width:min(1040px,calc(100vw - 56px));height:min(700px,calc(100vh - 56px));}
+/* .ifm-modal-sub：字号=10px；行高=1.4；文字颜色=var(--textm)。 */
 .ifm-modal-sub{margin-top:3px;font-size:10px;line-height:1.4;color:var(--textm);}
+/* .ifm-modal-body：主轴方向=column；背景=#f8fbff。 */
 .ifm-modal-body{flex-direction:column;background:#f8fbff;}
+/* .ifm-catalog-head：布局方式=flex；交叉轴对齐=stretch；主轴对齐=space-between；元素间距=16px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .ifm-catalog-head{display:flex;align-items:stretch;justify-content:space-between;gap:16px;padding:16px 18px 14px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#fff,#f8fbff);}
+/* .ifm-kicker：字号=9px；文字颜色=var(--textm)。 */
 .ifm-kicker{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.4px;text-transform:uppercase;color:var(--textm);margin-bottom:5px;}
+/* .ifm-head-title：字号=17px；字重=800；文字颜色=var(--text)；行高=1.2。 */
 .ifm-head-title{font-size:17px;font-weight:800;color:var(--text);line-height:1.2;}
+/* .ifm-head-desc：最大宽度=560px；字号=11px；行高=1.65；文字颜色=var(--text2)。 */
 .ifm-head-desc{margin-top:6px;max-width:560px;font-size:11px;line-height:1.65;color:var(--text2);}
+/* .ifm-summary：布局方式=grid；网格列分配=repeat(4,72px)；元素间距=8px。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .ifm-summary{display:grid;grid-template-columns:repeat(4,72px);gap:8px;align-content:stretch;}
+/* .ifm-summary-card：布局方式=flex；主轴方向=column；主轴对齐=center；元素间距=5px。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
 .ifm-summary-card{display:flex;flex-direction:column;justify-content:center;gap:5px;min-height:64px;padding:8px 10px;border:1px solid #d8e6f3;border-radius:10px;background:#fff;box-shadow:0 8px 18px rgba(30,58,95,0.05);}
+/* .ifm-summary-card span：字号=10px；文字颜色=var(--textm)。 */
 .ifm-summary-card span{font-size:10px;color:var(--textm);}
+/* .ifm-summary-card strong：字号=18px；行高=1；文字颜色=#1d6fbf。 */
 .ifm-summary-card strong{font-family:'JetBrains Mono',monospace;font-size:18px;line-height:1;color:#1d6fbf;}
+/* .ifm-toolbar：布局方式=flex；交叉轴对齐=center；主轴对齐=space-between；元素间距=12px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .ifm-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;border-bottom:1px solid var(--border);background:#fff;}
+/* .ifm-filters：布局方式=flex；交叉轴对齐=center；元素间距=6px；换行规则=wrap。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .ifm-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+/* .ifm-filter：高度=28px；内边距=0 12px；边框=1px solid #d8e6f3；圆角=999px。 */
 .ifm-filter{height:28px;padding:0 12px;border:1px solid #d8e6f3;border-radius:999px;background:#fff;color:#537495;font-size:11px;font-weight:700;cursor:pointer;transition:all 0.16s ease;}
+/* .ifm-filter:hover：背景=#f3f8ff；文字颜色=#1d6fbf。 */
 .ifm-filter:hover{border-color:#9fc2e2;background:#f3f8ff;color:#1d6fbf;}
+/* .ifm-filter.on：背景=#eff6ff；文字颜色=#2563eb；阴影=0 4px 12px rgba(37,99,235,0.08)。 */
 .ifm-filter.on{border-color:#78aef4;background:#eff6ff;color:#2563eb;box-shadow:0 4px 12px rgba(37,99,235,0.08);}
+/* .ifm-search：宽度=min(300px,36%)；高度=30px；内边距=0 12px；边框=1.5px solid #d8e6f3。 */
 .ifm-search{width:min(300px,36%);height:30px;padding:0 12px;border:1.5px solid #d8e6f3;border-radius:9px;background:#f9fcff;color:var(--text);font-size:11px;outline:none;}
+/* .ifm-search:focus：背景=#fff；阴影=0 0 0 3px rgba(78,132,255,0.12)。 */
 .ifm-search:focus{border-color:#78aef4;background:#fff;box-shadow:0 0 0 3px rgba(78,132,255,0.12);}
+/* .ifm-content-grid：弹性空间分配=1；最小高度=0；布局方式=grid；网格列分配=minmax(300px,38%) minmax(0,1fr)。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 .ifm-content-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,38%) minmax(0,1fr);gap:12px;padding:12px 18px 14px;overflow:hidden;}
+/* .ifm-content-grid .ifm-list：内边距=0；纵向溢出=auto；边框=1px solid #d8e6f3；圆角=12px。 */
+/* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .ifm-content-grid .ifm-list{padding:0;overflow-y:auto;border:1px solid #d8e6f3;border-radius:12px;background:#fff;box-shadow:0 10px 24px rgba(30,58,95,0.05);}
+/* .ifm-list-head：定位方式=sticky；顶部偏移=0；叠放顺序=1；布局方式=flex。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 采用粘性定位；在所属滚动容器达到设定偏移后维持该方向的位置。 */
+/* 叠放层级设为 1；比较范围受所在层叠上下文限制。 */
 .ifm-list-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #e5eef8;background:rgba(255,255,255,0.96);backdrop-filter:blur(8px);font-size:10px;font-weight:800;letter-spacing:0.45px;color:var(--textd);text-transform:uppercase;}
+/* .ifm-list-head b：字号=10px；文字颜色=#1d6fbf。 */
 .ifm-list-head b{font-family:'JetBrains Mono',monospace;font-size:10px;color:#1d6fbf;}
+/* .ifm-content-grid #ifm-list-container：内边距=10px。 */
 .ifm-content-grid #ifm-list-container{padding:10px;}
+/* .ifm-content-grid .ifm-item：交叉轴对齐=flex-start；内边距=10px 11px；圆角=10px；阴影=0 4px 12px rgba(30,58,95,0.03)。 */
 .ifm-content-grid .ifm-item{align-items:flex-start;padding:10px 11px;border-color:#dce8f4;border-radius:10px;margin-bottom:8px;box-shadow:0 4px 12px rgba(30,58,95,0.03);}
+/* .ifm-content-grid .ifm-item.on：背景=#fff7f7；阴影=0 8px 20px rgba(220,38,38,0.08)。 */
 .ifm-content-grid .ifm-item.on{border-color:#ef8f8f;background:#fff7f7;box-shadow:0 8px 20px rgba(220,38,38,0.08);}
+/* .ifm-content-grid .ifm-item.is-imported：背景=#f7fff9。 */
 .ifm-content-grid .ifm-item.is-imported{border-color:#b6e0c7;background:#f7fff9;}
+/* .ifm-item-tags：布局方式=flex；换行规则=wrap；元素间距=4px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .ifm-item-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;}
+/* .ifm-chip：布局方式=inline-flex；交叉轴对齐=center；最大宽度=100%；高度=20px。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .ifm-chip{display:inline-flex;align-items:center;max-width:100%;height:20px;padding:0 7px;border-radius:999px;border:1px solid #d8e6f3;background:#f7fbff;color:#537495;font-size:9px;font-weight:700;line-height:1;white-space:nowrap;}
+/* .ifm-chip--physical：背景=#f2f7ff；文字颜色=#2563eb。 */
 .ifm-chip--physical{border-color:#bfd7ff;background:#f2f7ff;color:#2563eb;}
+/* .ifm-chip--electrical：背景=#fff8ed；文字颜色=#b45309。 */
 .ifm-chip--electrical{border-color:#ffd4a6;background:#fff8ed;color:#b45309;}
+/* .ifm-chip--protocol：背景=#f7f3ff；文字颜色=#6d28d9。 */
 .ifm-chip--protocol{border-color:#d4c8ff;background:#f7f3ff;color:#6d28d9;}
+/* .ifm-detail：最小高度=0；纵向溢出=auto；边框=1px solid #d8e6f3；圆角=12px。 */
+/* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
+/* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .ifm-detail{min-height:0;overflow-y:auto;border:1px solid #d8e6f3;border-radius:12px;background:#fff;box-shadow:0 10px 24px rgba(30,58,95,0.05);}
+/* .ifm-detail-empty：高度=100%；最小高度=240px；布局方式=flex；交叉轴对齐=center。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .ifm-detail-empty{height:100%;min-height:240px;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--textm);font-size:12px;line-height:1.7;}
+/* .ifm-detail-head：内边距=16px 18px 14px；背景=linear-gradient(180deg,#fff,#f9fcff)。 */
 .ifm-detail-head{padding:16px 18px 14px;border-bottom:1px solid #e5eef8;background:linear-gradient(180deg,#fff,#f9fcff);}
+/* .ifm-detail-title-row：布局方式=flex；交叉轴对齐=flex-start；主轴对齐=space-between；元素间距=12px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .ifm-detail-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+/* .ifm-detail-title：字号=18px；字重=800；文字颜色=var(--text)；行高=1.25。 */
 .ifm-detail-title{font-size:18px;font-weight:800;color:var(--text);line-height:1.25;}
+/* .ifm-detail-desc：字号=12px；行高=1.75；文字颜色=var(--text2)。 */
 .ifm-detail-desc{margin-top:8px;font-size:12px;line-height:1.75;color:var(--text2);}
+/* .ifm-detail-body：内边距=14px 18px 18px；布局方式=grid；元素间距=12px。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .ifm-detail-body{padding:14px 18px 18px;display:grid;gap:12px;}
+/* .ifm-detail-section：边框=1px solid #e0ebf6；圆角=12px；背景=#fbfdff；内边距=12px 14px。 */
 .ifm-detail-section{border:1px solid #e0ebf6;border-radius:12px;background:#fbfdff;padding:12px 14px;}
+/* .ifm-section-title：字号=11px；字重=800；文字颜色=var(--text)。 */
 .ifm-section-title{margin-bottom:8px;font-size:11px;font-weight:800;color:var(--text);letter-spacing:0.2px;}
+/* .ifm-formula：布局方式=block；内边距=9px 10px；边框=1px solid #dce8f4；圆角=9px。 */
 .ifm-formula{display:block;padding:9px 10px;border:1px solid #dce8f4;border-radius:9px;background:#fff;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.65;color:#12325a;white-space:normal;word-break:break-word;}
+/* .ifm-param-grid：布局方式=grid；网格列分配=repeat(2,minmax(0,1fr))；元素间距=7px。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .ifm-param-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+/* .ifm-param：布局方式=flex；交叉轴对齐=center；主轴对齐=space-between；元素间距=8px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .ifm-param{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:7px 9px;border:1px solid #e0ebf6;border-radius:9px;background:#fff;font-size:10px;}
+/* .ifm-param span：最小宽度=0；文字颜色=var(--textm)；溢出处理=hidden；文本截断=ellipsis。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .ifm-param span{min-width:0;color:var(--textm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* .ifm-param strong：文字颜色=#1e3a5f；字号=10px；行高=1.2。 */
 .ifm-param strong{font-family:'JetBrains Mono',monospace;color:#1e3a5f;font-size:10px;line-height:1.2;text-align:right;word-break:break-word;}
+/* .ifm-text-list：布局方式=flex；换行规则=wrap；元素间距=6px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .ifm-text-list{display:flex;flex-wrap:wrap;gap:6px;}
+/* .ifm-implementation：布局方式=grid；网格列分配=repeat(2,minmax(0,1fr))；元素间距=8px。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .ifm-implementation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+/* .ifm-impl-row：内边距=8px 10px；边框=1px solid #e0ebf6；圆角=9px；背景=#fff。 */
 .ifm-impl-row{padding:8px 10px;border:1px solid #e0ebf6;border-radius:9px;background:#fff;}
+/* .ifm-impl-row span：布局方式=block；字号=9px；字重=800；文字颜色=var(--textm)。 */
 .ifm-impl-row span{display:block;margin-bottom:4px;font-size:9px;font-weight:800;letter-spacing:0.35px;text-transform:uppercase;color:var(--textm);}
+/* .ifm-impl-row strong：布局方式=block；字号=11px；行高=1.55；文字颜色=#1e3a5f。 */
 .ifm-impl-row strong{display:block;font-size:11px;line-height:1.55;color:#1e3a5f;font-weight:700;word-break:break-word;}
 @media (max-width: 860px){
+    /* .ifm-catalog-head：主轴方向=column。 */
   .ifm-catalog-head{flex-direction:column;}
+    /* .ifm-summary：网格列分配=repeat(4,minmax(0,1fr))。 */
   .ifm-summary{grid-template-columns:repeat(4,minmax(0,1fr));}
+    /* .ifm-toolbar：交叉轴对齐=stretch；主轴方向=column。 */
   .ifm-toolbar{align-items:stretch;flex-direction:column;}
+    /* .ifm-search：宽度=100%。 */
   .ifm-search{width:100%;}
+    /* .ifm-content-grid：网格列分配=1fr；纵向溢出=auto。 */
+  /* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
   .ifm-content-grid{grid-template-columns:1fr;overflow-y:auto;}
+    /* .ifm-content-grid .ifm-list,.ifm-detail：最小高度=260px。 */
   .ifm-content-grid .ifm-list,.ifm-detail{min-height:260px;}
+    /* .ifm-implementation,.ifm-param-grid：网格列分配=1fr。 */
   .ifm-implementation,.ifm-param-grid{grid-template-columns:1fr;}
 }
 
 /* ── 模板库 ── */
+/* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .tpl-cats{width:148px;border-right:1px solid var(--border);padding:8px 6px;overflow-y:auto;background:var(--bg-card);}
+/* .tcat-head：字号=9px；文字颜色=var(--textd)；内边距=3px 6px 6px；字重=600。 */
 .tcat-head{font-size:9px;color:var(--textd);letter-spacing:0.6px;padding:3px 6px 6px;text-transform:uppercase;font-weight:600;}
+/* .tpl-cat：布局方式=flex；交叉轴对齐=center；元素间距=6px；内边距=6px 9px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .tpl-cat{display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:5px;cursor:pointer;font-size:12px;color:var(--text2);transition:all 0.14s;margin-bottom:2px;border:1px solid transparent;}
+/* .tpl-cat:hover：背景=var(--blue-bg)；文字颜色=var(--blue)。 */
 .tpl-cat:hover{background:var(--blue-bg);color:var(--blue);}
+/* .tpl-cat.on：背景=var(--purple-bg)；文字颜色=var(--purple)；字重=500。 */
 .tpl-cat.on{background:var(--purple-bg);border-color:#c4b5fd;color:var(--purple);font-weight:500;}
+/* .tpl-cnt：字号=9px；透明度=0.65。 */
 .tpl-cnt{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:9px;opacity:0.65;}
+/* .tpl-grid：弹性空间分配=1；内边距=10px；纵向溢出=auto；布局方式=grid。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .tpl-grid{flex:1;padding:10px;overflow-y:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;align-content:start;}
+/* .tcard：背景=var(--bg-panel)；边框=1.5px solid var(--border)；圆角=7px；内边距=10px。 */
 .tcard{background:var(--bg-panel);border:1.5px solid var(--border);border-radius:7px;padding:10px;cursor:pointer;transition:all 0.18s;}
+/* .tcard:hover：阴影=0 2px 8px rgba(30,58,95,0.08)。 */
 .tcard:hover{border-color:var(--border-mid);box-shadow:0 2px 8px rgba(30,58,95,0.08);}
+/* .tcard.on：背景=var(--purple-bg)。 */
 .tcard.on{border-color:#c4b5fd;background:var(--purple-bg);}
+/* .tcard-name：字号=11px；字重=600；文字颜色=var(--text)。 */
 .tcard-name{font-size:11px;font-weight:600;color:var(--text);margin-bottom:3px;}
+/* .tcard-desc：字号=10px；文字颜色=var(--text2)；行高=1.4。 */
 .tcard-desc{font-size:10px;color:var(--text2);line-height:1.4;margin-bottom:6px;}
+/* .tcard-tags：布局方式=flex；元素间距=3px；换行规则=wrap。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .tcard-tags{display:flex;gap:3px;flex-wrap:wrap;}
+/* .ttag：内边距=2px 5px；圆角=6px；字号=8px；字重=500。 */
 .ttag{padding:2px 5px;border-radius:6px;font-size:8px;font-weight:500;font-family:'JetBrains Mono',monospace;}
+/* .tpl-detail：宽度=196px；内边距=12px；纵向溢出=auto；背景=var(--bg-card)。 */
+/* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .tpl-detail{width:196px;border-left:1px solid var(--border);padding:12px;overflow-y:auto;background:var(--bg-card);}
+/* .tdph：文字颜色=var(--textd)；字号=11px。 */
 .tdph{color:var(--textd);font-size:11px;text-align:center;margin-top:50px;}
+/* .tdtitle：字号=13px；字重=700；文字颜色=var(--text)。 */
 .tdtitle{font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px;}
+/* .tdlbl：字号=9px；文字颜色=var(--textd)；字重=600。 */
 .tdlbl{font-size:9px;color:var(--textd);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:3px;margin-top:9px;font-weight:600;}
+/* .tdval：字号=11px；文字颜色=var(--purple)；背景=var(--purple-bg)；内边距=3px 7px。 */
 .tdval{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--purple);background:var(--purple-bg);padding:3px 7px;border-radius:3px;border:1px solid #ddd6fe;}
 
 /* ── 电气层注入弹窗 ── */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
 .einj-body{display:grid;grid-template-columns:220px 1fr 220px;gap:0;flex:1;min-height:0;}
+/* .einj-side,.einj-detail：背景=var(--bg-card)；布局方式=flex；主轴方向=column；最小高度=0。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+/* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
 .einj-side,.einj-detail{background:var(--bg-card);display:flex;flex-direction:column;min-height:0;}
+/* .einj-side：border-right=1px solid var(--border)。 */
 .einj-side{border-right:1px solid var(--border);}
+/* .einj-detail：border-left=1px solid var(--border)。 */
 .einj-detail{border-left:1px solid var(--border);}
+/* .einj-side-head,.einj-detail-head：内边距=12px 14px 10px。 */
 .einj-side-head,.einj-detail-head{padding:12px 14px 10px;border-bottom:1px solid var(--border);}
+/* .einj-side-title,.einj-detail-title：字号=12px；字重=700；文字颜色=var(--text)。 */
 .einj-side-title,.einj-detail-title{font-size:12px;font-weight:700;color:var(--text);}
+/* .einj-side-sub,.einj-detail-sub：字号=10px；文字颜色=var(--textm)；行高=1.5。 */
 .einj-side-sub,.einj-detail-sub{font-size:10px;color:var(--textm);margin-top:3px;line-height:1.5;}
+/* .einj-import-list：弹性空间分配=1；纵向溢出=auto；内边距=10px 12px。 */
+/* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .einj-import-list{flex:1;overflow-y:auto;padding:10px 12px;}
+/* .einj-main：布局方式=flex；主轴方向=column；最小高度=0；背景=var(--bg-panel)。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+/* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
 .einj-main{display:flex;flex-direction:column;min-height:0;background:var(--bg-panel);}
+/* .einj-target：内边距=14px 16px 12px；背景=linear-gradient(180deg,#ffffff,#f9fbff)。 */
 .einj-target{padding:14px 16px 12px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#ffffff,#f9fbff);}
+/* .einj-target-kicker：字号=10px；文字颜色=var(--textd)；字重=700。 */
 .einj-target-kicker{font-size:10px;color:var(--textd);text-transform:uppercase;letter-spacing:0.5px;font-weight:700;}
+/* .einj-target-name：字号=16px；字重=700；文字颜色=var(--text)。 */
 .einj-target-name{font-size:16px;font-weight:700;color:var(--text);margin-top:4px;}
+/* .einj-target-sub：字号=11px；文字颜色=var(--text2)；行高=1.6。 */
 .einj-target-sub{font-size:11px;color:var(--text2);margin-top:4px;line-height:1.6;}
+/* .einj-current：布局方式=inline-flex；交叉轴对齐=center；元素间距=6px；内边距=4px 8px。 */
 .einj-current{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 8px;border-radius:999px;border:1px solid #f3b2b2;background:#fff5f5;color:#c24141;font-size:10px;font-weight:700;}
+/* .einj-grid：弹性空间分配=1；纵向溢出=auto；内边距=12px；布局方式=grid。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .einj-grid{flex:1;overflow-y:auto;padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start;}
+/* .einj-card：背景=var(--bg-card)；边框=1.5px solid var(--border)；圆角=8px；内边距=11px 12px。 */
 .einj-card{background:var(--bg-card);border:1.5px solid var(--border);border-radius:8px;padding:11px 12px;cursor:pointer;transition:all 0.16s;}
+/* .einj-card:hover：阴影=0 4px 14px rgba(180,83,9,0.08)。 */
 .einj-card:hover{border-color:#f0b2b2;box-shadow:0 4px 14px rgba(180,83,9,0.08);}
+/* .einj-card.on：背景=#fff4f4；阴影=0 4px 16px rgba(220,38,38,0.08)。 */
 .einj-card.on{border-color:#dc2626;background:#fff4f4;box-shadow:0 4px 16px rgba(220,38,38,0.08);}
+/* .einj-card-name：字号=12px；字重=700；文字颜色=var(--text)。 */
 .einj-card-name{font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;}
+/* .einj-card-desc：字号=10px；文字颜色=var(--text2)；行高=1.55。 */
 .einj-card-desc{font-size:10px;color:var(--text2);line-height:1.55;margin-bottom:8px;}
+/* .einj-tags：布局方式=flex；换行规则=wrap；元素间距=4px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .einj-tags{display:flex;flex-wrap:wrap;gap:4px;}
+/* .einj-tag：内边距=2px 6px；圆角=999px；字号=9px；字重=700。 */
 .einj-tag{padding:2px 6px;border-radius:999px;font-size:9px;font-weight:700;border:1px solid rgba(180,83,9,0.18);background:#fff8f1;color:#b45309;}
+/* .einj-detail-body：弹性空间分配=1；纵向溢出=auto；内边距=12px 14px。 */
+/* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .einj-detail-body{flex:1;overflow-y:auto;padding:12px 14px;}
+/* .einj-empty：布局方式=flex；交叉轴对齐=center；主轴对齐=center；高度=100%。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .einj-empty{display:flex;align-items:center;justify-content:center;height:100%;padding:16px;text-align:center;font-size:11px;color:var(--textm);line-height:1.7;}
+/* .einj-row：布局方式=flex；主轴对齐=space-between；元素间距=10px；内边距=6px 0。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .einj-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:11px;}
+/* .einj-row span:first-child：文字颜色=var(--textm)。 */
 .einj-row span:first-child{color:var(--textm);}
+/* .einj-row span:last-child：文字颜色=var(--text)；字重=600。 */
 .einj-row span:last-child{color:var(--text);font-weight:600;text-align:right;}
+/* .props-fault-action：背景=#fff5f5；文字颜色=#c62828。 */
 .props-fault-action{border-color:#f5b5b5;background:#fff5f5;color:#c62828;}
+/* .props-fault-action:hover：背景=#feeaea。 */
 .props-fault-action:hover{background:#feeaea;}
+/* .props-protocol-action：背景=#eef6ff；文字颜色=var(--blue)。 */
 .props-protocol-action{border-color:#b6d6fa;background:#eef6ff;color:var(--blue);}
+/* .props-protocol-action:hover：背景=#e3f0ff。 */
 .props-protocol-action:hover{background:#e3f0ff;}
+/* .einj-protocol .einj-card:hover：阴影=0 4px 14px rgba(29,111,191,0.08)。 */
 .einj-protocol .einj-card:hover{border-color:#b6d6fa;box-shadow:0 4px 14px rgba(29,111,191,0.08);}
+/* .einj-protocol .einj-card.on：背景=#eff6ff；阴影=0 4px 16px rgba(29,111,191,0.1)。 */
 .einj-protocol .einj-card.on{border-color:var(--blue);background:#eff6ff;box-shadow:0 4px 16px rgba(29,111,191,0.1);}
+/* .einj-protocol .einj-tag：背景=#f3f8ff；文字颜色=var(--blue)。 */
 .einj-protocol .einj-tag{border-color:rgba(29,111,191,0.2);background:#f3f8ff;color:var(--blue);}
+/* .einj-protocol .einj-current：背景=#f3f8ff；文字颜色=var(--blue)。 */
 .einj-protocol .einj-current{border-color:#bfd7f5;background:#f3f8ff;color:var(--blue);}
 
 /* ── 故障配置弹窗 ── */
+/* 纵向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 .cfg-form{flex:1;padding:14px 18px;overflow-y:auto;}
+/* .cfg-sec：margin-bottom=16px。 */
 .cfg-sec{margin-bottom:16px;}
+/* .cfg-sec-title：字号=10px；字重=700；文字颜色=var(--red)。 */
 .cfg-sec-title{font-size:10px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;padding-bottom:4px;border-bottom:1.5px solid var(--red-border);}
+/* .cfg-grid：布局方式=grid；网格列分配=1fr 1fr；元素间距=8px。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .cfg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+/* .cfg-f：布局方式=flex；主轴方向=column；元素间距=3px。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
 .cfg-f{display:flex;flex-direction:column;gap:3px;}
+/* .cfg-f label：字号=10px；文字颜色=var(--text2)。 */
 .cfg-f label{font-size:10px;color:var(--text2);}
+/* .cfg-f select,.cfg-f input：背景=var(--bg-card)；边框=1.5px solid var(--border)；圆角=4px；内边距=5px 8px。 */
 .cfg-f select,.cfg-f input{background:var(--bg-card);border:1.5px solid var(--border);border-radius:4px;padding:5px 8px;color:var(--text);font-size:11px;font-family:'JetBrains Mono',monospace;outline:none;transition:border-color 0.18s;width:100%;}
+/* .cfg-f select:focus,.cfg-f input:focus：border-color=var(--red)。 */
 .cfg-f select:focus,.cfg-f input:focus{border-color:var(--red);}
+/* .layer-sel：布局方式=flex；元素间距=5px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .layer-sel{display:flex;gap:5px;margin-bottom:8px;}
+/* .lbtn：弹性空间分配=1；内边距=6px 4px；圆角=4px；边框=1.5px solid var(--border)。 */
 .lbtn{flex:1;padding:6px 4px;border-radius:4px;border:1.5px solid var(--border);background:var(--bg-card);color:var(--text2);font-size:11px;cursor:pointer;transition:all 0.18s;text-align:center;}
+/* .lbtn:hover：背景=var(--bg-hover)。 */
 .lbtn:hover{background:var(--bg-hover);}
+/* .lbtn.on：背景=var(--red-bg)；文字颜色=var(--red)；字重=600。 */
 .lbtn.on{border-color:var(--red);background:var(--red-bg);color:var(--red);font-weight:600;}
+/* .cfg-prev：宽度=196px；内边距=12px；背景=var(--bg-card)；布局方式=flex。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+/* 禁止该弹性子项在主轴空间不足时收缩，保留其声明尺寸。 */
 .cfg-prev{width:196px;border-left:1px solid var(--border);padding:12px;background:var(--bg-card);display:flex;flex-direction:column;gap:4px;flex-shrink:0;}
+/* .cprev-title：字号=10px；文字颜色=var(--red)；字重=700。 */
 .cprev-title{font-size:10px;color:var(--red);font-weight:700;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;}
+/* .cfg-tl：高度=72px；边框=1.5px solid var(--border)；圆角=4px；背景=#f9fbfe。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 .cfg-tl{height:72px;border:1.5px solid var(--border);border-radius:4px;background:#f9fbfe;position:relative;overflow:hidden;margin-bottom:6px;}
+/* .srow：布局方式=flex；主轴对齐=space-between；字号=10px；内边距=2px 0。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .srow{display:flex;justify-content:space-between;font-size:10px;padding:2px 0;border-bottom:1px solid var(--border);}
+/* .sk：文字颜色=var(--textm)。 */
 .sk{color:var(--textm);}
+/* .sv：文字颜色=var(--text)；字号=9px。 */
 .sv{color:var(--text);font-family:'JetBrains Mono',monospace;font-size:9px;}
 
 /* ── 示波器 ── */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 禁止该弹性子项在主轴空间不足时收缩，保留其声明尺寸。 */
 .scope-ctrl{padding:8px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;flex-shrink:0;background:var(--bg-card);}
+/* .scbtn：内边距=4px 10px；圆角=4px；边框=1.5px solid var(--border)；背景=var(--bg-panel)。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .scbtn{padding:4px 10px;border-radius:4px;border:1.5px solid var(--border);background:var(--bg-panel);color:var(--text2);font-size:10px;cursor:pointer;transition:all 0.14s;display:flex;align-items:center;gap:4px;}
+/* .scbtn:hover：背景=var(--bg-hover)；文字颜色=var(--text)。 */
 .scbtn:hover{background:var(--bg-hover);color:var(--text);}
+/* .scbtn.on：文字颜色=var(--red)；背景=var(--red-bg)。 */
 .scbtn.on{border-color:var(--red);color:var(--red);background:var(--red-bg);}
+/* .scope-legend：布局方式=flex；元素间距=10px；字号=10px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .scope-legend{display:flex;gap:10px;margin-left:auto;font-size:10px;}
+/* .sleg：布局方式=flex；交叉轴对齐=center；元素间距=4px；文字颜色=var(--text2)。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .sleg{display:flex;align-items:center;gap:4px;color:var(--text2);}
+/* .slegdot：宽度=14px；高度=2px；圆角=1px。 */
 .slegdot{width:14px;height:2px;border-radius:1px;}
+/* .scope-channels：弹性空间分配=1；内边距=10px 14px；布局方式=flex；主轴方向=column。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 .scope-channels{flex:1;padding:10px 14px;display:flex;flex-direction:column;gap:7px;overflow:hidden;}
+/* .scope-ch：弹性空间分配=1；背景=#f9fbfe；边框=1.5px solid var(--border)；圆角=5px。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 .scope-ch{flex:1;background:#f9fbfe;border:1.5px solid var(--border);border-radius:5px;position:relative;overflow:hidden;}
+/* .sch-lbl：定位方式=absolute；顶部偏移=5px；左侧偏移=7px；字号=9px。 */
+/* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
+/* 叠放层级设为 1；比较范围受所在层叠上下文限制。 */
 .sch-lbl{position:absolute;top:5px;left:7px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--textm);z-index:1;}
+/* .scope-window-layer：定位方式=absolute；指针命中规则=none；叠放顺序=var(--canvas-stage-layer-windows)。 */
+/* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
+/* 此区域不作为指针事件的命中目标；启用命中的子元素仍可接收事件。 */
+/* 叠放层级设为 var(--canvas-stage-layer-windows)；比较范围受所在层叠上下文限制。 */
 .scope-window-layer{position:absolute;inset:0;pointer-events:none;z-index:var(--canvas-stage-layer-windows);}
+/* .scope-window：定位方式=absolute；宽度=min(580px,calc(100vw - 32px))；最小宽度=min(520px,calc(100vw - 32px))；最小高度=356px。 */
+/* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 .scope-window{position:absolute;width:min(580px,calc(100vw - 32px));min-width:min(520px,calc(100vw - 32px));min-height:356px;padding:12px;border:1.5px solid #c9dced;border-radius:16px;background:#fff;box-shadow:0 18px 38px rgba(30,58,95,0.16);pointer-events:auto;}
+/* .scope-window.is-dragging：指针样式=grabbing；阴影=0 20px 42px rgba(30,58,95,0.2)。 */
 .scope-window.is-dragging{cursor:grabbing;will-change:left,top;box-shadow:0 20px 42px rgba(30,58,95,0.2);}
+/* .scope-window__header：布局方式=block；内边距=10px 12px；边框=1px solid #c9dced；圆角=12px。 */
 .scope-window__header{display:block;margin-bottom:8px;padding:10px 12px;border:1px solid #c9dced;border-radius:12px;background:#f6faff;color:#1e3a5f;cursor:move;touch-action:none;}
+/* .scope-window.is-dragging .scope-window__header：指针样式=grabbing。 */
 .scope-window.is-dragging .scope-window__header{cursor:grabbing;}
+/* .scope-window__header-main：布局方式=flex；交叉轴对齐=center；主轴对齐=space-between；元素间距=12px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .scope-window__header-main{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;}
+/* .scope-window__identity：最小宽度=0；布局方式=flex；弹性空间分配=1 1 auto；主轴方向=column。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .scope-window__identity{min-width:0;display:flex;flex:1 1 auto;flex-direction:column;gap:4px;}
+/* .scope-window__title：字号=14px；字重=800；文字颜色=#19334f；行高=1.2。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .scope-window__title{font-size:14px;font-weight:800;letter-spacing:0;color:#19334f;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* .scope-window__actions：弹性空间分配=none；布局方式=flex；交叉轴对齐=center；元素间距=8px。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .scope-window__actions{flex:none;display:flex;align-items:center;gap:8px;}
+/* .scope-window__toolbar：布局方式=grid；网格列分配=1fr；元素间距=8px；宽度=100%。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/* 叠放层级设为 1；比较范围受所在层叠上下文限制。 */
 .scope-window__toolbar{display:grid;grid-template-columns:1fr;gap:8px;width:100%;min-width:0;margin-bottom:12px;position:relative;z-index:1;}
+/* .scope-window__control-group：布局方式=grid；网格列分配=72px minmax(0,1fr)；交叉轴对齐=center；元素间距=8px。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .scope-window__control-group{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:8px;min-width:0;padding:8px 9px;border:1px solid #dbe8f6;border-left:4px solid #2f73ff;border-radius:12px;background:linear-gradient(180deg,#fff 0%,#f8fbff 100%);box-shadow:0 8px 18px rgba(30,58,95,0.05);}
+/* .scope-window__control-group + .scope-window__control-group：border-left-color=#16a34a。 */
 .scope-window__control-group + .scope-window__control-group{border-left-color:#16a34a;}
+/* .scope-window__group-label：字号=10px；字重=900；文字颜色=#4f6f8e；空白与换行规则=nowrap。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .scope-window__group-label{font-size:10px;font-weight:900;color:#4f6f8e;white-space:nowrap;}
+/* .scope-window__segmented：布局方式=grid；网格列分配=repeat(3,minmax(0,1fr))；交叉轴对齐=center；元素间距=6px。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .scope-window__segmented{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:6px;min-width:0;}
+/* .scope-window__segmented--window：网格列分配=repeat(4,minmax(0,1fr))。 */
 .scope-window__segmented--window{grid-template-columns:repeat(4,minmax(0,1fr));}
+/* .scope-window__control-group--custom-window：border-left-color=#8b5cf6。 */
 .scope-window__control-group--custom-window{border-left-color:#8b5cf6;}
+/* .scope-window__custom-window：布局方式=flex；交叉轴对齐=center；元素间距=7px；最小宽度=0。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .scope-window__custom-window{display:flex;align-items:center;gap:7px;min-width:0;color:#4f6f8e;font-size:10px;font-weight:900;}
+/* .scope-window__custom-window input,.scope-window__custom-window select：高度=28px；内边距=0 7px；边框=1px solid #c6d7ea；圆角=7px。 */
+/* 尺寸计算包含内边距和边框，使声明的宽高对应元素边框盒。 */
 .scope-window__custom-window input,.scope-window__custom-window select{box-sizing:border-box;height:28px;padding:0 7px;border:1px solid #c6d7ea;border-radius:7px;background:#fff;color:#19334f;font:inherit;font-variant-numeric:tabular-nums;}
+/* .scope-window__custom-window input：宽度=min(180px,100%)；弹性空间分配=1 1 auto；最小宽度=0。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .scope-window__custom-window input{width:min(180px,100%);flex:1 1 auto;min-width:0;}
+/* .scope-window__custom-window select：宽度=68px；弹性空间分配=none。 */
 .scope-window__custom-window select{width:68px;flex:none;}
+/* .scope-window__custom-window input:focus,.scope-window__custom-window select:focus：阴影=0 0 0 3px rgba(47,115,255,.13)。 */
 .scope-window__custom-window input:focus,.scope-window__custom-window select:focus{outline:0;border-color:#4a9eff;box-shadow:0 0 0 3px rgba(47,115,255,.13);}
+/* .scope-window__segment：最小宽度=0；高度=28px；内边距=0 9px；边框=1px solid #dbe8f6。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .scope-window__segment{appearance:none;-webkit-appearance:none;min-width:0;height:28px;padding:0 9px;border:1px solid #dbe8f6;border-radius:999px;background:#fff;color:#486985;cursor:pointer;font-size:10px;font-weight:900;line-height:1;white-space:nowrap;transition:background 0.16s ease,color 0.16s ease,border-color 0.16s ease,box-shadow 0.16s ease;}
+/* .scope-window__segment:hover：背景=#eef5ff；文字颜色=#0f62fe。 */
 .scope-window__segment:hover{border-color:#a6c8ff;background:#eef5ff;color:#0f62fe;}
+/* .scope-window__segment.is-active：背景=#0f62fe；文字颜色=#fff；阴影=0 6px 14px rgba(15,98,254,0.2)。 */
 .scope-window__segment.is-active{border-color:#0f62fe;background:#0f62fe;color:#fff;box-shadow:0 6px 14px rgba(15,98,254,0.2);}
+/* .scope-window__close：弹性空间分配=none；高度=30px；内边距=0 10px；圆角=8px。 */
 .scope-window__close{flex:none;height:30px;padding:0 10px;border-radius:8px;border:1px solid #b9cfe5;background:#fff;color:#486985;cursor:pointer;font-size:10px;font-weight:800;transition:border-color 0.16s ease,background 0.16s ease,color 0.16s ease,box-shadow 0.16s ease;}
+/* .scope-window__close:hover：背景=#f7fbff；文字颜色=#19334f；阴影=0 3px 10px rgba(30,58,95,0.08)。 */
 .scope-window__close:hover{border-color:#8fb2d0;background:#f7fbff;color:#19334f;box-shadow:0 3px 10px rgba(30,58,95,0.08);}
+/* .scope-window__clear：弹性空间分配=none；高度=30px；内边距=0 10px；圆角=8px。 */
 .scope-window__clear{flex:none;height:30px;padding:0 10px;border-radius:8px;border:1px solid #b9cfe5;background:#edf5ff;color:#0f62fe;cursor:pointer;font-size:10px;font-weight:900;transition:border-color 0.16s ease,background 0.16s ease,color 0.16s ease,box-shadow 0.16s ease;}
+/* .scope-window__clear:hover：背景=#e0edff；文字颜色=#0043ce；阴影=0 3px 10px rgba(15,98,254,0.12)。 */
 .scope-window__clear:hover{border-color:#78a9ff;background:#e0edff;color:#0043ce;box-shadow:0 3px 10px rgba(15,98,254,0.12);}
+/* .scope-window__signal-band：内边距=9px；边框=1px solid #c9dced；圆角=12px；背景=#f6faff。 */
 .scope-window__signal-band{margin-bottom:12px;padding:9px;border:1px solid #c9dced;border-radius:12px;background:#f6faff;}
+/* .scope-window__signals：布局方式=grid；网格列分配=repeat(2,minmax(0,1fr))；元素间距=8px。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .scope-window__signals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+/* .scope-window__tag：布局方式=inline-flex；交叉轴对齐=center；元素间距=6px；最小宽度=0。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .scope-window__tag{display:inline-flex;align-items:center;gap:6px;min-width:0;min-height:31px;width:100%;padding:0 10px;border:1px solid #cddfed;border-left-width:3px;border-radius:10px;background:#fff;color:#657f98;font-size:10px;font-weight:700;line-height:1.2;}
+/* .scope-window__tag-prefix：弹性空间分配=none；字重=800。 */
 .scope-window__tag-prefix{flex:none;font-family:'JetBrains Mono',monospace;font-weight:800;}
+/* .scope-window__tag-text：最小宽度=0；溢出处理=hidden；文本截断=ellipsis；空白与换行规则=nowrap。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .scope-window__tag-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* .scope-window__tag[data-scope-tag="ch1"]：border-left-color=#0f62fe。 */
 .scope-window__tag[data-scope-tag="ch1"]{border-left-color:#0f62fe;}
+/* .scope-window__tag[data-scope-tag="ch1"] .scope-window__tag-prefix：文字颜色=#0f62fe。 */
 .scope-window__tag[data-scope-tag="ch1"] .scope-window__tag-prefix{color:#0f62fe;}
+/* .scope-window__tag[data-scope-tag="ch2"]：border-left-color=#24a148。 */
 .scope-window__tag[data-scope-tag="ch2"]{border-left-color:#24a148;}
+/* .scope-window__tag[data-scope-tag="ch2"] .scope-window__tag-prefix：文字颜色=#24a148。 */
 .scope-window__tag[data-scope-tag="ch2"] .scope-window__tag-prefix{color:#24a148;}
+/* .scope-window__tag[data-connected="true"]：文字颜色=#19334f；背景=#fff。 */
 .scope-window__tag[data-connected="true"]{color:#19334f;border-color:#b9cfe5;background:#fff;}
+/* .scope-window__tag[data-connected="true"][data-scope-tag="ch1"]：border-left-color=#0f62fe。 */
 .scope-window__tag[data-connected="true"][data-scope-tag="ch1"]{border-left-color:#0f62fe;}
+/* .scope-window__tag[data-connected="true"][data-scope-tag="ch2"]：border-left-color=#24a148。 */
 .scope-window__tag[data-connected="true"][data-scope-tag="ch2"]{border-left-color:#24a148;}
+/* .scope-window__plot：高度=228px；圆角=14px；背景=#f8fbff；边框=1px solid #c9dced。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/* 叠放层级设为 0；比较范围受所在层叠上下文限制。 */
 .scope-window__plot{height:228px;border-radius:14px;background:#f8fbff;border:1px solid #c9dced;overflow:hidden;position:relative;z-index:0;}
+/* .scope-window__plot canvas：布局方式=block；宽度=100%；高度=100%。 */
 .scope-window__plot canvas{display:block;width:100%;height:100%;}
+/* .scope-window__stats：margin-top=10px。 */
 .scope-window__stats{margin-top:10px;}
+/* .scope-window__stats--strip：布局方式=flex；主轴方向=column；元素间距=8px。 */
+/* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
 .scope-window__stats--strip{display:flex;flex-direction:column;gap:8px;}
+/* .scope-readout：内边距=9px 12px；边框=1px solid #d3e2f0；圆角=12px；背景=#f8fbfe。 */
 .scope-readout{padding:9px 12px;border:1px solid #d3e2f0;border-left-width:3px;border-radius:12px;background:#f8fbfe;}
+/* .scope-readout[data-connected="false"]：透明度=0.8。 */
 .scope-readout[data-connected="false"]{opacity:0.8;}
+/* .scope-readout--strip：布局方式=grid；网格列分配=56px repeat(4,minmax(84px,1fr))；元素间距=10px；交叉轴对齐=stretch。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .scope-readout--strip{display:grid;grid-template-columns:56px repeat(4,minmax(84px,1fr));gap:10px;align-items:stretch;}
+/* .scope-readout[data-scope-channel="ch1"]：border-left-color=#0f62fe。 */
 .scope-readout[data-scope-channel="ch1"]{border-left-color:#0f62fe;}
+/* .scope-readout[data-scope-channel="ch2"]：border-left-color=#24a148。 */
 .scope-readout[data-scope-channel="ch2"]{border-left-color:#24a148;}
+/* .scope-readout__title：外边距=0；字号=11px；字重=800；文字颜色=#4f6f8e。 */
 .scope-readout__title{margin:0;font-size:11px;font-weight:800;letter-spacing:0;color:#4f6f8e;}
+/* .scope-readout[data-scope-channel="ch1"] .scope-readout__title：文字颜色=#0f62fe。 */
 .scope-readout[data-scope-channel="ch1"] .scope-readout__title{color:#0f62fe;}
+/* .scope-readout[data-scope-channel="ch2"] .scope-readout__title：文字颜色=#16833b。 */
 .scope-readout[data-scope-channel="ch2"] .scope-readout__title{color:#16833b;}
+/* .scope-readout__metric：布局方式=grid；网格行分配=auto auto；元素间距=3px；最小宽度=0。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .scope-readout__metric{display:grid;grid-template-rows:auto auto;gap:3px;min-width:0;padding:4px 7px;border-radius:8px;background:#fff;border:1px solid #dbe7f2;font-size:10px;color:#637f98;}
+/* .scope-readout__metric-label：行高=1.1。 */
 .scope-readout__metric-label{line-height:1.1;}
+/* .scope-readout__metric strong：布局方式=block；最小宽度=0；溢出处理=hidden；文本截断=ellipsis。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .scope-readout__metric strong{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.1;color:#0f62fe;}
+/* .scope-readout[data-scope-channel="ch2"] .scope-readout__metric strong：文字颜色=#16833b。 */
 .scope-readout[data-scope-channel="ch2"] .scope-readout__metric strong{color:#16833b;}
 
 @media (max-width: 620px){
+    /* .scope-window：宽度=min(calc(100vw - 24px),560px)；最小宽度=min(calc(100vw - 24px),560px)。 */
   .scope-window{width:min(calc(100vw - 24px),560px);min-width:min(calc(100vw - 24px),560px);}
+    /* .scope-window__header-main：交叉轴对齐=flex-start。 */
   .scope-window__header-main{align-items:flex-start;}
+    /* .scope-window__actions：元素间距=6px。 */
   .scope-window__actions{gap:6px;}
+    /* .scope-window__control-group：网格列分配=1fr；元素间距=7px。 */
   .scope-window__control-group{grid-template-columns:1fr;gap:7px;}
+    /* .scope-window__signals：网格列分配=1fr。 */
   .scope-window__signals{grid-template-columns:1fr;}
+    /* .scope-readout--strip：网格列分配=56px repeat(2,minmax(0,1fr))。 */
   .scope-readout--strip{grid-template-columns:56px repeat(2,minmax(0,1fr));}
 }
 

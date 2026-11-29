@@ -1,4 +1,8 @@
+/* 样式入口：src/styles/tokens.css；具体生效结果由选择器优先级、加载顺序和主题令牌共同决定。 */
+/* *：外边距=0；内边距=0。 */
+/* 尺寸计算包含内边距和边框，使声明的宽高对应元素边框盒。 */
 *{margin:0;padding:0;box-sizing:border-box;}
+/* :root：--font-ui="Microsoft YaHei UI","Noto Sans SC","PingFang SC","Segoe UI",sans-seri；--font-data="Fira Code","Cascadia Mono","JetBrains Mono","Consolas",monospace。 */
 :root{
   --font-ui:"Microsoft YaHei UI","Noto Sans SC","PingFang SC","Segoe UI",sans-serif;
   --font-data:"Fira Code","Cascadia Mono","JetBrains Mono","Consolas",monospace;

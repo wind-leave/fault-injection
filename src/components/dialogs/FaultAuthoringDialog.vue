@@ -1,4 +1,7 @@
-<script setup>
+<script setup>// 模块定位：src/components/dialogs/FaultAuthoringDialog.vue。
+// 依赖入口：vue、../../composables/useDialogsState.js、../../services/authoringRuntimeService.js。
+// 视图边界：包含组件模板；未声明 scoped 的样式参与全局层叠。
+
 import { computed, onBeforeUnmount, onMounted, reactive, watch } from 'vue';
 import {
   closeFaultAuthoringDialog,
@@ -9,8 +12,16 @@ import { addAuthoredFaultToRuntime } from '../../services/authoringRuntimeServic
 
 const { dialogsState } = useDialogsState();
 
+/**
+ * 目标（target）。
+ * 初始化来源：computed；调用结果作为该变量的初始值。
+ */
 const target = computed(() => dialogsState.faultAuthoring.target);
 
+/**
+ * 运行态Behaviors（runtimeBehaviors）。
+ * 按声明顺序保存 6 个初始条目；消费者可据此保持配置顺序。
+ */
 const runtimeBehaviors = [
   { value: 'bias', label: 'Bias 固定偏置' },
   { value: 'drift', label: 'Drift 缓慢漂移' },
@@ -20,6 +31,10 @@ const runtimeBehaviors = [
   { value: 'tamper', label: 'Tamper 篡改信号' }
 ];
 
+/**
+ * 层选项（layerOptions）。
+ * 按声明顺序保存 4 个初始条目；消费者可据此保持配置顺序。
+ */
 const layerOptions = [
   { value: 'electrical', label: '电气层' },
   { value: 'physical', label: '物理层' },
@@ -27,12 +42,21 @@ const layerOptions = [
   { value: 'local_state', label: '本地状态故障' }
 ];
 
+/**
+ * 表单（form）。
+ * 初始化来源：reactive；调用结果作为该变量的初始值。
+ */
 const form = reactive({
+  // 故障标识（faultId）：映射值为 ''。
   faultId: '',
+  // 显示名称（displayName）：映射值为 ''。
   displayName: '',
   layer: 'electrical',
+  // 故障类（faultClass）：映射值为 '偏差故障'。
   faultClass: '偏差故障',
+  // 运行态行为（runtimeBehavior）：映射值为 'bias'。
   runtimeBehavior: 'bias',
+  // 参数（parameters）：使用嵌套对象保存该项配置。
   parameters: {
     bias: 0.1,
     start: 0,
@@ -40,6 +64,11 @@ const form = reactive({
   }
 });
 
+/**
+ * slug（slug）。
+ * @param value 值。
+ * 返回路径：String(value || '') .trim() .toLowerCase() .replace(/[^a-z0-9]+/g, '_') .replace(/^_+|_+$/g, '')。
+ */
 function slug(value) {
   return String(value || '')
     .trim()
@@ -48,6 +77,12 @@ function slug(value) {
     .replace(/^_+|_+$/g, '');
 }
 
+/**
+ * 重置表单（resetForm）。
+ * @param value 值。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：form.displayName、form.faultId、form.layer、form.faultClass、form.runtimeBehavior、form.parameters.bias、form.parameters.start、form.parameters.duration；调用时需考虑这些状态变更。
+ */
 function resetForm(value) {
   const targetName = value?.targetName || value?.targetId || '目标对象';
   form.displayName = `${targetName}自定义偏置`;
@@ -60,10 +95,20 @@ function resetForm(value) {
   form.parameters.duration = '';
 }
 
+/**
+ * 处理打开事件（handleOpenEvent）。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function handleOpenEvent(event) {
   openFaultAuthoringDialog(event.detail ?? {});
 }
 
+/**
+ * 保存故障（saveFault）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：result.ok !== false；满足时进入对应处理路径。
+ */
 function saveFault() {
   const result = addAuthoredFaultToRuntime({
     target: target.value,

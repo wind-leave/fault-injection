@@ -1,5 +1,18 @@
+// 模块定位：src/services/signalComponentRuntime.js。
+// 公开接口：sanitizeSignalValue、parseSignalScalar、isSignalUtilityType、normalizeSignalUtilityNode、evaluateFlowBlockOutputs、evaluateSignalUtilityOutputs。
+/**
+ * 最小值MULTI输入数量（MIN_MULTI_INPUT_COUNT）。
+ * 初始值：2。
+ */
 const MIN_MULTI_INPUT_COUNT = 2;
 
+/**
+ * 清洗信号值（sanitizeSignalValue）。
+ * @param value 值。
+ * 返回路径：value.map(sanitizeSignalValue)。
+ * 返回路径：Number.isFinite(numeric) ? numeric : 0。
+ * 分支条件：Array.isArray(value)；满足时进入对应处理路径。
+ */
 export function sanitizeSignalValue(value) {
   if (Array.isArray(value)) {
     return value.map(sanitizeSignalValue);
@@ -9,11 +22,25 @@ export function sanitizeSignalValue(value) {
   return Number.isFinite(numeric) ? numeric : 0;
 }
 
+/**
+ * 解析信号标量（parseSignalScalar）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 0。
+ * 返回路径：Number.isFinite(numeric) ? numeric : fallback。
+ */
 export function parseSignalScalar(value, fallback = 0) {
   const numeric = Number.parseFloat(value);
   return Number.isFinite(numeric) ? numeric : fallback;
 }
 
+/**
+ * 限制输入数量（clampInputCount）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 MIN_MULTI_INPUT_COUNT。
+ * 返回路径：fallback。
+ * 返回路径：Math.max(MIN_MULTI_INPUT_COUNT, parsed)。
+ * 分支条件：!Number.isFinite(parsed)；满足时进入对应处理路径。
+ */
 function clampInputCount(value, fallback = MIN_MULTI_INPUT_COUNT) {
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed)) {
@@ -22,6 +49,12 @@ function clampInputCount(value, fallback = MIN_MULTI_INPUT_COUNT) {
   return Math.max(MIN_MULTI_INPUT_COUNT, parsed);
 }
 
+/**
+ * 规范化Signs（normalizeSigns）。
+ * @param signs signs。
+ * @param inputCount 输入数量。
+ * 返回路径：Array.from({ length: inputCount }, (_, index) => ( source[index] === '-' ? '-' : '+' ))。
+ */
 function normalizeSigns(signs, inputCount) {
   const source = Array.isArray(signs) ? signs : String(signs || '').split('');
   return Array.from({ length: inputCount }, (_, index) => (
@@ -29,10 +62,25 @@ function normalizeSigns(signs, inputCount) {
   ));
 }
 
+/**
+ * 判断信号Utility类型（isSignalUtilityType）。
+ * @param type 类型。
+ * 返回路径：type === 'gain_block' || type === 'sum_block' || type === 'mux_block'。
+ */
 export function isSignalUtilityType(type) {
   return type === 'gain_block' || type === 'sum_block' || type === 'mux_block';
 }
 
+/**
+ * 规范化信号Utility节点（normalizeSignalUtilityNode）。
+ * @param node 节点。
+ * 返回路径：node。
+ * 分支条件：!node || !isSignalUtilityType(node.type)；满足时进入对应处理路径。
+ * 分支条件：node.type === 'gain_block'；满足时进入对应处理路径。
+ * 后续分支条件：node.type === 'sum_block'；按函数中的先后顺序参与处理。
+ * 后续分支条件：node.type === 'mux_block'；按函数中的先后顺序参与处理。
+ * 成员写入：node.props、node.props.gain、node.props.inputFormat、node.props.outputFormat、node.props.inputCount、node.props.signs；调用时需考虑这些状态变更。
+ */
 export function normalizeSignalUtilityNode(node) {
   if (!node || !isSignalUtilityType(node.type)) {
     return node;
@@ -60,6 +108,11 @@ export function normalizeSignalUtilityNode(node) {
   return node;
 }
 
+/**
+ * 求值流程块输出集合（evaluateFlowBlockOutputs）。
+ * @param inputValues 输入值集合；省略时使用 []。
+ * 返回字段：outputs（输出集合）、middleValues（middle值集合）。
+ */
 export function evaluateFlowBlockOutputs(inputValues = []) {
   return {
     outputs: [sanitizeSignalValue(inputValues[0] ?? 0)],
@@ -67,6 +120,16 @@ export function evaluateFlowBlockOutputs(inputValues = []) {
   };
 }
 
+/**
+ * 求值信号Utility输出集合（evaluateSignalUtilityOutputs）。
+ * @param node 节点。
+ * @param inputValues 输入值集合；省略时使用 []。
+ * 返回字段：outputs（输出集合）、middleValues（middle值集合）。
+ * 返回路径：null。
+ * 分支条件：!node || !isSignalUtilityType(node.type)；满足时进入对应处理路径。
+ * 分支条件：node.type === 'gain_block'；满足时进入对应处理路径。
+ * 后续分支条件：node.type === 'sum_block'；按函数中的先后顺序参与处理。
+ */
 export function evaluateSignalUtilityOutputs(node, inputValues = []) {
   if (!node || !isSignalUtilityType(node.type)) {
     return null;

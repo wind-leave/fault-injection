@@ -1,7 +1,16 @@
+// 模块定位：src/bootstrap.js。
+// 公开接口：initializeWorkbench。
+// 依赖入口：vue、./services/displayConsoleRuntimeConfig.js、./services/paletteMenuRuntimeConfig.js。
 import { createApp } from 'vue';
 import { loadDisplayConsoleRuntimeConfig } from './services/displayConsoleRuntimeConfig.js';
 import { loadPaletteMenuRuntimeConfig } from './services/paletteMenuRuntimeConfig.js';
 
+/**
+ * 初始化工作台（initializeWorkbench）。
+ * @param { loadConfig = loadDisplayConsoleRuntimeConfig, loadMenuConfig = loadPaletteMenuRuntimeCon 按字段解构的输入；省略时使用 {}。
+ * 返回路径：mountApp(App, { runtimeConfigError: [consoleConfig.error, menuConfig.error].filter(Boolean).join(' '), paletteMenuConfig。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ */
 export async function initializeWorkbench({
   loadConfig = loadDisplayConsoleRuntimeConfig,
   loadMenuConfig = loadPaletteMenuRuntimeConfig,

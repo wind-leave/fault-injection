@@ -7508,6 +7508,17 @@ function drawScope(){
 }
 
 // ─── 仿真控制栏 ───
+function normalizeSimulationTimeUnit(value){
+  const unit=String(value??'s').trim().toLowerCase();
+  if(unit==='µs'||unit==='μs'){return 'us';}
+  return ['s','ms','us','ns','ps'].includes(unit)?unit:'s';
+}
+
+function formatSimulationTimeInput(seconds,unit){
+  const scale={s:1,ms:1e-3,us:1e-6,ns:1e-9,ps:1e-12}[normalizeSimulationTimeUnit(unit)];
+  return String(Number((seconds/scale).toPrecision(15)));
+}
+
 function parseSimulationTimeSeconds(value,unit='s',fallback=10){
   const numeric=Number(value);
   if(!Number.isFinite(numeric)||numeric<=0) return fallback;
@@ -7602,8 +7613,10 @@ function syncSimulationConfigFromInputs(){
   const stepInput=document.getElementById('sim-step');
   const stepUnitInput=document.getElementById('sim-step-unit');
   const requestStepsInput=document.getElementById('sim-request-steps');
-  const duration=parseSimulationTimeSeconds(durationInput?.value,durationUnitInput?.value,S.simulationConfig?.duration??10);
-  const stepSize=Math.max(parseSimulationTimeSeconds(stepInput?.value,stepUnitInput?.value,S.simulationConfig?.stepSize??0.1),1e-14);
+  const durationUnit=normalizeSimulationTimeUnit(durationUnitInput?.value??S.simulationConfig?.durationUnit);
+  const stepSizeUnit=normalizeSimulationTimeUnit(stepUnitInput?.value??S.simulationConfig?.stepSizeUnit);
+  const duration=parseSimulationTimeSeconds(durationInput?.value,durationUnit,S.simulationConfig?.duration??10);
+  const stepSize=Math.max(parseSimulationTimeSeconds(stepInput?.value,stepSizeUnit,S.simulationConfig?.stepSize??0.1),1e-14);
   const requestedSteps=Number.parseInt(requestStepsInput?.value,10);
   const fallbackRequestSteps=Math.min(100000,Math.max(1,Number.parseInt(S.simulationRequestSteps??SIM.requestSteps??1000,10)||1000));
   S.simulationRequestSteps=Number.isFinite(requestedSteps)
@@ -7612,7 +7625,7 @@ function syncSimulationConfigFromInputs(){
   if(Number.isFinite(requestedSteps)&&requestStepsInput&&requestedSteps!==S.simulationRequestSteps){
     requestStepsInput.value=String(S.simulationRequestSteps);
   }
-  S.simulationConfig={duration,stepSize};
+  S.simulationConfig={duration,stepSize,durationUnit,stepSizeUnit};
   return S.simulationConfig;
 }
 
@@ -7642,6 +7655,8 @@ function bindSimulationConfigInputs(){
 
 function restoreSimulationConfigFromSnapshot(snapshot){
   const savedConfig=snapshot?.simulationConfig||{};
+  const durationUnit=normalizeSimulationTimeUnit(savedConfig.durationUnit);
+  const stepSizeUnit=normalizeSimulationTimeUnit(savedConfig.stepSizeUnit);
   const savedDuration=Number(savedConfig.duration);
   const savedStepSize=Number(savedConfig.stepSize);
   const savedRequestSteps=Number.parseInt(snapshot?.simulationRequestSteps,10);
@@ -7650,7 +7665,7 @@ function restoreSimulationConfigFromSnapshot(snapshot){
   const requestSteps=Number.isFinite(savedRequestSteps)
     ?Math.min(100000,Math.max(1,savedRequestSteps))
     :1000;
-  S.simulationConfig={duration,stepSize};
+  S.simulationConfig={duration,stepSize,durationUnit,stepSizeUnit};
   S.simulationRequestSteps=requestSteps;
   SIM.requestSteps=requestSteps;
   const durationInput=document.getElementById('sim-dur');
@@ -7658,10 +7673,10 @@ function restoreSimulationConfigFromSnapshot(snapshot){
   const stepInput=document.getElementById('sim-step');
   const stepUnitInput=document.getElementById('sim-step-unit');
   const requestStepsInput=document.getElementById('sim-request-steps');
-  if(durationInput){durationInput.value=String(duration);}
-  if(durationUnitInput){durationUnitInput.value='s';}
-  if(stepInput){stepInput.value=String(stepSize);}
-  if(stepUnitInput){stepUnitInput.value='s';}
+  if(durationInput){durationInput.value=formatSimulationTimeInput(duration,durationUnit);}
+  if(durationUnitInput){durationUnitInput.value=durationUnit;}
+  if(stepInput){stepInput.value=formatSimulationTimeInput(stepSize,stepSizeUnit);}
+  if(stepUnitInput){stepUnitInput.value=stepSizeUnit;}
   if(requestStepsInput){requestStepsInput.value=String(requestSteps);}
 }
 
@@ -9729,6 +9744,7 @@ async function buildSimulationResultSnapshot(){
   const meta={
     resultId:`sim-${exportSequence}`,
     datasetName:SIM.datasetName||'test',
+    timeUnit:normalizeSimulationTimeUnit(getSimulationDurationTimeUnit()),
     duration:SIM.duration,
     stepSize:SIM.stepSize,
     status,
@@ -13809,6 +13825,9 @@ function resetSimulationRuntimeForBlankWorkspace(){
   SIM.hasSamples=false;
   SIM.time=0;
   SIM.stepIndex=0;
+  restoreSimulationConfigFromSnapshot({simulationRequestSteps:S.simulationRequestSteps});
+  SIM.duration=S.simulationConfig.duration;
+  SIM.stepSize=S.simulationConfig.stepSize;
   SIM.activeScopeId='';
   SIM.datasetName='test';
   SIM.actual=createRuntimeBucket();

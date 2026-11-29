@@ -120,6 +120,7 @@ POST /api/practice/session/{practiceSessionId}/submit
 {
   "modelRevision": 0,
   "renderData": {
+    "timeUnit": "s",
     "devices": [
       {
         "id": "attitude-command",
@@ -158,7 +159,8 @@ POST /api/practice/session/{practiceSessionId}/submit
     "status": "completed",
     "simulationConfig": {
       "duration": 10,
-      "stepSize": 0.1
+      "stepSize": 0.1,
+      "timeUnit": "s"
     },
     "physicalMeasurements": [
       {
@@ -200,6 +202,8 @@ POST /api/practice/session/{practiceSessionId}/submit
 | `renderData.devices[].measurementPorts` | 当前组件上被设置测点的端口声明，按 `inputs` 和 `outputs` 分开保存；未设置测点的组件不含该字段 |
 | `measurementPorts.*[].portId` | 被设置测点的输入或输出端口 ID |
 | `measurementPorts.*[].elementNames` | 该端口被设置测点的元素名称；向量端口保存选中的向量元素名，标量端口保存组件“参数配置”中设置的端口元素名；同一端口存在多个测点时合并、去重并保持首次出现顺序 |
+| `renderData.timeUnit` | 显控台 `channels.*.series[].t` 的时间单位，与仿真时长所选单位一致 |
+| `initialSimulationResult.simulationConfig.timeUnit` | 测点 `samples[].time` 的时间单位；`s`、`ms`、`us`、`ns`、`ps`，其中 `us` 显示为 µs |
 | `renderData.connections` | 三维端用于构建连接关系的公开数据；不会保留连接到测量仪器的关系 |
 | `initialSimulationResult` | 当前含故障模型的静态初始仿真结果 |
 | `initialSimulationResult.physicalMeasurements` | 初始物理测点的时序数据；测点含 `pointCode`、`pointId`、`pointName`、`channel`、`sourceDeviceId`、`sourcePort` 和 `samples`。向量端口的测点必须绑定一个具体元素，并附带元素名称字段 |
@@ -214,6 +218,10 @@ POST /api/practice/session/{practiceSessionId}/submit
 
 标量端口的元素名称在组件“参数配置”的输入端口或输出端口卡片中设置，配置方式与向量端口元素名称一致，不在测点设置中填写。保存仿真结果时，设置了测点的标量端口会从组件端口定义读取名称，并分别合并到公开组件的 `measurementPorts.outputs[].elementNames` 和 `measurementPorts.inputs[].elementNames`。
 
+保存仿真结果时，仿真时长选择的单位写入 `meta.timeUnit`、`publicData.initialSimulationResult.simulationConfig.timeUnit`、`publicData.renderData.timeUnit` 和 `privateData.executableModel.simulationConfig.timeUnit`。测点的 `samples[].time` 以及显控台的 `channels.*.series[].t` 均已从秒换算到该单位，客户端直接按对应单位显示，不要再次换算。恒值区间的起止时间同样换算，信号值及其物理单位不变。
+
+`simulationConfig.duration`、`simulationConfig.stepSize` 和 `meta` 中的时长、步长数值仍以秒存储，供后端计算使用；`timeUnit` 仅指定结果时间轴的显示单位。例如仿真时长选择 `250 ms`、步长为 `100 us` 时，保存的 `duration=0.25`、`stepSize=0.0001`、`timeUnit="ms"`，测点的秒值 `0.0001` 导出为 `time: 0.1`，显控台相应导出为 `t: 0.1`。
+
 ### 3.4 `privateData`
 
 ```json
@@ -223,7 +231,8 @@ POST /api/practice/session/{practiceSessionId}/submit
     "packageId": "evtol-small",
     "simulationConfig": {
       "duration": 10,
-      "stepSize": 0.1
+      "stepSize": 0.1,
+      "timeUnit": "s"
     },
     "nodes": [],
     "edges": [],
@@ -345,7 +354,8 @@ POST /api/practice/session
     "packageId": "evtol-small",
     "simulationConfig": {
       "duration": 10,
-      "stepSize": 0.1
+      "stepSize": 0.1,
+      "timeUnit": "s"
     },
     "nodes": [],
     "edges": [],
@@ -375,6 +385,7 @@ POST /api/practice/session
 | --- | --- | --- | --- |
 | `practiceType` | string | 否 | `troubleshooting`、`inspection1`、`inspection2`、`inspection3`、`inspection4`、`powerOnSelfTestTraining` 或 `powerOnSelfTestExam`；缺省为 `troubleshooting` |
 | `simulationPackage` | object | 是 | `privateData.executableModel` |
+| `simulationPackage.simulationConfig.timeUnit` | string | 否 | 直接随可执行模型提交；后端初始化时读取并固定为该实践会话的结果时间单位，缺省或无效值按 `s`；兼容 `µs`、`μs` 并规范为 `us` |
 | `renderData` | object | 否 | 旧导出包缺少 `simulationPackage.displayConsoleDevices` 时，可传入 `publicData.renderData`，后端从 `devices` 中读取显控台定义 |
 | `connectionBindings` | array | 否 | `privateData.connectionBindings`；后端据此将一次公开连线更换应用到全部私有可执行边。省略或传空数组时从 `simulationPackage.connectionBindings` 读取；旧导出包若两处都没有映射，需要重新导出或显式传入映射 |
 | `dMatrix` | object | 是 | `privateData.dMatrix` |
@@ -437,6 +448,7 @@ POST /api/practice/session
   "sessionId": "practice-xxxxxxxxxxxx",
   "practiceSessionId": "practice-xxxxxxxxxxxx",
   "simulationSessionId": "session-xxxxxxxxxxxx",
+  "timeUnit": "s",
   "lifecycle": {
     "state": "active",
     "actionCount": 0,
@@ -447,6 +459,8 @@ POST /api/practice/session
   }
 }
 ```
+
+创建响应中的 `timeUnit` 是后端读取并规范化后的显示单位。旧任务没有保存单位时返回 `s`。初始化不重新返回静态曲线，三维端继续展示导出包的初始测点与显控台数据。
 
 三维端必须保存 `practiceSessionId`。后续动作和最终提交均使用该 ID。`simulationSessionId` 为后端内部关联的仿真会话 ID。
 后端每 30 秒主动扫描过期会话；实践会话过期时会同步删除其关联的仿真会话。新建会话前也会立即执行一次回收，避免过期记录占用容量。
@@ -670,6 +684,8 @@ POST /api/practice/session/{practiceSessionId}/action
 
 ### 5.8 更换动作成功响应
 
+后续返回的 `simulationResult.simulationConfig.timeUnit` 和 `renderData.timeUnit` 与会话初始化单位一致。测点 `samples[].time` 和显控台 `channels.*.series[].t` 已按该单位换算，包括恒值区间边界。更换组件、更换连线以及调整参数后返回的测点结果均遵守此约定；重复请求返回缓存结果时不再二次换算。计算参数的 `duration` 和 `stepSize` 仍以秒表示，业务时间戳与接口耗时保持原有单位。
+
 ```json
 {
   "runId": "run-xxxxxxxxxxxx",
@@ -678,6 +694,7 @@ POST /api/practice/session/{practiceSessionId}/action
   "simulationSessionId": "session-xxxxxxxxxxxx",
   "normalizedAction": {},
   "renderData": {
+    "timeUnit": "s",
     "devices": [
       {
         "id": "display-console-1",
@@ -705,7 +722,8 @@ POST /api/practice/session/{practiceSessionId}/action
     "status": "completed",
     "simulationConfig": {
       "duration": 10,
-      "stepSize": 0.1
+      "stepSize": 0.1,
+      "timeUnit": "s"
     },
     "physicalMeasurements": [
       {

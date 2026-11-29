@@ -1,14 +1,38 @@
+// 模块定位：src/composables/useWorkbenchState.js。
+// 公开接口：createDefaultPythonBinding、createSimulationBlockPythonBinding、createFlowBlockPythonBinding、useWorkbenchState。
+// 依赖入口：vue、../constants/defaults.js。
 import { reactive, ref } from 'vue';
 import { createInitialWorkbenchState } from '../constants/defaults.js';
 
+/**
+ * shell状态（shellState）。
+ * 初始化来源：reactive；调用结果作为该变量的初始值。
+ */
 const shellState = reactive(createInitialWorkbenchState());
+/**
+ * 运行态就绪状态（runtimeReady）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const runtimeReady = ref(false);
+/**
+ * 所选节点绑定（selectedNodeBinding）。
+ * 初始化来源：ref；调用结果作为该变量的初始值。
+ */
 const selectedNodeBinding = ref(null);
 
+/**
+ * 解析端口显示名称（resolvePortDisplayName）。
+ * @param item 项。
+ * 返回路径：item.displayName ?? item.comment ?? item.name。
+ */
 function resolvePortDisplayName(item) {
   return item.displayName ?? item.comment ?? item.name;
 }
 
+/**
+ * 创建默认Python绑定（createDefaultPythonBinding）。
+ * 返回字段：bound（bound）、moduleId（module标识）、fileName（文件名称）、moduleName（module名称）、moduleCategory（moduleCategory）、sourcePackageId（源包标识）、sourcePackageName（源包名称）、description（说明）、entryFunction（条目Function）、parsedInterface（parsedInterface）、rawSource（原始源）、executionMode（执行模式）、parameters（参数）、portMapping（端口Mapping）。
+ */
 export function createDefaultPythonBinding() {
   return {
     bound: false,
@@ -32,6 +56,12 @@ export function createDefaultPythonBinding() {
   };
 }
 
+/**
+ * 创建仿真块Python绑定（createSimulationBlockPythonBinding）。
+ * @param parsedInterface 解析后的接口。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：bound（bound）、moduleId（module标识）、moduleCategory（moduleCategory）、sourcePackageId（源包标识）、sourcePackageName（源包名称）、fileName（文件名称）、moduleName（module名称）、description（说明）、entryFunction（条目Function）、parsedInterface（parsedInterface）、rawSource（原始源）、executionMode（执行模式）、parameters（参数）、portMapping（端口Mapping）。
+ */
 export function createSimulationBlockPythonBinding(parsedInterface, options = {}) {
   const inputItems = (parsedInterface.inputs ?? []).filter((item) => item?.parameter !== true);
   const parameterItems = (parsedInterface.inputs ?? []).filter((item) => item?.parameter === true);
@@ -106,13 +136,32 @@ export function createSimulationBlockPythonBinding(parsedInterface, options = {}
   };
 }
 
+/**
+ * 创建流程块Python绑定（createFlowBlockPythonBinding）。
+ * 初始值：createSimulationBlockPythonBinding。
+ */
 export const createFlowBlockPythonBinding = createSimulationBlockPythonBinding;
 
+/**
+ * use工作台状态（useWorkbenchState）。
+ * 返回字段：shellState（shell状态）、runtimeReady（运行态就绪状态）、selectedNodeBinding（所选节点绑定）、markReady（mark就绪状态）、setSelectedNodeBinding（集合所选节点绑定）。
+ */
 export function useWorkbenchState() {
+  /**
+   * mark就绪状态（markReady）。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 成员写入：runtimeReady.value；调用时需考虑这些状态变更。
+   */
   function markReady() {
     runtimeReady.value = true;
   }
 
+  /**
+   * 集合所选节点绑定（setSelectedNodeBinding）。
+   * @param payload 载荷。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 成员写入：selectedNodeBinding.value；调用时需考虑这些状态变更。
+   */
   function setSelectedNodeBinding(payload) {
     selectedNodeBinding.value = payload;
   }

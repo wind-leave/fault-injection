@@ -1,11 +1,32 @@
+// 模块定位：src/services/simulationPropertyPanelSchema.js。
+// 公开接口：renderSimulationBlockFieldsFromSchema、readSimulationBlockValuesFromPanel。
+/**
+ * 默认模块类型集合（DEFAULT_MODULE_TYPES）。
+ * 按声明顺序保存 3 个初始条目；消费者可据此保持配置顺序。
+ */
 const DEFAULT_MODULE_TYPES = ['一阶函数', '微分', '积分'];
+/**
+ * 默认端口FORMATS（DEFAULT_PORT_FORMATS）。
+ * 按声明顺序保存 5 个初始条目；消费者可据此保持配置顺序。
+ */
 const DEFAULT_PORT_FORMATS = ['标量', '向量', '矩阵', '布尔', '事件'];
+/**
+ * 默认接口限制集合（DEFAULT_INTERFACE_LIMITS）。
+ * 字段索引：inputs、outputs、middleVars。
+ */
 const DEFAULT_INTERFACE_LIMITS = {
+  // 输入集合（inputs）：以数组保存对应的 2 项配置。
   inputs: [1, 32],
+  // 输出集合（outputs）：以数组保存对应的 2 项配置。
   outputs: [1, 64],
   middleVars: [0, 6]
 };
 
+/**
+ * 转义HTML（escapeHtml）。
+ * @param value 值；省略时使用 ''。
+ * 返回路径：String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"', '&quot;') .re。
+ */
 function escapeHtml(value = '') {
   return String(value)
     .replaceAll('&', '&amp;')
@@ -15,6 +36,15 @@ function escapeHtml(value = '') {
     .replaceAll("'", '&#39;');
 }
 
+/**
+ * 构建选择选项（buildSelectOptions）。
+ * @param options 选项。
+ * @param selected 所选。
+ * @param helper helper。
+ * 返回路径：helper(options, selected)。
+ * 返回路径：options.map((option) => { const optionText = String(option); const selectedAttr = optionText === String(selected) ? ' se。
+ * 分支条件：typeof helper === 'function'；满足时进入对应处理路径。
+ */
 function buildSelectOptions(options, selected, helper) {
   if (typeof helper === 'function') {
     return helper(options, selected);
@@ -27,20 +57,42 @@ function buildSelectOptions(options, selected, helper) {
   }).join('');
 }
 
+/**
+ * 列表（list）。
+ * @param value 值。
+ * 返回路径：Array.isArray(value) ? value : []。
+ */
 function list(value) {
   return Array.isArray(value) ? value : [];
 }
 
+/**
+ * 文本值（textValue）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 ''。
+ * 返回路径：text || fallback。
+ */
 function textValue(value, fallback = '') {
   const text = String(value ?? '').trim();
   return text || fallback;
 }
 
+/**
+ * 侧位置（sidePosition）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 1。
+ * 返回路径：Number.isInteger(numeric) && numeric > 0 ? numeric : fallback。
+ */
 function sidePosition(value, fallback = 1) {
   const numeric = Number.parseInt(value, 10);
   return Number.isInteger(numeric) && numeric > 0 ? numeric : fallback;
 }
 
+/**
+ * 向量长度（vectorLength）。
+ * @param item 项。
+ * 返回路径：isVector && Number.isInteger(length) && length > 0 ? length : 0。
+ */
 function vectorLength(item) {
   const type = String(item?.dataType ?? item?.type ?? '').trim().toLowerCase();
   const length = Number(item?.vectorLength ?? item?.length ?? item?.shape?.[0]);
@@ -55,15 +107,32 @@ function vectorLength(item) {
     : 0;
 }
 
+/**
+ * 向量元素名称集合（vectorElementNames）。
+ * @param item 项。
+ * @param length 长度。
+ * 返回路径：Array.from({ length }, (_, index) => textValue(item?.vectorElementNames?.[index], `元素 ${index + 1}`))。
+ */
 function vectorElementNames(item, length) {
   return Array.from({ length }, (_, index) => textValue(item?.vectorElementNames?.[index], `元素 ${index + 1}`));
 }
 
+/**
+ * 标量元素名称集合（scalarElementNames）。
+ * @param item 项。
+ * 返回路径：[textValue(configured, '元素 1')]。
+ */
 function scalarElementNames(item) {
   const configured = Array.isArray(item?.elementNames) ? item.elementNames[0] : item?.elementName;
   return [textValue(configured, '元素 1')];
 }
 
+/**
+ * 限制接口数量（clampInterfaceCount）。
+ * @param value 值。
+ * @param limits 限制集合；省略时使用 [0, 6]。
+ * 返回路径：Math.min( Number.isFinite(Number(limits[1])) ? Number(limits[1]) : count, Math.max(fallback, count) )。
+ */
 function clampInterfaceCount(value, limits = [0, 6]) {
   const parsed = Number.parseInt(value, 10);
   const fallback = Number.isFinite(Number(limits[0])) ? Number(limits[0]) : 0;
@@ -74,6 +143,14 @@ function clampInterfaceCount(value, limits = [0, 6]) {
   );
 }
 
+/**
+ * 规范化仿真接口列表（normalizeSimulationInterfaceList）。
+ * @param items 项集合。
+ * @param prefix prefix。
+ * @param fallbackType 回退值类型；省略时使用 '标量'。
+ * @param count 数量；省略时使用 items.length。
+ * 返回路径：base.slice(0, count)。
+ */
 function normalizeSimulationInterfaceList(items, prefix, fallbackType = '标量', count = items.length) {
   const defaultSide = prefix === '输出' ? 'right' : 'left';
   const base = list(items).map((item, index) => ({
@@ -96,6 +173,15 @@ function normalizeSimulationInterfaceList(items, prefix, fallbackType = '标量'
   return base.slice(0, count);
 }
 
+/**
+ * 读取仿真接口行集合（readSimulationInterfaceRows）。
+ * @param documentLike 文档同形。
+ * @param role 角色。
+ * @param fallbackType 回退值类型；省略时使用 '标量'。
+ * 返回路径：[]。
+ * 返回路径：[...documentLike.querySelectorAll(`.sim-intf-row[data-role="${role}"]`)].map((row, index) => ({ name: textValue(row.quer。
+ * 分支条件：!documentLike?.querySelectorAll；满足时进入对应处理路径。
+ */
 function readSimulationInterfaceRows(documentLike, role, fallbackType = '标量') {
   if (!documentLike?.querySelectorAll) {
     return [];
@@ -111,6 +197,13 @@ function readSimulationInterfaceRows(documentLike, role, fallbackType = '标量'
   }));
 }
 
+/**
+ * 渲染仿真接口行集合（renderSimulationInterfaceRows）。
+ * @param items 项集合。
+ * @param prefix prefix。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：list(items).map((item, index) => ` <div class="sim-intf-row" data-role="${escape(prefix)}" data-index="${index}"> <div c。
+ */
 function renderSimulationInterfaceRows(items, prefix, helpers = {}) {
   const escape = helpers.escapeHtml || escapeHtml;
   const portFormats = helpers.portFormats || DEFAULT_PORT_FORMATS;
@@ -137,6 +230,11 @@ function renderSimulationInterfaceRows(items, prefix, helpers = {}) {
       </div>`).join('');
 }
 
+/**
+ * 功率端口集合（powerPorts）。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回字段：inputs（输入集合）、outputs（输出集合）。
+ */
 function powerPorts(props = {}) {
   return {
     inputs: list(props.powerInputs).length
@@ -148,9 +246,22 @@ function powerPorts(props = {}) {
   };
 }
 
+/**
+ * 渲染功率接口分组（renderPowerInterfaceGroup）。
+ * @param props 组件属性。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：` <div class="pgroup"> <div class="pglbl">电源接口</div> <div class="props-help">上边为电源输入端口，下边为电源输出（地）端口；中间变量不会显示在画布边缘。</div>。
+ */
 function renderPowerInterfaceGroup(props, helpers = {}) {
   const escape = helpers.escapeHtml || escapeHtml;
   const ports = powerPorts(props);
+  /**
+   * 渲染端口（renderPort）。
+   * @param item 项。
+   * @param position 位置。
+   * @param index 索引。
+   * 返回路径：` <div class="props-port-card"> <div class="props-port-card__head"> <span class="props-port-card__kind">${escape(positio。
+   */
   const renderPort = (item, position, index) => `
     <div class="props-port-card">
       <div class="props-port-card__head">
@@ -171,6 +282,12 @@ function renderPowerInterfaceGroup(props, helpers = {}) {
     </div>`;
 }
 
+/**
+ * 渲染Supply接口分组（renderSupplyInterfaceGroup）。
+ * @param props 组件属性。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：` <div class="pgroup" data-simulation-supply-interface> <div class="pglbl">电源接口</div> <div class="props-help">只有接入类型和额定电。
+ */
 function renderSupplyInterfaceGroup(props, helpers = {}) {
   const escape = helpers.escapeHtml || escapeHtml;
   const inputs = list(props.powerInputs).length
@@ -196,6 +313,15 @@ function renderSupplyInterfaceGroup(props, helpers = {}) {
     </div>`;
 }
 
+/**
+ * 判断是否需要渲染Supply接口（shouldRenderSupplyInterface）。
+ * @param node 节点。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：false。
+ * 返回路径：!helpers.isElectricalComponent(node)。
+ * 分支条件：node?.props?.requiresPower === false || powerOptionalTemplates.has(String(node?.templateId || ''))；满足时进入对应处理路径。
+ * 分支条件：typeof helpers.isElectricalComponent === 'function'；满足时进入对应处理路径。
+ */
 function shouldRenderSupplyInterface(node, helpers = {}) {
   const powerOptionalTemplates = new Set(['DZDK_A', 'DZDK_B', 'DZDK_C', 'DZDK_D']);
   if (node?.props?.requiresPower === false || powerOptionalTemplates.has(String(node?.templateId || ''))) {
@@ -207,6 +333,12 @@ function shouldRenderSupplyInterface(node, helpers = {}) {
   return !String(node?.templateId || node?.type || '').startsWith('electrical_');
 }
 
+/**
+ * 渲染Unbound仿真字段集合（renderUnboundSimulationFields）。
+ * @param node 节点。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：` <div class="pgroup"> <div class="pglbl">仿真接口</div> <div class="props-field"><label>模块名称</label><input id="prop-name" v。
+ */
 function renderUnboundSimulationFields(node, helpers = {}) {
   const escape = helpers.escapeHtml || escapeHtml;
   const props = node?.props || {};
@@ -261,6 +393,15 @@ function renderUnboundSimulationFields(node, helpers = {}) {
       </div>`;
 }
 
+/**
+ * 渲染Python端口行集合（renderPythonPortRows）。
+ * @param binding 绑定。
+ * @param kind 类别。
+ * @param helpers 辅助函数集合。
+ * 返回路径：'<div class="props-help">当前没有可用端口</div>'。
+ * 返回路径：`<div class="props-port-list">${items.map((item, index) => { const fallbackName = item?.displayName || item?.varName || 。
+ * 分支条件：!items.length；满足时进入对应处理路径。
+ */
 function renderPythonPortRows(binding, kind, helpers) {
   const escape = helpers.escapeHtml || escapeHtml;
   const items = list(binding?.portMapping?.[kind]);
@@ -315,6 +456,11 @@ function renderPythonPortRows(binding, kind, helpers) {
   }).join('')}</div>`;
 }
 
+/**
+ * 仿真参数（simulationParameters）。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回路径：list(props.parameters) .map((item, index) => { const key = textValue(item?.key ?? item?.varName ?? item?.name, ''); if (。
+ */
 function simulationParameters(props = {}) {
   return list(props.parameters)
     .map((item, index) => {
@@ -347,6 +493,10 @@ function simulationParameters(props = {}) {
     .filter(Boolean);
 }
 
+/**
+ * 频率单位FACTORS（FREQUENCY_UNIT_FACTORS）。
+ * 字段索引：hz、khz、mhz、ghz。
+ */
 const FREQUENCY_UNIT_FACTORS = {
   hz: 1,
   khz: 1e3,
@@ -354,17 +504,34 @@ const FREQUENCY_UNIT_FACTORS = {
   ghz: 1e9
 };
 
+/**
+ * 规范化频率单位（normalizeFrequencyUnit）。
+ * @param value 值。
+ * 返回路径：Object.hasOwn(FREQUENCY_UNIT_FACTORS, normalized) ? normalized : ''。
+ */
 function normalizeFrequencyUnit(value) {
   const normalized = String(value ?? '').trim().toLowerCase();
   return Object.hasOwn(FREQUENCY_UNIT_FACTORS, normalized) ? normalized : '';
 }
 
+/**
+ * 频率单位集合（frequencyUnits）。
+ * @param baseUnit 基础单位。
+ * 返回路径：normalizeFrequencyUnit(baseUnit) ? ['Hz', 'kHz', 'MHz', 'GHz'] : []。
+ */
 function frequencyUnits(baseUnit) {
   return normalizeFrequencyUnit(baseUnit)
     ? ['Hz', 'kHz', 'MHz', 'GHz']
     : [];
 }
 
+/**
+ * 转换频率值（convertFrequencyValue）。
+ * @param value 值。
+ * @param fromUnit 从单位。
+ * @param toUnit 转换为单位。
+ * 返回路径：Number.isFinite(numeric) && fromFactor && toFactor ? numeric * fromFactor / toFactor : value。
+ */
 function convertFrequencyValue(value, fromUnit, toUnit) {
   const numeric = Number(value);
   const fromFactor = FREQUENCY_UNIT_FACTORS[normalizeFrequencyUnit(fromUnit)];
@@ -374,6 +541,14 @@ function convertFrequencyValue(value, fromUnit, toUnit) {
     : value;
 }
 
+/**
+ * 渲染仿真参数字段集合（renderSimulationParameterFields）。
+ * @param node 节点。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：''。
+ * 返回路径：` <div class="pgroup" data-simulation-parameters> <div class="pglbl">模型参数</div> <div class="props-help">修改后将在下一次初始化仿真时应用。
+ * 分支条件：!parameters.length；满足时进入对应处理路径。
+ */
 function renderSimulationParameterFields(node, helpers = {}) {
   const escape = helpers.escapeHtml || escapeHtml;
   const parameters = simulationParameters(node?.props);
@@ -409,6 +584,12 @@ function renderSimulationParameterFields(node, helpers = {}) {
       </div>`;
 }
 
+/**
+ * 读取仿真参数值集合（readSimulationParameterValues）。
+ * @param node 节点。
+ * @param documentLike 文档同形。
+ * 返回路径：values。
+ */
 function readSimulationParameterValues(node, documentLike) {
   const existing = node?.props?.parameterValues && typeof node.props.parameterValues === 'object'
     ? node.props.parameterValues
@@ -426,6 +607,12 @@ function readSimulationParameterValues(node, documentLike) {
   return values;
 }
 
+/**
+ * 读取仿真参数单位集合（readSimulationParameterUnits）。
+ * @param node 节点。
+ * @param documentLike 文档同形。
+ * 返回路径：units。
+ */
 function readSimulationParameterUnits(node, documentLike) {
   const definitions = new Map(simulationParameters(node?.props).map((parameter) => [parameter.key, parameter]));
   const units = { ...(node?.props?.parameterUnits ?? {}) };
@@ -438,6 +625,13 @@ function readSimulationParameterUnits(node, documentLike) {
   return units;
 }
 
+/**
+ * 渲染已绑定仿真字段集合（renderBoundSimulationFields）。
+ * @param node 节点。
+ * @param binding 绑定。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：` <div class="pgroup"> <div class="pglbl">仿真块设置</div> <div class="props-field"><label>模块名称</label><input id="prop-name" 。
+ */
 function renderBoundSimulationFields(node, binding, helpers = {}) {
   const escape = helpers.escapeHtml || escapeHtml;
   const props = node?.props || {};
@@ -465,6 +659,12 @@ function renderBoundSimulationFields(node, binding, helpers = {}) {
       ${renderSimulationParameterFields(node, helpers)}`;
 }
 
+/**
+ * 读取功率输入集合（readPowerInputs）。
+ * @param props 组件属性。
+ * @param documentLike 文档同形。
+ * 返回路径：current.map((item, index) => { const type = String(documentLike?.querySelector?.(`[data-simulation-power-type="${index}"。
+ */
 function readPowerInputs(props, documentLike) {
   const current = list(props.powerInputs).length
     ? list(props.powerInputs)
@@ -480,6 +680,14 @@ function readPowerInputs(props, documentLike) {
   });
 }
 
+/**
+ * 渲染仿真块字段集合从结构定义（renderSimulationBlockFieldsFromSchema）。
+ * @param node 节点。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：renderBoundSimulationFields(node, binding, helpers)。
+ * 返回路径：renderUnboundSimulationFields(node, helpers)。
+ * 分支条件：binding?.bound；满足时进入对应处理路径。
+ */
 export function renderSimulationBlockFieldsFromSchema(node, helpers = {}) {
   const binding = helpers.binding || null;
   if (binding?.bound) {
@@ -488,6 +696,14 @@ export function renderSimulationBlockFieldsFromSchema(node, helpers = {}) {
   return renderUnboundSimulationFields(node, helpers);
 }
 
+/**
+ * 读取仿真块值集合从面板（readSimulationBlockValuesFromPanel）。
+ * @param node 节点。
+ * @param documentLike 文档同形。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回字段：values（值集合）、portDisplayNames（端口显示Names）、shouldPruneInvalidEdges（判断是否需要Prune无效连线集合）。
+ * 分支条件：binding?.bound；满足时进入对应处理路径。
+ */
 export function readSimulationBlockValuesFromPanel(node, documentLike, helpers = {}) {
   const props = node?.props || {};
   const binding = helpers.binding || null;

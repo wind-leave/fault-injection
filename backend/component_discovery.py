@@ -1,3 +1,6 @@
+# Python 模块：backend/component_discovery.py。
+# 公开定义：discover_components。
+# 依赖模块：ast、json、keyword、math、pathlib。
 """Discover trusted, developer-installed components with literal COMPONENT metadata.
 
 Only the dedicated backend.auto_components package is scanned. Reading metadata
@@ -11,17 +14,35 @@ import math
 from pathlib import Path
 
 
+# 模块配置 COMPONENT_DIRECTORY：组件DIRECTORY。
+# 初始化值：Path(__file__).parent / 'auto_components'。
 COMPONENT_DIRECTORY = Path(__file__).parent / "auto_components"
+# 模块配置 COMPONENT_PACKAGE：组件包。
+# 初始化值：'backend.auto_components'。
 COMPONENT_PACKAGE = "backend.auto_components"
+# 模块配置 CONTEXT_ARGUMENTS：上下文ARGUMENTS。
+# 初始化值：{'time', 'dt', 'state'}。
 CONTEXT_ARGUMENTS = {"time", "dt", "state"}
 
 
+# identifier（_identifier）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：value。
+# 分支条件：not isinstance(value, str) or not value.isidentifier() or keyword.iskeyword(value)；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def _identifier(value, field):
     if not isinstance(value, str) or not value.isidentifier() or keyword.iskeyword(value):
         raise ValueError(f"{field} must be a Python identifier")
     return value
 
 
+# 组件标识（_component_id）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：value。
+# 分支条件：not isinstance(value, str) or not value.strip() or value != value.strip() or any((ord(character) < 32 for character in value)) or (value in {'__proto_；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def _component_id(value, field):
     if (not isinstance(value, str) or not value.strip() or value != value.strip()
             or any(ord(character) < 32 for character in value)
@@ -30,6 +51,12 @@ def _component_id(value, field):
     return value
 
 
+# 数值（_number）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：value。
+# 分支条件：not finite；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def _number(value, field):
     try:
         finite = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
@@ -40,6 +67,13 @@ def _number(value, field):
     return value
 
 
+# 端口集合（_ports）。
+# 参数 items：项集合。
+# 参数 direction：方向。
+# 返回路径：ports。
+# 分支条件：not isinstance(items, list)；满足时执行对应分支。
+# 分支条件：not isinstance(item, dict)；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def _ports(items, direction):
     if not isinstance(items, list):
         raise ValueError(f"{direction}s must be a list")
@@ -93,6 +127,12 @@ def _ports(items, direction):
     return ports
 
 
+# 参数（_parameters）。
+# 参数 items：项集合。
+# 返回路径：(contracts, frontend)。
+# 分支条件：not isinstance(items, dict)；满足时执行对应分支。
+# 分支条件：not isinstance(item, dict)；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def _parameters(items):
     if not isinstance(items, dict):
         raise ValueError("parameters must be an object keyed by Python argument name")
@@ -152,6 +192,13 @@ def _parameters(items):
     return contracts, frontend
 
 
+# 参数选项（_parameter_options）。
+# 参数 items：项集合。
+# 参数 name：名称。
+# 返回路径：options。
+# 分支条件：not isinstance(items, list) or not items；满足时执行对应分支。
+# 分支条件：not isinstance(item, dict)；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def _parameter_options(items, name):
     if not isinstance(items, list) or not items:
         raise ValueError(f"{name}.options must be a non-empty list")
@@ -172,6 +219,13 @@ def _parameter_options(items, name):
     return options
 
 
+# 读取组件（_read_component）。
+# 参数 path：路径。
+# 参数 package：包。
+# 返回路径：(record, component)。
+# 分支条件：any((isinstance(target, ast.Name) and target.id == 'COMPONENT' for target in targets))；满足时执行对应分支。
+# 分支条件：len(declarations) != 1；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def _read_component(path, package):
     tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=path.name)
     declarations = []
@@ -243,6 +297,15 @@ def _read_component(path, package):
     return record, component
 
 
+# Return records, palette definitions and per-file errors without editing manifests.
+# 参数 existing_ids：已有标识集合；默认 ()。
+# 参数 directory：directory；默认 None。
+# 参数 package：包；默认 None。
+# 参数 replaceable_modules：replaceable模块集合；默认 None。
+# 返回路径：(records, components, errors)。
+# 分支条件：path.name.startswith('_')；满足时执行对应分支。
+# 分支条件：path.is_symlink()；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def discover_components(existing_ids=(), directory=None, package=None, replaceable_modules=None):
     """Return records, palette definitions and per-file errors without editing manifests."""
     directory = Path(directory) if directory is not None else COMPONENT_DIRECTORY

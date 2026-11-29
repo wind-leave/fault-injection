@@ -1,6 +1,11 @@
+# Python 模块：backend/schemas.py。
+# 公开定义：SimulationBackendError、ensure_mapping、ensure_list、ensure_number、ensure_rf_complex_envelope、ensure_rf_complex_envelope_batch、ensure_signal_value、normalize_port_data_type、validate_ports、validate_power_ports、ensure_sign_sequence、validate_numeric_parameters、validate_sum_block_parameters、validate_executable_package。
+# 依赖模块：math。
 import math
 
 
+# 模块配置 SUPPORTED_NODE_TYPES：支持的节点类型集合。
+# 初始化值：{'signal_source', 'flow_block', 'simulation_block', 'gain_block', 'sum_block', 'mux_block', 'instrument_scope', 'instrument_spectrum', 'instrument_log。
 SUPPORTED_NODE_TYPES = {
     "signal_source",
     "flow_block",
@@ -16,6 +21,8 @@ SUPPORTED_NODE_TYPES = {
     "subsystem_block",
 }
 
+# 模块配置 LIMITS：限制集合。
+# 初始化值：{'max_duration': 1000.0, 'min_step_size': 1e-14, 'max_step_size': 1.0, 'max_nodes': 200, 'max_edges': 400, 'max_faults': 50, 'max_measurement_points':。
 LIMITS = {
     "max_duration": 1000.0,
     # 0.01 ps supports a 10 THz carrier with ten samples per cycle.
@@ -28,13 +35,30 @@ LIMITS = {
 }
 
 
+# 仿真后端错误（SimulationBackendError）。
+# 继承关系：Exception。
+# 类接口：__init__, to_response。
 class SimulationBackendError(Exception):
+    # 初始化（__init__）。
+    # 参数 error_code：错误代码。
+    # 参数 field：字段。
+    # 参数 message：消息。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def __init__(self, error_code, field, message):
         super().__init__(message)
+        # 实例状态 self.error_code：错误代码。
+        # 初始化值：error_code。
         self.error_code = error_code
+        # 实例状态 self.field：字段。
+        # 初始化值：field。
         self.field = field
+        # 实例状态 self.message：消息。
+        # 初始化值：message。
         self.message = message
 
+    # 转换为响应（to_response）。
+    # 参数 run_id：运行标识；默认 ''。
+    # 返回字段：runId（运行标识）、status（状态）、errorCode（错误代码）、field（字段）、message（消息）。
     def to_response(self, run_id=""):
         return {
             "runId": run_id,
@@ -45,24 +69,49 @@ class SimulationBackendError(Exception):
         }
 
 
+# 确保映射（ensure_mapping）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：value。
+# 分支条件：not isinstance(value, dict)；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def ensure_mapping(value, field):
     if not isinstance(value, dict):
         raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} must be an object")
     return value
 
 
+# 确保列表（ensure_list）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：value。
+# 分支条件：not isinstance(value, list)；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def ensure_list(value, field):
     if not isinstance(value, list):
         raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} must be an array")
     return value
 
 
+# 确保数值（ensure_number）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：float(value)。
+# 分支条件：isinstance(value, bool) or not isinstance(value, (int, float)) or (not math.isfinite(float(value)))；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def ensure_number(value, field):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
         raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} must be a finite number")
     return float(value)
 
 
+# Validate one JSON-safe I/Q sample and its RF frequency context.
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：normalized。
+# 分支条件：i_value is None；满足时执行对应分支。
+# 分支条件：q_value is None；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def ensure_rf_complex_envelope(value, field):
     """Validate one JSON-safe I/Q sample and its RF frequency context."""
     ensure_mapping(value, field)
@@ -102,6 +151,12 @@ def ensure_rf_complex_envelope(value, field):
     return normalized
 
 
+# Validate a non-empty collection of independent RF I/Q frames.
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：[ensure_rf_complex_envelope(item, f'{field}[{index}]') for index, item in enumerate(value)]。
+# 分支条件：not value；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def ensure_rf_complex_envelope_batch(value, field):
     """Validate a non-empty collection of independent RF I/Q frames."""
     ensure_list(value, field)
@@ -113,6 +168,15 @@ def ensure_rf_complex_envelope_batch(value, field):
     ]
 
 
+# Validate a scalar, numeric vector, RF frame, or collection of RF frames.
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：ensure_rf_complex_envelope(value, field)。
+# 返回路径：ensure_rf_complex_envelope_batch(value, field)。
+# 返回路径：[ensure_number(item, f'{field}[{index}]') for index, item in enumerate(value)]。
+# 分支条件：isinstance(value, dict)；满足时执行对应分支。
+# 分支条件：isinstance(value, list)；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def ensure_signal_value(value, field):
     """Validate a scalar, numeric vector, RF frame, or collection of RF frames."""
     if isinstance(value, dict):
@@ -126,6 +190,13 @@ def ensure_signal_value(value, field):
     return ensure_number(value, field)
 
 
+# 规范化端口数据类型（normalize_port_data_type）。
+# 参数 value：值。
+# 返回路径：'scalar'。
+# 返回路径：'vector'。
+# 返回路径：'rf_complex_envelope'。
+# 分支条件：text in {'scalar', '标量', 'float', 'number'}；满足时执行对应分支。
+# 分支条件：text in {'vector', '向量'}；满足时执行对应分支。
 def normalize_port_data_type(value):
     text = str(value or "scalar").strip().lower()
     if text in {"scalar", "标量", "float", "number"}:
@@ -137,6 +208,13 @@ def normalize_port_data_type(value):
     return text
 
 
+# 校验端口集合（validate_ports）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：ports。
+# 分支条件：data_type not in {'scalar', 'vector', 'rf_complex_envelope'}；满足时执行对应分支。
+# 分支条件：data_type == 'vector'；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def validate_ports(value, field):
     ports = ensure_list(value or [], field)
     for index, port in enumerate(ports):
@@ -172,6 +250,10 @@ def validate_ports(value, field):
     return ports
 
 
+# 校验功率端口集合（validate_power_ports）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：ports。
 def validate_power_ports(value, field):
     ports = ensure_list(value or [], field)
     for index, port in enumerate(ports):
@@ -179,9 +261,18 @@ def validate_power_ports(value, field):
     return ports
 
 
+# 模块配置 SIGNAL_SOURCE_TEXT_PARAMETERS：信号源文本参数。
+# 初始化值：{'signalDomain', 'waveType', 'outputFormat', 'rfModulation'}。
 SIGNAL_SOURCE_TEXT_PARAMETERS = {"signalDomain", "waveType", "outputFormat", "rfModulation"}
 
 
+# 确保符号序列（ensure_sign_sequence）。
+# 参数 value：值。
+# 参数 field：字段。
+# 返回路径：value。
+# 分支条件：not isinstance(value, list)；满足时执行对应分支。
+# 分支条件：item not in {'+', '-'}；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def ensure_sign_sequence(value, field):
     if not isinstance(value, list):
         raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} must be an array")
@@ -191,6 +282,15 @@ def ensure_sign_sequence(value, field):
     return value
 
 
+# 校验数值参数（validate_numeric_parameters）。
+# 参数 parameters：参数。
+# 参数 field：字段。
+# 参数 text_parameters：文本参数；默认 None。
+# 参数 complex_envelope_parameters：复数包络参数；默认 None。
+# 返回路径：{}。
+# 返回路径：parameters。
+# 分支条件：parameters is None；满足时执行对应分支。
+# 分支条件：key in allowed_text and isinstance(value, str)；满足时执行对应分支。
 def validate_numeric_parameters(parameters, field, text_parameters=None, complex_envelope_parameters=None):
     if parameters is None:
         return {}
@@ -213,6 +313,15 @@ def validate_numeric_parameters(parameters, field, text_parameters=None, complex
     return parameters
 
 
+# 校验唯一标识集合（_validate_unique_ids）。
+# 参数 items：项集合。
+# 参数 collection：集合。
+# 参数 key：键。
+# 参数 default_factory：默认工厂；默认 None。
+# 无显式返回数据；主要通过状态更新或下游调用完成处理。
+# 分支条件：value is None and default_factory is not None；满足时执行对应分支。
+# 分支条件：not isinstance(value, str) or not value.strip()；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _validate_unique_ids(items, collection, key, default_factory=None):
     seen = {}
     for index, item in enumerate(items):
@@ -232,6 +341,13 @@ def _validate_unique_ids(items, collection, key, default_factory=None):
         seen[value] = index
 
 
+# 校验sum块参数（validate_sum_block_parameters）。
+# 参数 parameters：参数。
+# 参数 field：字段。
+# 返回路径：{}。
+# 返回路径：parameters。
+# 分支条件：parameters is None；满足时执行对应分支。
+# 分支条件：key == 'signs'；满足时执行对应分支。
 def validate_sum_block_parameters(parameters, field):
     if parameters is None:
         return {}
@@ -244,6 +360,12 @@ def validate_sum_block_parameters(parameters, field):
     return parameters
 
 
+# 校验可执行包（validate_executable_package）。
+# 参数 package：包。
+# 返回路径：package。
+# 分支条件：package.get('schemaVersion') != 1；满足时执行对应分支。
+# 分支条件：duration <= 0 or duration > LIMITS['max_duration']；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def validate_executable_package(package):
     ensure_mapping(package, "request")
     if package.get("schemaVersion") != 1:

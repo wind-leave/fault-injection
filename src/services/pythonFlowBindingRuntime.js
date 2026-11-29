@@ -1,9 +1,29 @@
+// 模块定位：src/services/pythonFlowBindingRuntime.js。
+// 公开接口：getPythonBindingDefaultValue、executeFlowBlockPythonBindingSync、executeSimulationBlockPythonBindingSync。
+// 依赖入口：./pythonExecutionAdapter.js。
 import { executePythonBindingSync } from './pythonExecutionAdapter.js';
 
+/**
+ * 规范化类型（normalizeType）。
+ * @param type 类型。
+ * 返回路径：String(type ?? 'any').trim().toLowerCase()。
+ */
 function normalizeType(type) {
   return String(type ?? 'any').trim().toLowerCase();
 }
 
+/**
+ * 读取Named值（readNamedValue）。
+ * @param collection 集合。
+ * @param item 项。
+ * @param index 索引。
+ * 返回路径：collection[index]。
+ * 返回路径：undefined。
+ * 分支条件：Array.isArray(collection)；满足时进入对应处理路径。
+ * 分支条件：!collection || typeof collection !== 'object'；满足时进入对应处理路径。
+ * 后续分支条件：item?.varName && Object.prototype.hasOwnProperty.call(collection, item.varName)；按函数中的先后顺序参与处理。
+ * 后续分支条件：item?.displayName && Object.prototype.hasOwnProperty.call(collection, item.displayName)；按函数中的先后顺序参与处理。
+ */
 function readNamedValue(collection, item, index) {
   if (Array.isArray(collection)) {
     return collection[index];
@@ -20,6 +40,13 @@ function readNamedValue(collection, item, index) {
   return undefined;
 }
 
+/**
+ * 清洗数值（sanitizeNumber）。
+ * @param value 值。
+ * 返回路径：0。
+ * 返回路径：numeric。
+ * 分支条件：Number.isNaN(numeric) || !Number.isFinite(numeric)；满足时进入对应处理路径。
+ */
 function sanitizeNumber(value) {
   const numeric = Number(value);
   if (Number.isNaN(numeric) || !Number.isFinite(numeric)) {
@@ -28,6 +55,13 @@ function sanitizeNumber(value) {
   return numeric;
 }
 
+/**
+ * 清洗信号值（sanitizeSignalValue）。
+ * @param value 值。
+ * 返回路径：value.map(sanitizeNumber)。
+ * 返回路径：sanitizeNumber(value)。
+ * 分支条件：Array.isArray(value)；满足时进入对应处理路径。
+ */
 function sanitizeSignalValue(value) {
   if (Array.isArray(value)) {
     return value.map(sanitizeNumber);
@@ -35,6 +69,16 @@ function sanitizeSignalValue(value) {
   return sanitizeNumber(value);
 }
 
+/**
+ * 获取Python绑定默认值（getPythonBindingDefaultValue）。
+ * @param port 端口。
+ * 返回路径：type === 'vector' || type === 'number[]' ? [] : 0。
+ * 返回路径：fallback ? 1 : 0。
+ * 分支条件：fallback === null || fallback === undefined || fallback === ''；满足时进入对应处理路径。
+ * 分支条件：type === 'bool' || type === 'boolean'；满足时进入对应处理路径。
+ * 后续分支条件：typeof fallback === 'boolean'；按函数中的先后顺序参与处理。
+ * 后续分支条件：type === 'str' || type === 'string'；按函数中的先后顺序参与处理。
+ */
 export function getPythonBindingDefaultValue(port) {
   const type = normalizeType(port?.type);
   const fallback = port?.default;
@@ -58,6 +102,13 @@ export function getPythonBindingDefaultValue(port) {
   return sanitizeSignalValue(fallback);
 }
 
+/**
+ * 执行流程块Python绑定同步（executeFlowBlockPythonBindingSync）。
+ * @param { nodeId, binding, inputValues = [], mode = 'actual', time = 0, dt = 0.1, adapterMode, exe 按字段解构的输入。
+ * 返回字段：outputs（输出集合）、middleValues（middle值集合）、payload（载荷）、response（响应）。
+ * 分支条件：mode === 'actual' && typeof applyElectricalFault === 'function' && resolvedOutputs.length && !Array.isArray(resolvedOutputs[0])；满足时进入对应处理路径。
+ * 成员写入：resolvedOutputs[0]；调用时需考虑这些状态变更。
+ */
 export function executeFlowBlockPythonBindingSync({
   nodeId,
   binding,
@@ -125,4 +176,8 @@ export function executeFlowBlockPythonBindingSync({
   };
 }
 
+/**
+ * 执行仿真块Python绑定同步（executeSimulationBlockPythonBindingSync）。
+ * 初始值：executeFlowBlockPythonBindingSync。
+ */
 export const executeSimulationBlockPythonBindingSync = executeFlowBlockPythonBindingSync;

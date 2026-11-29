@@ -1,17 +1,41 @@
+// 模块定位：src/services/multimeterMeasurementService.js。
+// 公开接口：normalizeMultimeterMode、getMultimeterMeasurementKind、getMultimeterTargetKind、normalizeMultimeterBinding、normalizeMultimeterLead、encodeMultimeterLead、parseMultimeterLead、evaluateMultimeterLeads、readElectricalProperty。
+/**
+ * 模式别名集合（MODE_ALIASES）。
+ * 初始化来源：Object.freeze；调用结果作为该变量的初始值。
+ */
 const MODE_ALIASES = Object.freeze({
+  // 直流电压（DC Voltage）：映射值为 '直流电压'。
   'DC Voltage': '直流电压',
+  // 交流电压（AC Voltage）：映射值为 '交流电压'。
   'AC Voltage': '交流电压',
+  // 直流当前（DC Current）：映射值为 '直流电流'。
   'DC Current': '直流电流',
+  // 交流当前（AC Current）：映射值为 '交流电流'。
   'AC Current': '交流电流',
   Resistance: '电阻',
   Continuity: '通断'
 });
 
+/**
+ * 规范化万用表模式（normalizeMultimeterMode）。
+ * @param value 值。
+ * 返回路径：MODE_ALIASES[mode] || mode || '直流电压'。
+ */
 export function normalizeMultimeterMode(value) {
   const mode = String(value ?? '').trim();
   return MODE_ALIASES[mode] || mode || '直流电压';
 }
 
+/**
+ * 获取万用表测量类别（getMultimeterMeasurementKind）。
+ * @param mode 模式。
+ * 返回路径：'current'。
+ * 返回路径：'resistance'。
+ * 分支条件：normalized.includes('电流')；满足时进入对应处理路径。
+ * 分支条件：normalized.includes('电阻')；满足时进入对应处理路径。
+ * 后续分支条件：normalized.includes('通断')；按函数中的先后顺序参与处理。
+ */
 export function getMultimeterMeasurementKind(mode) {
   const normalized = normalizeMultimeterMode(mode);
   if (normalized.includes('电流')) return 'current';
@@ -20,10 +44,20 @@ export function getMultimeterMeasurementKind(mode) {
   return 'voltage';
 }
 
+/**
+ * 获取万用表目标类别（getMultimeterTargetKind）。
+ * @param mode 模式。
+ * 返回路径：getMultimeterMeasurementKind(mode) === 'current' ? 'edge' : 'node'。
+ */
 export function getMultimeterTargetKind(mode) {
   return getMultimeterMeasurementKind(mode) === 'current' ? 'edge' : 'node';
 }
 
+/**
+ * 规范化万用表绑定（normalizeMultimeterBinding）。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回字段：measurementTargetKind（测量目标类别）、measurementTargetId（测量目标标识）。
+ */
 export function normalizeMultimeterBinding(props = {}) {
   const expectedTargetKind = getMultimeterTargetKind(props.measurementMode);
   const targetId = String(props.measurementTargetId ?? '').trim();
@@ -37,6 +71,11 @@ export function normalizeMultimeterBinding(props = {}) {
   };
 }
 
+/**
+ * 规范化万用表Lead（normalizeMultimeterLead）。
+ * @param lead lead；省略时使用 {}。
+ * 返回字段：nodeId（节点标识）、direction（direction）、portIndex（端口索引）。
+ */
 export function normalizeMultimeterLead(lead = {}) {
   const direction = String(lead.direction ?? '').trim();
   const portIndex = Number(lead.portIndex);
@@ -47,6 +86,11 @@ export function normalizeMultimeterLead(lead = {}) {
   };
 }
 
+/**
+ * 编码万用表Lead（encodeMultimeterLead）。
+ * @param lead lead；省略时使用 {}。
+ * 返回路径：normalized.nodeId && normalized.direction ? `${normalized.nodeId}|${normalized.direction}|${normalized.portIndex}` : ''。
+ */
 export function encodeMultimeterLead(lead = {}) {
   const normalized = normalizeMultimeterLead(lead);
   return normalized.nodeId && normalized.direction
@@ -54,11 +98,28 @@ export function encodeMultimeterLead(lead = {}) {
     : '';
 }
 
+/**
+ * 解析万用表Lead（parseMultimeterLead）。
+ * @param value 值；省略时使用 ''。
+ * 返回路径：normalizeMultimeterLead({ nodeId, direction, portIndex })。
+ */
 export function parseMultimeterLead(value = '') {
   const [nodeId = '', direction = '', portIndex = '0'] = String(value).split('|');
   return normalizeMultimeterLead({ nodeId, direction, portIndex });
 }
 
+/**
+ * 求值万用表Leads（evaluateMultimeterLeads）。
+ * @param { positiveLead, negativeLead } 按字段解构的输入；省略时使用 {}。
+ * @param nodes 节点集合；省略时使用 []。
+ * @param edges 连线集合；省略时使用 []。
+ * 返回字段：valid（有效）、reason（reason）、targetKind（目标类别）、polarity（polarity）、componentNodeId（组件节点标识）、inputPortIndex（输入端口索引）、edgeId（连线标识）。
+ * 分支条件：!positive.nodeId || !negative.nodeId || !positive.direction || !negative.direction；满足时进入对应处理路径。
+ * 分支条件：positive.nodeId === negative.nodeId；满足时进入对应处理路径。
+ * 后续分支条件：positive.direction === 'input' && negative.direction === 'output'；按函数中的先后顺序参与处理。
+ * 后续分支条件：positive.direction === 'output' && negative.direction === 'input'；按函数中的先后顺序参与处理。
+ * 后续分支条件：matchingEdge；按函数中的先后顺序参与处理。
+ */
 export function evaluateMultimeterLeads({ positiveLead, negativeLead } = {}, nodes = [], edges = []) {
   const positive = normalizeMultimeterLead(positiveLead);
   const negative = normalizeMultimeterLead(negativeLead);
@@ -102,6 +163,14 @@ export function evaluateMultimeterLeads({ positiveLead, negativeLead } = {}, nod
   return { valid: false, reason: 'lead-pair-invalid' };
 }
 
+/**
+ * 读取电气属性（readElectricalProperty）。
+ * @param node 节点；省略时使用 {}。
+ * @param names 名称集合；省略时使用 []。
+ * 返回路径：value。
+ * 返回路径：NaN。
+ * 分支条件：Number.isFinite(value)；满足时进入对应处理路径。
+ */
 export function readElectricalProperty(node = {}, names = []) {
   const props = node?.props ?? {};
   const candidates = [props, node, ...[props.parameters, props.modelParameters, node.parameters]

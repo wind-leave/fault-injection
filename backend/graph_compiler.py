@@ -1,8 +1,13 @@
+# Python 模块：backend/graph_compiler.py。
+# 公开定义：ExecutableNode、ExecutableEdge、MeasurementBinding、ExecutableGraph、compile_graph。
+# 依赖模块：dataclasses、backend.schemas。
 from dataclasses import dataclass, field
 
 from backend.schemas import SimulationBackendError, normalize_port_data_type, validate_executable_package
 
 
+# 可执行节点（ExecutableNode）。
+# 类接口：__post_init__。
 @dataclass(frozen=True)
 class ExecutableNode:
     id: str
@@ -22,6 +27,9 @@ class ExecutableNode:
     module_input_bindings: tuple = field(init=False)
     module_output_bindings: tuple = field(init=False)
 
+    # 提交初始化（__post_init__）。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：self.type == 'display_console' and len(set(output_names)) != len(output_names)；满足时执行对应分支。
     def __post_init__(self):
         output_names = (
             tuple(port["name"] for port in self.input_ports)
@@ -41,6 +49,7 @@ class ExecutableNode:
         ))
 
 
+# 可执行连线（ExecutableEdge）。
 @dataclass(frozen=True)
 class ExecutableEdge:
     id: str
@@ -53,6 +62,7 @@ class ExecutableEdge:
     source_output_validated: bool = False
 
 
+# 测量绑定（MeasurementBinding）。
 @dataclass(frozen=True)
 class MeasurementBinding:
     id: str
@@ -63,6 +73,8 @@ class MeasurementBinding:
     source_edge: object = None
 
 
+# 可执行图（ExecutableGraph）。
+# 类接口：__post_init__。
 @dataclass(frozen=True)
 class ExecutableGraph:
     nodes: dict
@@ -76,6 +88,10 @@ class ExecutableGraph:
     input_plans: dict = field(init=False, repr=False)
     recorded_node_ids: frozenset = field(init=False)
 
+    # 提交初始化（__post_init__）。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：node.type == 'display_console'；满足时执行对应分支。
+    # 分支条件：not edge.is_power and self.nodes[edge.target_node_id].type in {'instrument_scope', 'instrument_spectrum', 'instrument_logger', 'instrument_multimeter'；满足时执行对应分支。
     def __post_init__(self):
         # Cache topology only; parameters and fault state remain live at each step.
         plans = {}
@@ -97,6 +113,12 @@ class ExecutableGraph:
         object.__setattr__(self, "recorded_node_ids", frozenset(selected))
 
 
+# 连线端口（_edge_port）。
+# 参数 edge：连线。
+# 参数 key：键。
+# 返回路径：0。
+# 返回路径：value。
+# 分支条件：isinstance(value, bool) or not isinstance(value, int) or value < 0；满足时执行对应分支。
 def _edge_port(edge, key):
     value = edge.get(key, 0)
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -104,6 +126,13 @@ def _edge_port(edge, key):
     return value
 
 
+# 测量端口（_measurement_port）。
+# 参数 point：点。
+# 返回路径：value。
+# 返回路径：0。
+# 返回路径：max(index - 1, 0)。
+# 分支条件：isinstance(value, int) and (not isinstance(value, bool)) and (value >= 0)；满足时执行对应分支。
+# 分支条件：channel.startswith('ch')；满足时执行对应分支。
 def _measurement_port(point):
     value = point.get("targetPortIndex")
     if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
@@ -118,6 +147,11 @@ def _measurement_port(point):
     return 0
 
 
+# 测量向量索引（_measurement_vector_index）。
+# 参数 point：点。
+# 返回路径：0。
+# 返回路径：max(0, int(value))。
+# 分支条件：isinstance(value, bool)；满足时执行对应分支。
 def _measurement_vector_index(point):
     value = point.get("vectorIndex", 0)
     if isinstance(value, bool):
@@ -128,6 +162,11 @@ def _measurement_vector_index(point):
         return 0
 
 
+# 端口定义（_port_definition）。
+# 参数 port：端口。
+# 参数 index：索引。
+# 参数 direction：方向。
+# 返回字段：id（标识）、name（名称）、dataType（数据类型）、vectorLength（向量长度）、collectionKind（集合类别）、allowsVector（allows向量）、unit（单位）、referenceFrequencyHz（reference频率Hz）、impedanceOhm（impedanceOhm）、voltage（电压）、supplyType（supply类型）。
 def _port_definition(port, index, direction):
     name = str(port.get("name") or port.get("id") or f"{direction}-{index}")
     return {
@@ -145,6 +184,13 @@ def _port_definition(port, index, direction):
     }
 
 
+# compile图（compile_graph）。
+# 参数 package：包。
+# 参数 registry：注册表。
+# 返回路径：ExecutableGraph(nodes=nodes, edges=edges, incoming=incoming, measurements=measurements, reported_node_ids=frozenset((node_id for node_id in package.ge。
+# 分支条件：node['type'] == 'simulation_block'；满足时执行对应分支。
+# 分支条件：source_id not in nodes；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def compile_graph(package, registry):
     validate_executable_package(package)
     raw_nodes = package["nodes"]

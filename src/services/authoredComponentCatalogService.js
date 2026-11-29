@@ -1,16 +1,39 @@
+// 模块定位：src/services/authoredComponentCatalogService.js。
+// 公开接口：createAuthoredComponentRegistryEntry、useAuthoredComponentCatalog、registerAuthoredComponent、removeAuthoredComponent。
+// 依赖入口：vue、./componentRegistry.js。
 import { reactive } from 'vue';
 import { COMPONENT_REGISTRY, createPythonSimulationComponent } from './componentRegistry.js';
 
+/**
+ * 存储键（STORAGE_KEY）。
+ * 初始值：'gz.authoredSimulationComponents.v1'。
+ */
 const STORAGE_KEY = 'gz.authoredSimulationComponents.v1';
 
+/**
+ * 目录状态（catalogState）。
+ * 初始化来源：reactive；调用结果作为该变量的初始值。
+ */
 const catalogState = reactive({
+  // 组件集合（components）：以数组保存对应的 0 项配置。
   components: []
 });
 
+/**
+ * 复制（clone）。
+ * @param value 值。
+ * 返回路径：JSON.parse(JSON.stringify(value))。
+ */
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+/**
+ * slug（slug）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 'component'。
+ * 返回路径：normalized || fallback。
+ */
 function slug(value, fallback = 'component') {
   const normalized = String(value ?? '')
     .trim()
@@ -20,6 +43,13 @@ function slug(value, fallback = 'component') {
   return normalized || fallback;
 }
 
+/**
+ * 分类标识面向（categoryIdFor）。
+ * @param label 标签。
+ * 返回路径：'authored-components'。
+ * 返回路径：`authored-category-${encoded}`。
+ * 分支条件：!normalized；满足时进入对应处理路径。
+ */
 function categoryIdFor(label) {
   const normalized = String(label ?? '').trim();
   if (!normalized) return 'authored-components';
@@ -31,15 +61,33 @@ function categoryIdFor(label) {
   return `authored-category-${encoded}`;
 }
 
+/**
+ * 规范化类型（normalizeType）。
+ * @param value 值。
+ * 返回路径：value === 'number[]' ? 'number[]' : 'number'。
+ */
 function normalizeType(value) {
   return value === 'number[]' ? 'number[]' : 'number';
 }
 
+/**
+ * 规范化数组长度（normalizeArrayLength）。
+ * @param value 值。
+ * 返回路径：Number.isInteger(numeric) && numeric > 0 ? numeric : undefined。
+ */
 function normalizeArrayLength(value) {
   const numeric = Number(value);
   return Number.isInteger(numeric) && numeric > 0 ? numeric : undefined;
 }
 
+/**
+ * 规范化值（normalizeValue）。
+ * @param value 值。
+ * @param type 类型。
+ * 返回路径：Array.isArray(value) ? value.map((item) => Number(item)).filter(Number.isFinite) : []。
+ * 返回路径：Number.isFinite(numeric) ? numeric : 0。
+ * 分支条件：type === 'number[]'；满足时进入对应处理路径。
+ */
 function normalizeValue(value, type) {
   if (type === 'number[]') {
     return Array.isArray(value)
@@ -50,6 +98,14 @@ function normalizeValue(value, type) {
   return Number.isFinite(numeric) ? numeric : 0;
 }
 
+/**
+ * 规范化向量元素名称集合（normalizeVectorElementNames）。
+ * @param value 值。
+ * @param vectorLength 向量长度。
+ * 返回路径：[]。
+ * 返回路径：value .slice(0, vectorLength) .map((item) => String(item ?? '').trim())。
+ * 分支条件：!vectorLength || !Array.isArray(value)；满足时进入对应处理路径。
+ */
 function normalizeVectorElementNames(value, vectorLength) {
   if (!vectorLength || !Array.isArray(value)) return [];
   return value
@@ -57,11 +113,23 @@ function normalizeVectorElementNames(value, vectorLength) {
     .map((item) => String(item ?? '').trim());
 }
 
+/**
+ * 规范化侧位置（normalizeSidePosition）。
+ * @param value 值。
+ * 返回路径：Number.isInteger(numeric) && numeric > 0 ? numeric : undefined。
+ */
 function normalizeSidePosition(value) {
   const numeric = Number.parseInt(value, 10);
   return Number.isInteger(numeric) && numeric > 0 ? numeric : undefined;
 }
 
+/**
+ * 转换为端口（toPort）。
+ * @param item 项。
+ * @param direction 方向。
+ * @param index 索引。
+ * 返回字段：portId（端口标识）、name（名称）、varName（var名称）、type（类型）、side（side）。
+ */
 function toPort(item, direction, index) {
   const type = normalizeType(item?.type);
   const name = String(item?.name ?? '').trim() || `${direction} ${index + 1}`;
@@ -89,6 +157,12 @@ function toPort(item, direction, index) {
   };
 }
 
+/**
+ * 转换为参数（toParameter）。
+ * @param item 项。
+ * @param index 索引。
+ * 返回字段：key（键）、name（名称）、type（类型）、default（默认）。
+ */
 function toParameter(item, index) {
   const type = normalizeType(item?.type);
   const name = String(item?.name ?? '').trim() || `参数 ${index + 1}`;
@@ -107,6 +181,11 @@ function toParameter(item, index) {
   };
 }
 
+/**
+ * 创建已编制组件注册表条目（createAuthoredComponentRegistryEntry）。
+ * @param definition 定义。
+ * 返回路径：createPythonSimulationComponent({ type: definition.type, group: 'simulation', simulationMenu: definition.categoryId || '。
+ */
 export function createAuthoredComponentRegistryEntry(definition) {
   return createPythonSimulationComponent({
     type: definition.type,
@@ -138,6 +217,14 @@ export function createAuthoredComponentRegistryEntry(definition) {
   });
 }
 
+/**
+ * 同步运行态库（syncRuntimeLibrary）。
+ * @param type 类型。
+ * @param definition 定义。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：typeof window !== 'undefined' && window.__GZ_COMPONENT_LIBRARY__；满足时进入对应处理路径。
+ * 成员写入：COMPONENT_REGISTRY[type]、window.__GZ_COMPONENT_LIBRARY__[type]；调用时需考虑这些状态变更。
+ */
 function syncRuntimeLibrary(type, definition) {
   COMPONENT_REGISTRY[type] = definition;
   if (typeof window !== 'undefined' && window.__GZ_COMPONENT_LIBRARY__) {
@@ -157,6 +244,10 @@ function syncRuntimeLibrary(type, definition) {
   }
 }
 
+/**
+ * persist（persist）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function persist() {
   try {
     window.localStorage?.setItem(STORAGE_KEY, JSON.stringify(catalogState.components));
@@ -166,6 +257,11 @@ function persist() {
   }
 }
 
+/**
+ * 规范化定义（normalizeDefinition）。
+ * @param definition 定义；省略时使用 {}。
+ * 返回字段：id（标识）、type（类型）、name（名称）、categoryId（category标识）、categoryLabel（category标签）、description（说明）、icon（icon）、iconImage（iconImage）、iconColor（icon颜色）、rawSource（原始源）、fileName（文件名称）、entryFunction（条目Function）、moduleId（module标识）、executionMode（执行模式）。
+ */
 function normalizeDefinition(definition = {}) {
   const name = String(definition.name ?? '').trim();
   const type = String(definition.type ?? '').trim() || `authored-${slug(name)}-${Date.now()}`;
@@ -192,6 +288,12 @@ function normalizeDefinition(definition = {}) {
   };
 }
 
+/**
+ * hydrate（hydrate）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：typeof window === 'undefined'；满足时进入对应处理路径。
+ * 分支条件：!Array.isArray(stored)；满足时进入对应处理路径。
+ */
 function hydrate() {
   if (typeof window === 'undefined') return;
   try {
@@ -206,10 +308,20 @@ function hydrate() {
   }
 }
 
+/**
+ * use已编制组件目录（useAuthoredComponentCatalog）。
+ * 返回路径：catalogState。
+ */
 export function useAuthoredComponentCatalog() {
   return catalogState;
 }
 
+/**
+ * 注册已编制组件（registerAuthoredComponent）。
+ * @param definition 定义。
+ * 返回字段：component（组件）、registryEntry（注册表条目）。
+ * 分支条件：existingIndex === -1；满足时进入对应处理路径。
+ */
 export function registerAuthoredComponent(definition) {
   const normalized = normalizeDefinition(definition);
   const registryEntry = createAuthoredComponentRegistryEntry(normalized);
@@ -225,6 +337,14 @@ export function registerAuthoredComponent(definition) {
   return { component: clone(normalized), registryEntry };
 }
 
+/**
+ * 移除已编制组件（removeAuthoredComponent）。
+ * @param type 类型。
+ * 返回路径：null。
+ * 返回路径：clone(removed)。
+ * 分支条件：index === -1；满足时进入对应处理路径。
+ * 分支条件：typeof window !== 'undefined' && window.__GZ_COMPONENT_LIBRARY__；满足时进入对应处理路径。
+ */
 export function removeAuthoredComponent(type) {
   const index = catalogState.components.findIndex((component) => component.type === type);
   if (index === -1) return null;

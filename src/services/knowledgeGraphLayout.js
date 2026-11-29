@@ -1,3 +1,9 @@
+// 模块定位：src/services/knowledgeGraphLayout.js。
+// 公开接口：KNOWLEDGE_GRAPH_NODE_KINDS、KNOWLEDGE_GRAPH_RELATION_LABELS、normalizeKnowledgeGraph、createKnowledgeGraphLayout、createMaintenanceKnowledgeGraphLayout、createSpecificationKnowledgeGraphLayout、getKnowledgeGraphNodeKindLabel。
+/**
+ * 知识图节点KINDS（KNOWLEDGE_GRAPH_NODE_KINDS）。
+ * 初始化来源：Object.freeze；调用结果作为该变量的初始值。
+ */
 export const KNOWLEDGE_GRAPH_NODE_KINDS = Object.freeze([
   { value: 'fault', label: '故障' },
   { value: 'component', label: '设备' },
@@ -8,23 +14,46 @@ export const KNOWLEDGE_GRAPH_NODE_KINDS = Object.freeze([
   { value: 'measurementInstrument', label: '测量仪器' }
 ]);
 
+/**
+ * 知识图关系标签集合（KNOWLEDGE_GRAPH_RELATION_LABELS）。
+ * 初始化来源：Object.freeze；调用结果作为该变量的初始值。
+ */
 export const KNOWLEDGE_GRAPH_RELATION_LABELS = Object.freeze({
+  // 输出集合转换为（OUTPUTS_TO）：映射值为 '输出到'。
   OUTPUTS_TO: '输出到',
+  // 输入集合转换为（INPUTS_TO）：映射值为 '输入到'。
   INPUTS_TO: '输入到',
   OBSERVES: '观测',
+  // OCCURS响应（OCCURS_ON）：映射值为 '发生于'。
   OCCURS_ON: '发生于',
   DETECTABILITY: '可检测性',
+  // MANIFESTS转换为（MANIFESTS_AS）：映射值为 '表现为'。
   MANIFESTS_AS: '表现为',
+  // REQUIRES操作（REQUIRES_OPERATION）：映射值为 '操作要求'。
   REQUIRES_OPERATION: '操作要求',
   ALLOWS_INSTRUMENT: '允许使用',
+  // 解析后的按REPLACING（RESOLVED_BY_REPLACING）：映射值为 '更换修复'。
   RESOLVED_BY_REPLACING: '更换修复'
 });
 
+/**
+ * 文本（text）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 ''。
+ * 返回路径：normalized || fallback。
+ */
 function text(value, fallback = '') {
   const normalized = String(value ?? '').trim();
   return normalized || fallback;
 }
 
+/**
+ * 端点键（endpointKey）。
+ * @param endpoint 端点。
+ * 返回路径：''。
+ * 返回路径：kind && id ? `${kind}:${id}` : ''。
+ * 分支条件：!endpoint || typeof endpoint !== 'object'；满足时进入对应处理路径。
+ */
 function endpointKey(endpoint) {
   if (!endpoint || typeof endpoint !== 'object') return '';
   const kind = text(endpoint.kind);
@@ -32,6 +61,11 @@ function endpointKey(endpoint) {
   return kind && id ? `${kind}:${id}` : '';
 }
 
+/**
+ * 规范化知识图（normalizeKnowledgeGraph）。
+ * @param graph 图。
+ * 返回字段：nodes（节点集合）、relations（relations）、summary（summary）、source（源）。
+ */
 export function normalizeKnowledgeGraph(graph) {
   const source = graph && typeof graph === 'object' ? graph : {};
   const nodesByKey = new Map();
@@ -87,6 +121,12 @@ export function normalizeKnowledgeGraph(graph) {
   };
 }
 
+/**
+ * 创建知识图布局（createKnowledgeGraphLayout）。
+ * @param graph 图。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：nodes（节点集合）、width（宽度）、height（高度）、kinds（kinds）。
+ */
 export function createKnowledgeGraphLayout(graph, options = {}) {
   const normalized = normalizeKnowledgeGraph(graph);
   const width = Number.isFinite(options.width) ? Math.max(640, options.width) : 1200;
@@ -125,6 +165,20 @@ export function createKnowledgeGraphLayout(graph, options = {}) {
   };
 }
 
+/**
+ * alignRelated列（alignRelatedColumn）。
+ * @param nodes 节点集合。
+ * @param parentIdForNode 父级标识面向节点。
+ * @param parentY 父级纵坐标。
+ * @param height 高度。
+ * @param compareSiblings 比较Siblings。
+ * 返回路径：new Map()。
+ * 返回路径：new Map(ordered.map((item, index) => [item.key, positions[index]]))。
+ * 分支条件：!ordered.length；满足时进入对应处理路径。
+ * 分支条件：overflow > 0；满足时进入对应处理路径。
+ * 后续分支条件：positions[0] < margin；按函数中的先后顺序参与处理。
+ * 后续分支条件：positions.at(-1) > height - margin；按函数中的先后顺序参与处理。
+ */
 function alignRelatedColumn(nodes, parentIdForNode, parentY, height, compareSiblings) {
   const gap = 62;
   const margin = 46;
@@ -160,6 +214,12 @@ function alignRelatedColumn(nodes, parentIdForNode, parentY, height, compareSibl
   return new Map(ordered.map((item, index) => [item.key, positions[index]]));
 }
 
+/**
+ * 创建Maintenance知识图布局（createMaintenanceKnowledgeGraphLayout）。
+ * @param graph 图。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：width（宽度）、height（高度）、nodes（节点集合）。
+ */
 export function createMaintenanceKnowledgeGraphLayout(graph, options = {}) {
   const layout = createKnowledgeGraphLayout(graph, options);
   const width = Math.max(800, layout.width);
@@ -209,6 +269,12 @@ export function createMaintenanceKnowledgeGraphLayout(graph, options = {}) {
   };
 }
 
+/**
+ * 创建Specification知识图布局（createSpecificationKnowledgeGraphLayout）。
+ * @param graph 图。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：width（宽度）、height（高度）、nodes（节点集合）。
+ */
 export function createSpecificationKnowledgeGraphLayout(graph, options = {}) {
   const layout = createKnowledgeGraphLayout(graph, options);
   const width = Math.max(800, layout.width);
@@ -219,6 +285,12 @@ export function createSpecificationKnowledgeGraphLayout(graph, options = {}) {
   const height = Math.max(layout.height, Math.max(devices.length, requirements.length, instruments.length, 1) * 68 + 100);
   const deviceY = new Map();
   devices.forEach((node, index) => deviceY.set(node.id, ((index + 1) * height) / (devices.length + 1)));
+  /**
+   * 按Order（byOrder）。
+   * @param left 左侧。
+   * @param right 右侧。
+   * 返回路径：(left.itemOrder ?? 0) - (right.itemOrder ?? 0)。
+   */
   const byOrder = (left, right) => (left.itemOrder ?? 0) - (right.itemOrder ?? 0);
   const requirementY = alignRelatedColumn(requirements, (node) => node.deviceId, deviceY, height, byOrder);
   const instrumentY = alignRelatedColumn(instruments, (node) => node.deviceId, deviceY, height, byOrder);
@@ -235,6 +307,11 @@ export function createSpecificationKnowledgeGraphLayout(graph, options = {}) {
   };
 }
 
+/**
+ * 获取知识图节点类别标签（getKnowledgeGraphNodeKindLabel）。
+ * @param kind 类别。
+ * 返回路径：KNOWLEDGE_GRAPH_NODE_KINDS.find((item) => item.value === kind)?.label || kind || '未知'。
+ */
 export function getKnowledgeGraphNodeKindLabel(kind) {
   return KNOWLEDGE_GRAPH_NODE_KINDS.find((item) => item.value === kind)?.label || kind || '未知';
 }

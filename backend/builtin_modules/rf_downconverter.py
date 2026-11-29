@@ -1,3 +1,6 @@
+# Python 模块：backend/builtin_modules/rf_downconverter.py。
+# 公开定义：process。
+# 依赖模块：math、backend.simulation_functions。
 """Two-input RF down-converter with selectable scalar I/Q outputs."""
 
 import math
@@ -5,6 +8,20 @@ import math
 from backend.simulation_functions import downconvert_rf_signal, low_pass_rf_filter
 
 
+# Down-convert the input selected by ``input_mode`` to scalar I/Q.
+# 参数 rf_input：射频输入；默认 0.0。
+# 参数 rf_input_2：射频输入2；默认 0.0。
+# 参数 input_mode：输入模式；默认 1。
+# 参数 lo_frequency_hz：lo频率Hz；默认 990000000.0。
+# 参数 lo_phase_deg：lo相位deg；默认 0.0。
+# 参数 conversion_gain：conversion增益；默认 1.0。
+# 参数 low_pass_cutoff_hz：low通过cutoffHz；默认 20000000.0。
+# 参数 time：时间；默认 0.0。
+# 参数 dt：dt；默认 0.0。
+# 参数 state：状态；默认 None。
+# 返回字段：outputs（输出集合）、state（状态）。
+# 分支条件：isinstance(rf_descriptor, dict)；满足时执行对应分支。
+# 分支条件：float(low_pass_cutoff_hz) > 0.0；满足时执行对应分支。
 def process(
     rf_input=0.0,
     rf_input_2=0.0,

@@ -1141,7 +1141,7 @@ class SimulationBackendServerTests(unittest.TestCase):
         self.assertNotIn("appliedAction", updated)
         self.assertIn("simulationResult", updated)
         self.assertEqual(updated["simulationResult"]["status"], "completed")
-        self.assertEqual(updated["simulationResult"]["simulationConfig"], {"duration": 0.3, "stepSize": 0.1})
+        self.assertEqual(updated["simulationResult"]["simulationConfig"], {"duration": 0.3, "stepSize": 0.1, "timeUnit": "s"})
         self.assertEqual(updated["simulationResult"]["physicalMeasurements"][0]["pointCode"], "M1")
         self.assertEqual(updated["simulationResult"]["physicalMeasurements"][0]["sourceDeviceId"], "passthrough")
         self.assertEqual(updated["simulationResult"]["physicalMeasurements"][0]["sourcePort"], "socket03")
@@ -1269,10 +1269,12 @@ class SimulationBackendServerTests(unittest.TestCase):
         self.assertEqual(session.repair_attempts, [])
 
     def test_adjusts_display_console_parameter_and_returns_full_rerun_result(self):
+        package = valid_package()
+        package["simulationConfig"]["timeUnit"] = "ms"
         status, created = self._post(
             "/api/practice/session",
             {
-                "simulationPackage": valid_package(),
+                "simulationPackage": package,
                 "dMatrix": d_matrix_with_physical_and_virtual_points(),
                 "targetFaultId": "target-fault",
                 "displayConsoleControls": [{
@@ -1284,6 +1286,7 @@ class SimulationBackendServerTests(unittest.TestCase):
             },
         )
         self.assertEqual(status, 200)
+        self.assertEqual(created["timeUnit"], "ms")
         session = SimulationBackendHandler.practice_sessions[created["practiceSessionId"]]
 
         status, updated = self._post(
@@ -1308,6 +1311,8 @@ class SimulationBackendServerTests(unittest.TestCase):
             "newValue": 2.5,
         }])
         self.assertEqual(updated["simulationResult"]["status"], "completed")
+        self.assertEqual(updated["simulationResult"]["simulationConfig"]["timeUnit"], "ms")
+        self.assertEqual([sample["time"] for sample in updated["simulationResult"]["physicalMeasurements"][0]["samples"]], [0, 200])
         self.assertEqual(
             [sample["actual"] for sample in updated["simulationResult"]["physicalMeasurements"][0]["samples"]],
             [2.5, 2.5],
@@ -2662,30 +2667,50 @@ class SimulationBackendServerTests(unittest.TestCase):
               "sourceDeviceId": "scalar_to_vector4", "sourcePort": "socket03",
               "targetDeviceId": "console", "targetPort": "console-input"}, 1.0),
         ]
-        for creation_fields in (
-            {"simulationPackage": {**package, "displayConsoleDevices": [device]}},
-            {"simulationPackage": package, "renderData": {"devices": [device]}},
-        ):
+        creation_cases = [
+            ("s", {"simulationPackage": {**package, "displayConsoleDevices": [device]}}),
+            ("s", {"simulationPackage": package, "renderData": {"devices": [device]}}),
+        ]
+        scales = {"s": 1, "ms": 1e-3, "us": 1e-6, "ns": 1e-9, "ps": 1e-12}
+        creation_cases.extend((unit, {"simulationPackage": {
+            **package, "displayConsoleDevices": [device],
+            "simulationConfig": {**package["simulationConfig"], "timeUnit": unit},
+        }}) for unit in ("ms", "us", "ns", "ps"))
+        matrix = sample_d_matrix()
+        for point, kind in zip(matrix["points"], ("physical", "virtual")):
+            point.update({"pointType": kind, "measurementSourceNodeId": "sim-1",
+                          "sourcePort": "socket03", "vectorIndex": 1, "edgeId": "edge-sim-scope"})
+        for time_unit, creation_fields in creation_cases:
+            end_time = float(format(0.2 / scales[time_unit], ".15g"))
             status, created = self._post("/api/practice/session", {
-                **creation_fields, "dMatrix": sample_d_matrix(), "targetFaultId": "target-fault",
+                **creation_fields, "dMatrix": matrix, "targetFaultId": "target-fault",
             })
             self.assertEqual(status, 200, created)
+            self.assertEqual(created["timeUnit"], time_unit)
             session_id = created["practiceSessionId"]
+            session = SimulationBackendHandler.practice_sessions[session_id]
             for action, value in actions:
                 with self.subTest(action=action["actionType"], legacy="renderData" in creation_fields):
                     status, response = self._post(f"/api/practice/session/{session_id}/action", action)
                     self.assertEqual(status, 200, response)
-                    self.assertIn("physicalMeasurements", response["simulationResult"])
-                    self.assertEqual(response["renderData"], {"devices": [{
+                    self.assertEqual(response["simulationResult"]["simulationConfig"], {
+                        "duration": 0.3, "stepSize": 0.1, "timeUnit": time_unit,
+                    })
+                    for kind in ("physicalMeasurements", "virtualMeasurements"):
+                        self.assertEqual([sample["time"] for sample in response["simulationResult"][kind][0]["samples"]],
+                                         [0, end_time])
+                    # Session output stays in seconds between successive repairs.
+                    self.assertEqual(session.latest_simulation_result["curves"]["time"], [0.0, 0.1, 0.2])
+                    self.assertEqual(response["renderData"], {"timeUnit": time_unit, "devices": [{
                         **device,
                         "channels": {
                             "signal.second": {**channel, "series": [
                                 {"t": 0.0, "value": value, "constantRangeBoundary": "start"},
-                                {"t": 0.2, "value": value, "constantRangeBoundary": "end"},
+                                {"t": end_time, "value": value, "constantRangeBoundary": "end"},
                             ]},
                             "other.second": {**device["channels"]["other.second"], "series": [
                                 {"t": 0.0, "value": 6, "constantRangeBoundary": "start"},
-                                {"t": 0.2, "value": 6, "constantRangeBoundary": "end"},
+                                {"t": end_time, "value": 6, "constantRangeBoundary": "end"},
                             ]},
                             "unconnected": {**device["channels"]["unconnected"], "series": []},
                         },

@@ -1,3 +1,6 @@
+# Python 模块：backend/builtin_modules/rf_limit_amplify_downconvert_split8.py。
+# 公开定义：process。
+# 依赖模块：backend.simulation_functions。
 """四路射频限幅、放大、下变频及八路功分仿真组件。"""
 
 from backend.simulation_functions import (
@@ -8,6 +11,19 @@ from backend.simulation_functions import (
 )
 
 
+# 处理四路实数射频输入并输出八路实数基带信号。
+# 参数 rf_input：射频输入；默认 None。
+# 参数 limit_amplitude：限制幅度；默认 1.0。
+# 参数 gain_db：增益db；默认 0.0。
+# 参数 lo_frequency_hz：lo频率Hz；默认 5.0。
+# 参数 lo_phase_deg：lo相位deg；默认 0.0。
+# 参数 conversion_gain：conversion增益；默认 1.0。
+# 参数 low_pass_cutoff_hz：low通过cutoffHz；默认 5.0。
+# 参数 split_insertion_loss_db：splitinsertion丢失db；默认 0.0。
+# 参数 time：时间；默认 0.0。
+# 参数 dt：dt；默认 0.0。
+# 参数 state：状态；默认 None。
+# 返回字段：outputs（输出集合）、state（状态）。
 def process(
     rf_input=None,
     limit_amplitude=1.0,

@@ -1,11 +1,29 @@
+// 模块定位：src/services/faultTemplateRenderService.js。
+// 公开接口：renderFaultTemplateGrid、renderFaultTemplateDetail。
+/**
+ * 列表（list）。
+ * @param value 值。
+ * 返回路径：Array.isArray(value) ? value : []。
+ */
 function list(value) {
   return Array.isArray(value) ? value : [];
 }
 
+/**
+ * 文本（text）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 ''。
+ * 返回路径：value == null ? fallback : String(value)。
+ */
 function text(value, fallback = '') {
   return value == null ? fallback : String(value);
 }
 
+/**
+ * 转义HTML（escapeHtml）。
+ * @param value 值；省略时使用 ''。
+ * 返回路径：text(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"', '&quot;') .repl。
+ */
 function escapeHtml(value = '') {
   return text(value)
     .replaceAll('&', '&amp;')
@@ -15,10 +33,23 @@ function escapeHtml(value = '') {
     .replaceAll("'", '&#39;');
 }
 
+/**
+ * 所选模板标识集合（selectedTemplateIds）。
+ * @param selectedTemplates 所选模板集合。
+ * 返回路径：new Set(list(selectedTemplates).map((item) => item?.id).filter(Boolean))。
+ */
 function selectedTemplateIds(selectedTemplates) {
   return new Set(list(selectedTemplates).map((item) => item?.id).filter(Boolean));
 }
 
+/**
+ * 渲染故障模板Grid（renderFaultTemplateGrid）。
+ * @param host host。
+ * @param options 选项；省略时使用 {}。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!host；满足时进入对应处理路径。
+ * 成员写入：host.innerHTML；调用时需考虑这些状态变更。
+ */
 export function renderFaultTemplateGrid(host, options = {}) {
   if (!host) {
     return;
@@ -65,6 +96,16 @@ export function renderFaultTemplateGrid(host, options = {}) {
   });
 }
 
+/**
+ * 渲染故障模板Detail（renderFaultTemplateDetail）。
+ * @param host host。
+ * @param template 模板。
+ * @param options 选项；省略时使用 {}。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!host；满足时进入对应处理路径。
+ * 分支条件：!template?.id；满足时进入对应处理路径。
+ * 成员写入：host.innerHTML；调用时需考虑这些状态变更。
+ */
 export function renderFaultTemplateDetail(host, template, options = {}) {
   if (!host) {
     return;

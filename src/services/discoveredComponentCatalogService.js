@@ -1,3 +1,6 @@
+// 模块定位：src/services/discoveredComponentCatalogService.js。
+// 公开接口：useDiscoveredComponentCatalog、syncDiscoveredComponents、loadDiscoveredComponents。
+// 依赖入口：vue、./componentRegistry.js。
 import { reactive } from 'vue';
 import {
   COMPONENT_REGISTRY,
@@ -5,14 +8,42 @@ import {
   createPythonSimulationComponent
 } from './componentRegistry.js';
 
+/**
+ * 目录（catalog）。
+ * 初始化来源：reactive；调用结果作为该变量的初始值。
+ */
 const catalog = reactive({ components: [], errors: [], loading: false, error: '' });
+/**
+ * registered类型集合（registeredTypes）。
+ * 初始值：new Set()。
+ */
 const registeredTypes = new Set();
+/**
+ * replaced模板集合（replacedTemplates）。
+ * 初始值：new Map()。
+ */
 const replacedTemplates = new Map();
 
+/**
+ * useDiscovered组件目录（useDiscoveredComponentCatalog）。
+ * 返回路径：catalog。
+ */
 export function useDiscoveredComponentCatalog() {
   return catalog;
 }
 
+/**
+ * 同步Discovered组件集合（syncDiscoveredComponents）。
+ * @param components 组件集合。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!['simulation', 'electrical'].includes(group)；满足时进入对应处理路径。
+ * 分支条件：typeof type !== 'string' || !type.trim() || ['__proto__', 'constructor', 'prototype'].includes(type)；满足时进入对应处理路径。
+ * 后续分支条件：original && (!replacing || !['simulation', 'electrical'].includes(original.group) || original.pythonBinding?.sourceKind !== 'builtin' || original.pyth；按函数中的先后顺序参与处理。
+ * 后续分支条件：entries[type]；按函数中的先后顺序参与处理。
+ * 后续分支条件：original；按函数中的先后顺序参与处理。
+ * 成员写入：entries[type]、catalog.components；调用时需考虑这些状态变更。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
 export function syncDiscoveredComponents(components) {
   // Build everything first so a malformed response cannot partially replace the palette.
   const entries = Object.create(null);
@@ -92,6 +123,19 @@ export function syncDiscoveredComponents(components) {
   catalog.components = components;
 }
 
+/**
+ * 加载Discovered组件集合（loadDiscoveredComponents）。
+ * @param { fetchImpl = globalThis.fetch } 按字段解构的输入；省略时使用 {}。
+ * 返回路径：false。
+ * 返回路径：true。
+ * 分支条件：catalog.loading；满足时进入对应处理路径。
+ * 分支条件：!response.ok；满足时进入对应处理路径。
+ * 异步接口：返回 Promise，调用方需等待完成后读取结果。
+ * 外部交互：fetchImpl。
+ * 后续分支条件：payload.status !== 'success' || !Array.isArray(payload.components) || !Array.isArray(payload.errors)；按函数中的先后顺序参与处理。
+ * 成员写入：catalog.loading、catalog.error、catalog.errors；调用时需考虑这些状态变更。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
 export async function loadDiscoveredComponents({ fetchImpl = globalThis.fetch } = {}) {
   if (catalog.loading) return false;
   catalog.loading = true;

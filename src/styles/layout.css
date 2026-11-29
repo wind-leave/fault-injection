@@ -1,2 +1,5 @@
+/* 样式入口：src/styles/layout.css；具体生效结果由选择器优先级、加载顺序和主题令牌共同决定。 */
+/* .gz-app：最小高度=100vh；背景=var(--bg-base)。 */
 .gz-app{min-height:100vh;background:var(--bg-base);}
+/* .gz-shell-fragment：布局方式=contents。 */
 .gz-shell-fragment{display:contents;}

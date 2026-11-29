@@ -1,55 +1,134 @@
+// 模块定位：src/services/statusBarRuntime.js。
+// 公开接口：formatStatusMetrics、applyLevelFilter、cycleLevelFilter、selectStatusView、clearStatusLog、exportStatusLog、beginLiveStatus、updateLiveStatus、pushStatusEntry、publishSimulationSummary、bindStatusBarInteractions、unbindStatusBarInteractions。
+/**
+ * 级别序列（LEVEL_SEQUENCE）。
+ * 按声明顺序保存 5 个初始条目；消费者可据此保持配置顺序。
+ */
 const LEVEL_SEQUENCE = ['all', 'info', 'ok', 'warn', 'error'];
+/**
+ * 级别标签集合（LEVEL_LABELS）。
+ * 字段索引：all、info、ok、warn、error。
+ */
 const LEVEL_LABELS = {
+  // 全部（all）：映射值为 '全部级别'。
   all: '全部级别',
   info: '信息',
   ok: '成功',
   warn: '警告',
+  // 错误（error）：映射值为 '错误'。
   error: '错误'
 };
+/**
+ * 级别标记类（LEVEL_BADGE_CLASS）。
+ * 字段索引：info、ok、warn、error。
+ */
 const LEVEL_BADGE_CLASS = {
   info: 'sbar-badge--info',
   ok: 'sbar-badge--ok',
   warn: 'sbar-badge--warn',
+  // 错误（error）：映射值为 'sbar-badge--error'。
   error: 'sbar-badge--error'
 };
+/**
+ * 空标签集合（EMPTY_LABELS）。
+ * 字段索引：log、alerts、results、performance。
+ */
 const EMPTY_LABELS = {
   log: '暂无匹配记录',
   alerts: '暂无告警记录',
+  // 结果集合（results）：映射值为 '暂无仿真结果'。
   results: '暂无仿真结果',
   performance: '暂无性能趋势'
 };
+/**
+ * 最大值条目集合PER视图（MAX_ENTRIES_PER_VIEW）。
+ * 初始值：60。
+ */
 const MAX_ENTRIES_PER_VIEW = 60;
 
+/**
+ * 已绑定根（boundRoot）。
+ * 初始值：null。
+ */
 let boundRoot = null;
+/**
+ * 已绑定Handler（boundHandler）。
+ * 初始值：null。
+ */
 let boundHandler = null;
+/**
+ * 已绑定MetricObserver（boundMetricObserver）。
+ * 初始值：null。
+ */
 let boundMetricObserver = null;
+/**
+ * metric同步Scheduled（metricSyncScheduled）。
+ * 初始值：false。
+ */
 let metricSyncScheduled = false;
 
+/**
+ * 获取根（getRoot）。
+ * 返回路径：document.querySelector('.sbar')。
+ */
 function getRoot() {
   return document.querySelector('.sbar');
 }
 
+/**
+ * 获取行集合（getRows）。
+ * @param root 根；省略时使用 getRoot()。
+ * 返回路径：Array.from(root?.querySelectorAll('[data-log-entry]') || [])。
+ */
 function getRows(root = getRoot()) {
   return Array.from(root?.querySelectorAll('[data-log-entry]') || []);
 }
 
+/**
+ * 获取Table（getTable）。
+ * @param root 根；省略时使用 getRoot()。
+ * 返回路径：root?.querySelector('[data-status-log-scroll]') || root?.querySelector('.sbar-log-table') || null。
+ */
 function getTable(root = getRoot()) {
   return root?.querySelector('[data-status-log-scroll]') || root?.querySelector('.sbar-log-table') || null;
 }
 
+/**
+ * 获取空（getEmpty）。
+ * @param root 根；省略时使用 getRoot()。
+ * 返回路径：root?.querySelector('[data-status-empty]') || null。
+ */
 function getEmpty(root = getRoot()) {
   return root?.querySelector('[data-status-empty]') || null;
 }
 
+/**
+ * 转换为Metric数值（toMetricNumber）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 0。
+ * 返回路径：Number.isFinite(number) ? number : fallback。
+ */
 function toMetricNumber(value, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
 }
 
+/**
+ * 解析MetricNumbers（parseMetricNumbers）。
+ * @param text 文本；省略时使用 ''。
+ * 返回路径：Array.from(String(text).matchAll(/\d+/g)).map((match) => Number(match[0]))。
+ */
 function parseMetricNumbers(text = '') {
   return Array.from(String(text).matchAll(/\d+/g)).map((match) => Number(match[0]));
 }
 
+/**
+ * 追加Metric数值（appendMetricNumber）。
+ * @param target 目标。
+ * @param value 值。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：number.className、number.textContent；调用时需考虑这些状态变更。
+ */
 function appendMetricNumber(target, value) {
   const number = document.createElement('span');
   number.className = 'sbar-metric-number';
@@ -57,6 +136,13 @@ function appendMetricNumber(target, value) {
   target.append(number);
 }
 
+/**
+ * 追加Metric单位（appendMetricUnit）。
+ * @param target 目标。
+ * @param text 文本。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：unit.className、unit.textContent；调用时需考虑这些状态变更。
+ */
 function appendMetricUnit(target, text) {
   const unit = document.createElement('span');
   unit.className = 'sbar-metric-unit';
@@ -64,6 +150,12 @@ function appendMetricUnit(target, text) {
   target.append(unit);
 }
 
+/**
+ * 追加MetricSeparator（appendMetricSeparator）。
+ * @param target 目标。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：separator.className、separator.textContent；调用时需考虑这些状态变更。
+ */
 function appendMetricSeparator(target) {
   const separator = document.createElement('span');
   separator.className = 'sbar-metric-sep';
@@ -71,6 +163,14 @@ function appendMetricSeparator(target) {
   target.append(separator);
 }
 
+/**
+ * 渲染组件Metric（renderComponentMetric）。
+ * @param target 目标。
+ * @param components 组件集合。
+ * @param links links。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!target；满足时进入对应处理路径。
+ */
 function renderComponentMetric(target, components, links) {
   if (!target) {
     return;
@@ -84,6 +184,13 @@ function renderComponentMetric(target, components, links) {
   appendMetricUnit(target, '连线');
 }
 
+/**
+ * 渲染故障Metric（renderFaultMetric）。
+ * @param target 目标。
+ * @param faults 故障集合。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!target；满足时进入对应处理路径。
+ */
 function renderFaultMetric(target, faults) {
   if (!target) {
     return;
@@ -94,6 +201,13 @@ function renderFaultMetric(target, faults) {
   appendMetricUnit(target, '故障');
 }
 
+/**
+ * 更新状态Pill（updateStatePill）。
+ * @param state 状态。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!statePill || typeof state !== 'string'；满足时进入对应处理路径。
+ * 分支条件：dot；满足时进入对应处理路径。
+ */
 function updateStatePill(state) {
   const statePill = document.querySelector('.sbar-state');
   const dot = document.getElementById('sdot');
@@ -107,6 +221,10 @@ function updateStatePill(state) {
   statePill.append(document.createTextNode(state));
 }
 
+/**
+ * 读取Metrics从文本（readMetricsFromText）。
+ * 返回字段：components（组件集合）、links（links）、faults（故障集合）。
+ */
 function readMetricsFromText() {
   const componentNumbers = parseMetricNumbers(document.getElementById('sblk')?.textContent || '');
   const faultNumbers = parseMetricNumbers(document.getElementById('sflt')?.textContent || '');
@@ -117,6 +235,10 @@ function readMetricsFromText() {
   };
 }
 
+/**
+ * metricsNeedFormatting（metricsNeedFormatting）。
+ * 返回路径：Boolean( components && faults && (!components.querySelector('.sbar-metric-number') || !faults.querySelector('.sbar-metri。
+ */
 function metricsNeedFormatting() {
   const components = document.getElementById('sblk');
   const faults = document.getElementById('sflt');
@@ -127,6 +249,14 @@ function metricsNeedFormatting() {
   );
 }
 
+/**
+ * 格式化状态Metrics（formatStatusMetrics）。
+ * @param metrics metrics；省略时使用 {}。
+ * 返回字段：ok（ok）、reason（reason）、metrics（metrics）。
+ * 分支条件：!root；满足时进入对应处理路径。
+ * 分支条件：timeEl && typeof next.time === 'string'；满足时进入对应处理路径。
+ * 成员写入：timeEl.textContent；调用时需考虑这些状态变更。
+ */
 export function formatStatusMetrics(metrics = {}) {
   const root = getRoot();
   if (!root) {
@@ -153,6 +283,11 @@ export function formatStatusMetrics(metrics = {}) {
   return { ok: true, metrics: next };
 }
 
+/**
+ * scheduleMetricFormatting（scheduleMetricFormatting）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：metricSyncScheduled；满足时进入对应处理路径。
+ */
 function scheduleMetricFormatting() {
   if (metricSyncScheduled) {
     return;
@@ -167,6 +302,13 @@ function scheduleMetricFormatting() {
   });
 }
 
+/**
+ * 绑定MetricFormattingObserver（bindMetricFormattingObserver）。
+ * @param root 根。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：typeof MutationObserver === 'undefined'；满足时进入对应处理路径。
+ * 分支条件：targets.length === 0；满足时进入对应处理路径。
+ */
 function bindMetricFormattingObserver(root) {
   boundMetricObserver?.disconnect();
   boundMetricObserver = null;
@@ -188,6 +330,15 @@ function bindMetricFormattingObserver(root) {
   }
 }
 
+/**
+ * 集合空状态（setEmptyState）。
+ * @param root 根。
+ * @param visible 可见状态。
+ * @param text 文本。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!empty；满足时进入对应处理路径。
+ * 成员写入：empty.textContent；调用时需考虑这些状态变更。
+ */
 function setEmptyState(root, visible, text) {
   const empty = getEmpty(root);
   if (!empty) {
@@ -197,6 +348,14 @@ function setEmptyState(root, visible, text) {
   empty.classList.toggle('is-hidden', !visible);
 }
 
+/**
+ * 同步级别Button（syncLevelButton）。
+ * @param root 根。
+ * @param level 级别。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!button；满足时进入对应处理路径。
+ * 成员写入：button.dataset.level、button.textContent；调用时需考虑这些状态变更。
+ */
 function syncLevelButton(root, level) {
   const button = root?.querySelector('[data-status-action="level"]');
   if (!button) {
@@ -207,6 +366,13 @@ function syncLevelButton(root, level) {
   button.setAttribute('aria-label', `日志级别过滤：${button.textContent}`);
 }
 
+/**
+ * 刷新行集合（refreshRows）。
+ * @param root 根；省略时使用 getRoot()。
+ * 返回字段：visibleCount（可见状态数量）、view（view）、level（level）、cleared（cleared）。
+ * 分支条件：!root；满足时进入对应处理路径。
+ * 分支条件：visible；满足时进入对应处理路径。
+ */
 function refreshRows(root = getRoot()) {
   if (!root) {
     return { visibleCount: 0 };
@@ -234,6 +400,13 @@ function refreshRows(root = getRoot()) {
   return { visibleCount, view, level, cleared };
 }
 
+/**
+ * 应用级别滤波（applyLevelFilter）。
+ * @param level 级别；省略时使用 'all'。
+ * 返回字段：ok（ok）、reason（reason）。
+ * 分支条件：!root；满足时进入对应处理路径。
+ * 成员写入：root.dataset.filterLevel；调用时需考虑这些状态变更。
+ */
 export function applyLevelFilter(level = 'all') {
   const root = getRoot();
   if (!root) {
@@ -244,6 +417,12 @@ export function applyLevelFilter(level = 'all') {
   return { ok: true, ...refreshRows(root) };
 }
 
+/**
+ * cycle级别滤波（cycleLevelFilter）。
+ * 返回字段：ok（ok）、reason（reason）。
+ * 返回路径：applyLevelFilter(nextLevel)。
+ * 分支条件：!root；满足时进入对应处理路径。
+ */
 export function cycleLevelFilter() {
   const root = getRoot();
   if (!root) {
@@ -255,6 +434,13 @@ export function cycleLevelFilter() {
   return applyLevelFilter(nextLevel);
 }
 
+/**
+ * 选择状态视图（selectStatusView）。
+ * @param view 视图；省略时使用 'log'。
+ * 返回字段：ok（ok）、reason（reason）。
+ * 分支条件：!root；满足时进入对应处理路径。
+ * 成员写入：root.dataset.activeView、root.dataset.logCleared；调用时需考虑这些状态变更。
+ */
 export function selectStatusView(view = 'log') {
   const root = getRoot();
   if (!root) {
@@ -270,6 +456,13 @@ export function selectStatusView(view = 'log') {
   return { ok: true, ...refreshRows(root) };
 }
 
+/**
+ * 清理状态Log（clearStatusLog）。
+ * 返回字段：ok（ok）、reason（reason）。
+ * 分支条件：!root；满足时进入对应处理路径。
+ * 分支条件：statusText；满足时进入对应处理路径。
+ * 成员写入：root.dataset.logCleared、statusText.textContent；调用时需考虑这些状态变更。
+ */
 export function clearStatusLog() {
   const root = getRoot();
   if (!root) {
@@ -283,6 +476,15 @@ export function clearStatusLog() {
   return { ok: true, ...refreshRows(root) };
 }
 
+/**
+ * 导出状态Log（exportStatusLog）。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：ok（ok）、reason（reason）、content（content）。
+ * 分支条件：!root；满足时进入对应处理路径。
+ * 分支条件：shouldDownload && typeof Blob !== 'undefined' && window.URL?.createObjectURL；满足时进入对应处理路径。
+ * 外部交互：window.setTimeout。
+ * 成员写入：link.href、link.download；调用时需考虑这些状态变更。
+ */
 export function exportStatusLog(options = {}) {
   const root = getRoot();
   if (!root) {
@@ -310,6 +512,11 @@ export function exportStatusLog(options = {}) {
   return { ok: true, content };
 }
 
+/**
+ * 格式化状态时间（formatStatusTime）。
+ * @param date date；省略时使用 new Date()。
+ * 返回路径：date.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })。
+ */
 function formatStatusTime(date = new Date()) {
   return date.toLocaleTimeString('zh-CN', {
     hour12: false,
@@ -319,6 +526,11 @@ function formatStatusTime(date = new Date()) {
   });
 }
 
+/**
+ * 初始化模板Times（initializeTemplateTimes）。
+ * @param root 根；省略时使用 getRoot()。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function initializeTemplateTimes(root = getRoot()) {
   const timestamp = Date.now();
   const times = Array.from(root?.querySelectorAll('[data-status-live-time], [data-status-created-time]') || []);
@@ -332,6 +544,14 @@ function initializeTemplateTimes(root = getRoot()) {
   });
 }
 
+/**
+ * 插入状态行按时间（insertStatusRowByTime）。
+ * @param table table。
+ * @param row 行。
+ * @param timestamp 时间戳。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：nextRow；满足时进入对应处理路径。
+ */
 function insertStatusRowByTime(table, row, timestamp) {
   const nextRow = Array.from(table.querySelectorAll('[data-log-entry]')).find((existingRow) => {
     const existingTimestamp = Number(existingRow.dataset.statusTimestamp || 0);
@@ -345,6 +565,17 @@ function insertStatusRowByTime(table, row, timestamp) {
   table.insertBefore(row, empty || null);
 }
 
+/**
+ * beginLive状态（beginLiveStatus）。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：ok（ok）、reason（reason）、previousRow（前一行）。
+ * 返回路径：result。
+ * 分支条件：!root || !table；满足时进入对应处理路径。
+ * 分支条件：previousRow；满足时进入对应处理路径。
+ * 后续分支条件：!result.ok；按函数中的先后顺序参与处理。
+ * 后续分支条件：cells[3]；按函数中的先后顺序参与处理。
+ * 成员写入：row.dataset.statusKey、cells[3].id；调用时需考虑这些状态变更。
+ */
 export function beginLiveStatus(options = {}) {
   const root = getRoot();
   const table = getTable(root);
@@ -381,6 +612,16 @@ export function beginLiveStatus(options = {}) {
   return { ...result, previousRow };
 }
 
+/**
+ * 更新Live状态（updateLiveStatus）。
+ * @param message 消息。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：ok（ok）、reason（reason）、row（行）。
+ * 分支条件：!row || !messageElement；满足时进入对应处理路径。
+ * 分支条件：timeElement && options.updateTime === true && statusChanged；满足时进入对应处理路径。
+ * 后续分支条件：statusKey；按函数中的先后顺序参与处理。
+ * 成员写入：messageElement.textContent、timeElement.textContent、row.dataset.statusKey；调用时需考虑这些状态变更。
+ */
 export function updateLiveStatus(message, options = {}) {
   const root = getRoot();
   const row = root?.querySelector('[data-status-live-row]');
@@ -401,6 +642,13 @@ export function updateLiveStatus(message, options = {}) {
   return { ok: true, row };
 }
 
+/**
+ * 追加状态条目（pushStatusEntry）。
+ * @param entry 条目；省略时使用 {}。
+ * 返回字段：ok（ok）、reason（reason）、row（行）。
+ * 分支条件：!root || !table；满足时进入对应处理路径。
+ * 成员写入：row.className、row.dataset.logEntry、row.dataset.level、row.dataset.view、row.dataset.statusTimestamp、time.textContent、badgeCell.className、badgeCell.textContent、source.textContent、message.textContent；调用时需考虑这些状态变更。
+ */
 export function pushStatusEntry(entry = {}) {
   const root = getRoot();
   const table = getTable(root);
@@ -443,6 +691,14 @@ export function pushStatusEntry(entry = {}) {
   return { ok: true, row };
 }
 
+/**
+ * 格式化仿真数值（formatSimulationNumber）。
+ * @param value 值。
+ * @param fractionDigits fractionDigits；省略时使用 2。
+ * 返回路径：'0'。
+ * 返回路径：Number(number.toFixed(fractionDigits)).toString()。
+ * 分支条件：!Number.isFinite(number)；满足时进入对应处理路径。
+ */
 function formatSimulationNumber(value, fractionDigits = 2) {
   const number = Number(value);
   if (!Number.isFinite(number)) {
@@ -451,6 +707,13 @@ function formatSimulationNumber(value, fractionDigits = 2) {
   return Number(number.toFixed(fractionDigits)).toString();
 }
 
+/**
+ * 规范化仿真时间单位（normalizeSimulationTimeUnit）。
+ * @param value 值。
+ * 返回路径：'µs'。
+ * 返回路径：['s', 'ms', 'ns', 'ps'].includes(unit) ? unit : 's'。
+ * 分支条件：unit === 'us' || unit === 'µs' || unit === 'μs'；满足时进入对应处理路径。
+ */
 function normalizeSimulationTimeUnit(value) {
   const unit = String(value || 's').trim().toLowerCase();
   if (unit === 'us' || unit === 'µs' || unit === 'μs') {
@@ -459,11 +722,23 @@ function normalizeSimulationTimeUnit(value) {
   return ['s', 'ms', 'ns', 'ps'].includes(unit) ? unit : 's';
 }
 
+/**
+ * 格式化仿真时间（formatSimulationTime）。
+ * @param value 值。
+ * @param unit 单位。
+ * @param fractionDigits fractionDigits。
+ * 返回路径：formatSimulationNumber(Number(value) / scales[unit], fractionDigits)。
+ */
 function formatSimulationTime(value, unit, fractionDigits) {
   const scales = { s: 1, ms: 1e-3, 'µs': 1e-6, ns: 1e-9, ps: 1e-12 };
   return formatSimulationNumber(Number(value) / scales[unit], fractionDigits);
 }
 
+/**
+ * 规范化仿真Summary（normalizeSimulationSummary）。
+ * @param summary summary；省略时使用 {}。
+ * 返回字段：datasetName（dataset名称）、duration（持续时间）、elapsedSeconds（elapsedSeconds）、timeUnit（时间单位）、faults（故障集合）、sampleRate（采样速率）、status（状态）、stepIndex（步进索引）、stepSize（步进尺寸）。
+ */
 function normalizeSimulationSummary(summary = {}) {
   const timeUnit = normalizeSimulationTimeUnit(summary.timeUnit ?? summary.durationUnit);
   const duration = formatSimulationTime(summary.duration, timeUnit, 2);
@@ -482,6 +757,11 @@ function normalizeSimulationSummary(summary = {}) {
   };
 }
 
+/**
+ * publish仿真Summary（publishSimulationSummary）。
+ * @param summary summary；省略时使用 {}。
+ * 返回字段：ok（ok）、performance（performance）、result（结果）、summary（summary）。
+ */
 export function publishSimulationSummary(summary = {}) {
   const normalized = normalizeSimulationSummary(summary);
   const result = pushStatusEntry({
@@ -504,6 +784,16 @@ export function publishSimulationSummary(summary = {}) {
   };
 }
 
+/**
+ * 处理状态BarClick（handleStatusBarClick）。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：tab；满足时进入对应处理路径。
+ * 分支条件：!action；满足时进入对应处理路径。
+ * 后续分支条件：action.dataset.statusAction === 'clear'；按函数中的先后顺序参与处理。
+ * 后续分支条件：action.dataset.statusAction === 'level'；按函数中的先后顺序参与处理。
+ * 后续分支条件：action.dataset.statusAction === 'export'；按函数中的先后顺序参与处理。
+ */
 function handleStatusBarClick(event) {
   const tab = event.target.closest?.('[data-status-tab]');
   if (tab) {
@@ -523,6 +813,13 @@ function handleStatusBarClick(event) {
   }
 }
 
+/**
+ * 绑定状态BarInteractions（bindStatusBarInteractions）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!root || root === boundRoot；满足时进入对应处理路径。
+ * 外部交互：boundRoot.addEventListener。
+ * 成员写入：root.dataset.activeView、root.dataset.filterLevel、root.dataset.logCleared、window.__GZ_STATUS_BAR__；调用时需考虑这些状态变更。
+ */
 export function bindStatusBarInteractions() {
   const root = getRoot();
   if (!root || root === boundRoot) {
@@ -555,6 +852,11 @@ export function bindStatusBarInteractions() {
   };
 }
 
+/**
+ * 解除绑定状态BarInteractions（unbindStatusBarInteractions）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：boundRoot && boundHandler；满足时进入对应处理路径。
+ */
 export function unbindStatusBarInteractions() {
   if (boundRoot && boundHandler) {
     boundRoot.removeEventListener('click', boundHandler);

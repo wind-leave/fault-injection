@@ -1385,17 +1385,15 @@ export const COMPONENT_REGISTRY = {
     simulationMenu: 'rf-signal',
     label: '复数包络脉冲特征提取',
     moduleType: '射频复数包络模型',
-    title: '直接从复数包络提取绝对中心频率、重周、脉宽和幅度',
+    title: '从四路复数包络提取脉冲特征，输出长度为 7 的向量',
     palette: { icon: 'FFT', iconClass: 'simulation' },
     description: '以固定四路复数包络向量输入的 I/Q 模值检测脉冲；按第 1 至第 4 路顺序选取首个非零复包络，并利用其参考频率输出绝对射频中心频率。',
     inputs: [{ portId: 'input-0', name: '四路复数包络输入', varName: 'input_envelope_vector', dataType: 'rf_complex_envelope', collectionKind: 'vector', vectorLength: 4, unit: 'V' }],
-    outputs: [
-      { portId: 'output-0', name: '中心频率', varName: 'center_frequency_hz', unit: 'Hz', allowsVector: true },
-      { portId: 'output-1', name: '重复周期', varName: 'pulse_period_seconds', unit: 's', allowsVector: true },
-      { portId: 'output-2', name: '脉宽', varName: 'pulse_width_seconds', unit: 's', allowsVector: true },
-      { portId: 'output-3', name: '脉冲幅度', varName: 'pulse_amplitude_adc', unit: 'ADC(0-255)', allowsVector: true },
-      { portId: 'output-4', name: '脉冲个数', varName: 'pulse_count', unit: '个', allowsVector: true }
-    ],
+    outputs: [{
+      portId: 'output-0', name: '脉冲特征向量', varName: 'pulse_features',
+      type: 'vector', vectorLength: 7,
+      vectorElementNames: ['中心频率', '重复周期', '脉宽', '脉冲幅度', '脉冲个数', '预留 1', '预留 2']
+    }],
     parameters: [
       { key: 'fft_size', name: 'FFT 点数', default: 1024, min: 4, max: 4096 },
       { key: 'adc_full_scale', name: 'A/D 满量程', default: 1, min: 1e-9, unit: 'V' },
@@ -1403,7 +1401,7 @@ export const COMPONENT_REGISTRY = {
       { key: 'envelope_smoothing', name: '包络平滑系数', default: 1, min: 0, max: 1 }
     ],
     requiresPower: false,
-    ffunctionNote: '按 1→4 路顺序选取首个 I、Q 不同时为 0 的复包络；再对其 sqrt(I²+Q²) 检测脉冲上升沿。中心频率为 referenceFrequencyHz 加上带符号基带 FFT 峰值。默认平滑系数为 1，以保留脉冲边沿时间。',
+    ffunctionNote: '按 1→4 路顺序选取首个 I、Q 不同时为 0 的复包络；再对其 sqrt(I²+Q²) 检测脉冲上升沿。中心频率为 referenceFrequencyHz 加上带符号基带 FFT 峰值。默认平滑系数为 1，以保留脉冲边沿时间。单路输出向量依次为中心频率（Hz）、重复周期（s）、脉宽（s）、幅度（ADC）、脉冲个数、预留 1（0）、预留 2（0）。',
     executionMode: 'backend'
   }),
   // 射频下变频器（rf_downconverter）：由 createPythonSimulationComponent({ type: 'rf_downconverter', simulationMenu: 'rf-signal', label: '射频下 提供。

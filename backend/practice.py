@@ -1268,6 +1268,91 @@ class PracticeSession:
         scale = _TIME_UNIT_SECONDS[getattr(self, "time_unit", "s")]
         return float(format(seconds / scale, ".15g"))
 
+    def _wire_fault_context(self, edge):
+        if edge is None:
+            return False, None
+        binding = next((item for item in getattr(self, "connection_bindings", [])
+                        if edge.id in item["backingEdgeIds"]), None)
+        edge_ids = set(binding["backingEdgeIds"] if binding else [edge.id])
+        runtime = getattr(self.simulation_session, "fault_runtime", None)
+        faults = getattr(runtime, "fault_instances", [])
+        return any(fault.get("enabled", True) and fault.get("targetId") in edge_ids
+                   for fault in faults), binding
+
+    def _wire_endpoint_measurement(self, base, point, edge, binding, simulation_result, times):
+        graph = self.simulation_session.graph
+        raw_nodes = {node.get("id"): node for node in getattr(self, "model_graph", {}).get("nodes", [])}
+        source_node = raw_nodes.get(edge.source_node_id, {})
+        target_node = raw_nodes.get(edge.target_node_id, {})
+        source_ports = _arr(source_node.get("outputs")) + _arr(source_node.get("powerOutputs"))
+        target_ports = _arr(target_node.get("inputs")) + _arr(target_node.get("powerInputs"))
+        source_meta = source_ports[edge.source_port_index] if edge.source_port_index < len(source_ports) else {}
+        target_meta = target_ports[edge.target_port_index] if edge.target_port_index < len(target_ports) else {}
+        target_node_compiled = graph.nodes.get(edge.target_node_id)
+        compiled_inputs = (getattr(target_node_compiled, "input_ports", ())
+                           + getattr(target_node_compiled, "power_input_ports", ()))
+        target_port = (compiled_inputs[edge.target_port_index].get("id")
+                       if edge.target_port_index < len(compiled_inputs) else "")
+        endpoints = binding or {
+            "sourceDeviceId": _text(point.get("sourceDeviceId")) or base["sourceDeviceId"],
+            "sourcePort": _text(point.get("sourcePort")) or base["sourcePort"],
+            "targetDeviceId": _text(point.get("targetDeviceId")) or self._simulation_result_device_id(edge.target_node_id),
+            "targetPort": _text(point.get("targetPort")) or target_port or ("input" if edge.target_port_index == 0 else f"input-{edge.target_port_index + 1}"),
+        }
+        steps = _arr(((simulation_result or {}).get("componentOutputs") or {}).get("steps"))
+        traces = [(step.get("edgeValues") or {}).get(edge.id) for step in steps]
+        length = max([0] + [len(trace["source"]) for trace in traces
+                            if trace and isinstance(trace.get("source"), list)]
+                     + [int(meta.get("vectorLength") or 0) for meta in (source_meta, target_meta)])
+        requested_index = point.get("vectorIndex")
+        index = (max(0, min(requested_index, length - 1))
+                 if isinstance(requested_index, int) and not isinstance(requested_index, bool) and length
+                 else 0 if length else None)
+        local_has_fault = any(fault.get("enabled", True) and fault.get("targetId") == edge.id
+                              for fault in self.simulation_session.fault_runtime.fault_instances)
+        measurement = {
+            key: base[key] for key in ("pointCode", "pointId", "pointName", "channel", "hasWireFault")
+        }
+        if index is not None:
+            measurement["vectorIndex"] = index
+        element_names = {}
+        for side, meta in (("source", source_meta), ("target", target_meta)):
+            if index is None:
+                name = _text(point.get(f"{side}ElementName")) or _text(
+                    next(iter(_arr(meta.get("elementNames"))), "") or meta.get("elementName"))
+                fallback = element_names.get("source", "元素 1")
+            else:
+                names = _arr(meta.get("vectorElementNames"))
+                saved_names = _arr(point.get("vectorElementNames"))
+                name = _text(point.get(f"{side}VectorElementName"))
+                name = name or (_text(names[index]) if index < len(names) else "")
+                fallback = element_names.get("source") or (
+                    _text(saved_names[index]) if index < len(saved_names) else "") or f"第 {index + 1} 路"
+            element_names[side] = name or fallback
+            samples = []
+            for sample_index, time_value in enumerate(times):
+                trace = traces[sample_index] if sample_index < len(traces) else None
+                if trace is not None:
+                    value = _public_signal_value(trace.get(side))
+                    if index is not None:
+                        value = value[index] if isinstance(value, list) and index < len(value) else None
+                elif side == "source" or not local_has_fault:
+                    selected_point = {**point, **({"vectorIndex": index} if index is not None else {})}
+                    value = self._measurement_actual_value(
+                        {"componentOutputs": (simulation_result or {}).get("componentOutputs", {})},
+                        sample_index, "", edge.source_node_id, base["sourceDeviceId"], base["sourcePort"], edge, selected_point)
+                else:
+                    # Older traces must never substitute the upstream value for the faulty input.
+                    value = None
+                samples.append({"time": self._display_time(time_value), "actual": value})
+            measurement[side] = {
+                f"{side}DeviceId": endpoints[f"{side}DeviceId"],
+                f"{side}Port": endpoints[f"{side}Port"],
+                f"{side}ElementName": element_names[side],
+                "samples": _compact_measurement_samples(samples),
+            }
+        return measurement
+
     # Public sample axes use the task's saved unit; runtime values remain in seconds.
     def _build_measurement_result(self, simulation_result):
         times = _arr(((simulation_result or {}).get("curves") or {}).get("time"))
@@ -1287,13 +1372,15 @@ class PracticeSession:
             samples = _compact_measurement_samples(samples)
             source_vector_element_name = _text(point.get("sourceVectorElementName"))
             target_vector_element_name = _text(point.get("targetVectorElementName"))
-            points_by_type[point_type(self.troubleshooting.d_matrix, point_code)].append({
+            has_wire_fault, wire_binding = self._wire_fault_context(edge)
+            measurement = {
                 "pointCode": point_code,
                 "pointId": _text(point.get("pointId")),
                 "pointName": _text(point.get("name")),
                 "channel": channel,
                 "sourceDeviceId": source_device_id,
                 "sourcePort": source_port,
+                "hasWireFault": has_wire_fault,
                 "samples": samples,
                 **(
                     {"sourceVectorElementName": source_vector_element_name}
@@ -1305,7 +1392,13 @@ class PracticeSession:
                     if target_vector_element_name
                     else {}
                 ),
-            })
+            }
+            bucket = points_by_type[point_type(self.troubleshooting.d_matrix, point_code)]
+            if has_wire_fault:
+                bucket.append(self._wire_endpoint_measurement(
+                    measurement, point, edge, wire_binding, simulation_result, times))
+            else:
+                bucket.append(measurement)
         metrics = (simulation_result or {}).get("metrics") or {}
         return {
             "status": "completed" if metrics.get("done") else _text((simulation_result or {}).get("status"), "completed"),

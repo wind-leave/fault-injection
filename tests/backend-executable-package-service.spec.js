@@ -29,6 +29,23 @@ describe('backendExecutablePackageService', () => {
     ]);
   });
 
+  it('exports the complex-envelope pulse extractor as one named seven-element vector', () => {
+    const component = COMPONENT_REGISTRY.rf_complex_envelope_pulse_feature_extractor;
+    const pkg = buildBackendExecutablePackage({
+      modelNodes: [{ id: 'extractor', type: component.nodeType,
+        templateId: 'rf_complex_envelope_pulse_feature_extractor',
+        props: structuredClone(component.defaults), ports: structuredClone(component.ports),
+        pythonBinding: structuredClone(component.pythonBinding) }],
+      modelEdges: []
+    });
+    const node = pkg.nodes[0];
+    expect(node.inputs).toEqual([expect.objectContaining({ dataType: 'rf_complex_envelope', collectionKind: 'vector', vectorLength: 4 })]);
+    expect(node.outputs).toEqual([expect.objectContaining({
+      id: 'output-0', name: 'pulse_features', dataType: 'vector', vectorLength: 7,
+      vectorElementNames: ['中心频率', '重复周期', '脉宽', '脉冲幅度', '脉冲个数', '预留 1', '预留 2']
+    })]);
+  });
+
   it('exports every configured display-console vector input port', () => {
     const pkg = buildBackendExecutablePackage({
       modelNodes: [{

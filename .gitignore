@@ -21,3 +21,10 @@ output/docker-delivery/*
 !output/docker-delivery/backend/
 !output/docker-delivery/public/
 /docker-images*.tar
+
+# Component implementations are delivered separately; keep local copies.
+/backend/auto_components/*
+!/backend/auto_components/__init__.py
+/backend/builtin_modules/*
+!/backend/builtin_modules/__init__.py
+!/backend/builtin_modules/manifest.json

@@ -2161,6 +2161,52 @@ class SimulationBackendServerTests(unittest.TestCase):
         self.assertNotIn("simulationResult", body)
         self.assertNotIn("troubleshootingState", body)
 
+    def test_repair_results_nest_faulty_wire_endpoints_and_restore_repaired_wires(self):
+        package = valid_package()
+        package["faultInstances"] = [{"faultId": "wire-output", "targetId": "edge-sim-scope",
+                                      "faultType": "signal_attenuation", "enabled": True,
+                                      "parameters": {"scale": 0.5}}]
+        matrix = d_matrix_with_physical_and_virtual_points()
+        status, created = self._post("/api/practice/session", {
+            "simulationPackage": package, "dMatrix": matrix, "targetFaultId": "target-fault",
+        })
+        self.assertEqual(status, 200)
+        url = f"/api/practice/session/{created['sessionId']}/action"
+        status, result = self._post(url, {
+            "operationId": "repair-healthy-input", "actionType": "replaceWire",
+            "target": {"type": "wire", "id": "edge-source-sim"},
+        })
+        self.assertEqual(status, 200)
+        physical = [item for item in result["simulationResult"]["physicalMeasurements"] if item["pointCode"] == "M1"]
+        virtual = result["simulationResult"]["virtualMeasurements"]
+        self.assertEqual({item["pointCode"] for item in result["simulationResult"]["physicalMeasurements"]}, {"M1", "M2", "M3"})
+        self.assertEqual(len(physical), 1)
+        self.assertEqual(len(virtual), 1)
+        self.assertEqual([physical[0][side]["samples"][0]["actual"] for side in ("source", "target")], [1.0, 0.5])
+        self.assertTrue(all(item["hasWireFault"] for item in physical + virtual))
+        status, component_result = self._post(url, {
+            "operationId": "replace-component-with-wire-fault", "actionType": "replaceComponent",
+            "target": {"type": "component", "id": "passthrough"},
+        })
+        self.assertEqual(status, 200)
+        for kind in ("physicalMeasurements", "virtualMeasurements"):
+            record = next(item for item in component_result["simulationResult"][kind]
+                          if item["pointCode"] == ("M1" if kind == "physicalMeasurements" else "V1"))
+            self.assertTrue(record["hasWireFault"])
+            self.assertEqual(record["source"]["samples"][0]["actual"], 1.0)
+            self.assertEqual(record["target"]["samples"][0]["actual"], 0.5)
+            self.assertNotIn("samples", record)
+        status, result = self._post(url, {
+            "operationId": "repair-faulty-output", "actionType": "replaceWire",
+            "target": {"type": "wire", "id": "edge-sim-scope"},
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(len(result["simulationResult"]["physicalMeasurements"]), 3)
+        self.assertEqual(len(result["simulationResult"]["virtualMeasurements"]), 1)
+        for kind in ("physicalMeasurements", "virtualMeasurements"):
+            self.assertFalse(result["simulationResult"][kind][0]["hasWireFault"])
+            self.assertEqual(result["simulationResult"][kind][0]["samples"][0]["actual"], 1.0)
+
     def test_measure_point_resolves_both_endpoints_of_one_virtual_measurement(self):
         status, created = self._post(
             "/api/practice/session",

@@ -619,7 +619,8 @@ function appendBackendInstrumentSamples(target, componentSteps, componentTimes, 
 function cloneComponentOutputStep(step) {
   return {
     time: Number(step?.time ?? 0),
-    actual: JSON.parse(JSON.stringify(step?.actual ?? {}))
+    actual: JSON.parse(JSON.stringify(step?.actual ?? {})),
+    ...(step?.edgeValues ? { edgeValues: JSON.parse(JSON.stringify(step.edgeValues)) } : {})
   };
 }
 

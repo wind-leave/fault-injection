@@ -754,7 +754,7 @@
       "importPath": "backend.builtin_modules.rf_complex_envelope_pulse_feature_extractor",
       "entryFunction": "process",
       "inputs": ["input_envelope_vector"],
-      "outputs": ["center_frequency_hz", "pulse_period_seconds", "pulse_width_seconds", "pulse_amplitude_adc", "pulse_count"],
+      "outputs": ["pulse_features"],
       "parameters": {
         "fft_size": {"type": "number", "min": 4, "max": 4096, "default": 1024},
         "adc_full_scale": {"type": "number", "min": 1e-09, "max": 1000000, "default": 1},

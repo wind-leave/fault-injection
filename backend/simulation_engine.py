@@ -682,6 +682,11 @@ def _copy_normalized_signal(value):
 # 分支条件：mode != 'actual' or (not fault_runtime.fault_instances and edge.id not in fault_runtime.disconnected_edge_ids)；满足时执行对应分支。
 # 分支条件：edge.source_output_validated；满足时执行对应分支。
 def _edge_value(graph, edge, mode, time, cache, fault_runtime, module_states, dt, visiting, previous_values, next_values, component_outputs):
+    edge_values = component_outputs.get("edgeValues", {})
+    record_edge = mode == "actual" and edge.id in component_outputs.get("faultEdgeIds", ())
+    if record_edge and edge.id in edge_values:
+        # Multiple consumers must not advance a delay/hold fault twice in one step.
+        return copy.deepcopy(edge_values[edge.id]["target"])
     source_outputs = _evaluate_node(
         graph,
         edge.source_node_id,
@@ -704,7 +709,10 @@ def _edge_value(graph, edge, mode, time, cache, fault_runtime, module_states, dt
             return _copy_normalized_signal(value)
         return copy.deepcopy(value)
     # The fault runtime owns copies used by delayed, held, or disconnected edges.
-    return fault_runtime.apply_edge_value(edge.id, value, time)
+    result = fault_runtime.apply_edge_value(edge.id, value, time)
+    if record_edge:
+        edge_values[edge.id] = {"source": copy.deepcopy(value), "target": copy.deepcopy(result)}
+    return result
 
 
 # 功率类型（_power_type）。
@@ -1106,10 +1114,10 @@ def _reported_component_outputs(graph, component_outputs):
     return {
         mode: {
             node_id: copy.deepcopy(outputs)
-            for node_id, outputs in values.items()
+            for node_id, outputs in component_outputs[mode].items()
             if node_id in selected
         }
-        for mode, values in component_outputs.items()
+        for mode in ("actual", "reference")
     }
 
 
@@ -1343,13 +1351,20 @@ class SimulationSession:
         channels = _empty_channels(self.graph)
         component_output_steps = []
         events = []
+        edge_ids = {edge.id for edge in self.graph.edges}
+        fault_edge_ids = {
+            fault.get("targetId") for fault in self.fault_runtime.fault_instances
+            if fault.get("enabled", True) and fault.get("targetId") in edge_ids
+        }
+        fault_edges = tuple(edge for edge in self.graph.edges if edge.id in fault_edge_ids)
 
         for _ in range(sample_count):
             time = _round_time(self.step_index * self.graph.step_size)
             times.append(time)
             cache = {}
             next_values = {}
-            component_outputs = {"actual": {}, "reference": {}}
+            component_outputs = {"actual": {}, "reference": {},
+                                 "edgeValues": {}, "faultEdgeIds": fault_edge_ids}
             events.extend(self.fault_runtime.collect_events(time))
             single_path = (
                 not actual_only
@@ -1415,11 +1430,21 @@ class SimulationSession:
                     self.module_states, self.graph.step_size, self.previous_values,
                     next_values, component_outputs,
                 )
+            # Power edges and disconnected model branches may not be traversed as inputs.
+            # Sample any remaining faulty edge once so every configured wire can be exported.
+            for edge in fault_edges:
+                if edge.id not in component_outputs["edgeValues"]:
+                    _edge_value(
+                        self.graph, edge, "actual", time, cache, self.fault_runtime,
+                        self.module_states, self.graph.step_size, set(), self.previous_values,
+                        next_values, component_outputs,
+                    )
             reported_outputs = _reported_component_outputs(self.graph, component_outputs)
             component_output_steps.append({
                 "time": time,
                 "actual": reported_outputs["actual"],
                 "reference": reported_outputs["reference"],
+                **({"edgeValues": component_outputs["edgeValues"]} if component_outputs["edgeValues"] else {}),
             })
             self.previous_values.update(next_values)
             self.step_index += 1

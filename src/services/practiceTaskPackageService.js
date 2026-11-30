@@ -128,17 +128,19 @@ function buildMeasurementPortDeclarations(renderData, initialMeasurementData) {
       : [])
   ];
   measurements.forEach((measurement) => {
+    const source = measurement?.source ?? measurement;
+    const target = measurement?.target ?? measurement;
     addPort(
-      measurement?.sourceDeviceId,
+      source?.sourceDeviceId,
       'outputs',
-      measurement?.sourcePort,
-      measurement?.sourceElementName ?? measurement?.sourceVectorElementName
+      source?.sourcePort,
+      source?.sourceElementName ?? source?.sourceVectorElementName
     );
     addPort(
-      measurement?.targetDeviceId,
+      target?.targetDeviceId,
       'inputs',
-      measurement?.targetPort,
-      measurement?.targetElementName ?? measurement?.targetVectorElementName
+      target?.targetPort,
+      target?.targetElementName ?? target?.targetVectorElementName
     );
   });
   /**
@@ -812,6 +814,7 @@ function buildMeasurementPoint(point, edges, connections, nodes, componentOutput
       ? pointName
       : (pointName ? `${pointName} · ${displayElementName}` : displayElementName),
     channel,
+    hasWireFault: false,
     sourceDeviceId,
     sourcePort,
     // Persist the receiving endpoint only when it can be represented as a
@@ -822,6 +825,59 @@ function buildMeasurementPoint(point, edges, connections, nodes, componentOutput
     ...(index === null
       ? (sourceElementName || targetElementName ? { sourceElementName, targetElementName } : {})
       : { sourceVectorElementName, targetVectorElementName })
+  };
+}
+
+// Fault flags describe enabled faults on the wire, not faults propagated from upstream.
+function buildMeasurementRecord(point, edges, connections, nodes, componentOutputs, connectionBindings, faults) {
+  const base = buildMeasurementPoint(point, edges, connections, nodes, componentOutputs, connectionBindings);
+  const { edge, nodeId, nodePort } = sourceForPoint(point, edges, connections, nodes, connectionBindings);
+  const edgeId = String(edge?.id ?? point?.edgeId ?? point?.edgeID ?? point?.targetEdgeId ?? point?.targetId ?? '');
+  const binding = connectionBindings.find((item) => item.backingEdgeIds.includes(edgeId));
+  const wireEdgeIds = new Set((binding?.backingEdgeIds ?? [edgeId]).filter(Boolean));
+  const enabledFaults = faults.filter((fault) => fault?.enabled !== false);
+  const hasWireFault = enabledFaults.some((fault) => wireEdgeIds.has(String(fault?.targetId ?? '')));
+  if (!hasWireFault) return base;
+
+  if (!edge || !base.sourceDeviceId || !base.sourcePort || !base.targetDeviceId || !base.targetPort) {
+    throw new Error('故障连线测点缺少完整的两端端口信息：' + base.pointCode);
+  }
+  const rawSamples = pointSamples(point, edge, nodeId, nodePort, componentOutputs);
+  const metadata = vectorElementMetadata(point, edge, nodePort, nodes, rawSamples);
+  const index = vectorElementIndex(point, metadata.names);
+  const sourceName = index === null ? base.sourceElementName
+    : point?.sourceVectorElementName || metadata.sourceNames[index] || metadata.names[index];
+  const targetName = index === null ? base.targetElementName
+    : point?.targetVectorElementName || metadata.targetNames[index] || sourceName;
+  const localHasFault = enabledFaults.some((fault) => String(fault?.targetId ?? '') === edgeId);
+  const steps = Array.isArray(componentOutputs?.steps) ? componentOutputs.steps : [];
+  const samplesFor = (side) => compactMeasurementSamples(rawSamples.map((sample, sampleIndex) => {
+    const trace = steps[sampleIndex]?.edgeValues?.[edgeId];
+    if (side === 'target' && localHasFault && !trace) {
+      throw new Error('故障连线缺少两端采样数据，请重新运行仿真后再导出实践任务：' + base.pointCode);
+    }
+    const value = trace ? trace[side] : sample.actual;
+    return { time: sample.time, actual: index === null ? value : (Array.isArray(value) ? value[index] ?? null : null) };
+  }));
+  return {
+    pointCode: base.pointCode,
+    pointId: base.pointId,
+    pointName: base.pointName,
+    channel: base.channel,
+    hasWireFault: true,
+    ...(index === null ? {} : { vectorIndex: index }),
+    source: {
+      sourceDeviceId: base.sourceDeviceId,
+      sourcePort: base.sourcePort,
+      sourceElementName: sourceName,
+      samples: samplesFor('source')
+    },
+    target: {
+      targetDeviceId: base.targetDeviceId,
+      targetPort: base.targetPort,
+      targetElementName: targetName,
+      samples: samplesFor('target')
+    }
   };
 }
 
@@ -853,7 +909,7 @@ function initialPointStates(dMatrix, executableModel) {
  * @param connectionBindings 连接绑定集合。
  * 返回字段：physicalMeasurements（物理Measurements）、virtualMeasurements（virtualMeasurements）。
  */
-function buildInitialMeasurementData(dMatrix, executableModel, renderData, componentOutputs, exportMeasurementPoints, connectionBindings) {
+function buildInitialMeasurementData(dMatrix, executableModel, renderData, componentOutputs, exportMeasurementPoints, connectionBindings, faults) {
   // Diagnostic activation controls the D matrix, but a created measurement
   // point is still a simulation result channel.  Preserve all configured
   // points during export (including points on a subsystem boundary) while
@@ -873,10 +929,10 @@ function buildInitialMeasurementData(dMatrix, executableModel, renderData, compo
   const connections = Array.isArray(renderData?.connections) ? renderData.connections : [];
   const physicalMeasurements = points
     .filter((point) => pointType(point) === 'physical')
-    .map((point) => buildMeasurementPoint(point, edges, connections, nodes, componentOutputs, connectionBindings));
+    .map((point) => buildMeasurementRecord(point, edges, connections, nodes, componentOutputs, connectionBindings, faults));
   const virtualMeasurements = points
     .filter((point) => pointType(point) === 'virtual')
-    .map((point) => buildMeasurementPoint(point, edges, connections, nodes, componentOutputs, connectionBindings));
+    .map((point) => buildMeasurementRecord(point, edges, connections, nodes, componentOutputs, connectionBindings, faults));
   return {
     physicalMeasurements,
     virtualMeasurements
@@ -1073,10 +1129,18 @@ export function buildPracticeTaskPackage(input = {}) {
     input.renderData,
     input.componentOutputs,
     input.exportMeasurementPoints,
-    connectionBindings
+    connectionBindings,
+    Array.isArray(executableModel.faultInstances) ? executableModel.faultInstances : []
   );
   for (const points of [initialMeasurementData.physicalMeasurements, initialMeasurementData.virtualMeasurements]) {
-    points.forEach((point) => { point.samples = convertSampleTimes(point.samples, timeUnit, 'time'); });
+    points.forEach((point) => {
+      if (point.hasWireFault) {
+        point.source.samples = convertSampleTimes(point.source.samples, timeUnit, 'time');
+        point.target.samples = convertSampleTimes(point.target.samples, timeUnit, 'time');
+      } else {
+        point.samples = convertSampleTimes(point.samples, timeUnit, 'time');
+      }
+    });
   }
   const renderData = buildMeasurementPortDeclarations(input.renderData, initialMeasurementData);
   renderData.timeUnit = timeUnit;

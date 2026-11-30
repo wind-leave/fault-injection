@@ -32,7 +32,9 @@ Compose 默认把宿主机 `backend/auto_components/` 挂载为自动组件目�
 
 当前左侧“电气组件”和“仿真组件”只显示外部自动发现组件，内置组件隐藏。前后端内置定义和计算代码仍保留；同 ID 外部组件优先替换内置定义与计算实现，移除外部文件后回退到隐藏的内置版本。转换默认保留原 `moduleId` 和前端 `templateId`，原显控台绑定可继续按原标识匹配。显示规则位于 `src/services/componentRegistry.js` 的 `COMPONENT_GROUPS`：`componentsVisible` 控制整个分组内容，`externalOnly` 控制是否只显示外部组件。
 
-默认自动组件目录只包含包初始化文件。在项目根目录运行 `python tools/convert_builtin_components.py --output-dir backend/auto_components`，即可把 `backend/builtin_modules/manifest.json` 中的组件全部生成到该目录。重新生成时可以添加 `--overwrite` 替换已有文件。
+组件实现与平台源码分开交付：GitHub 最新版本不跟踪 `backend/auto_components/` 和 `backend/builtin_modules/` 下的组件实现文件，只保留 `__init__.py` 与内置加载清单 `manifest.json`。本地组件文件不删除，`.gitignore` 会阻止再次提交。首次部署或在新机器运行模型前，需要从独立组件包恢复对应实现；未恢复时平台可以启动，但依赖这些组件的模型不能计算。
+
+本机已有内置组件源码时，可在项目根目录运行 `python tools/convert_builtin_components.py --output-dir backend/auto_components`，根据 `backend/builtin_modules/manifest.json` 生成自动发现组件。重新生成时可以添加 `--overwrite` 替换已有文件；该命令不负责下载组件源码。
 
 Windows 可双击项目根目录的 `启动故障注入平台.cmd`，脚本会启动前端与后端，待两者就绪后自动打开浏览器。关闭分别标有 Frontend 和 Backend 的命令窗口即可停止服务。若前端依赖尚未安装，脚本会先执行 `npm ci`。
 

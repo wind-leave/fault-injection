@@ -622,6 +622,7 @@ describe('practiceTaskPackageService', () => {
 
     expect(result.publicData.initialSimulationResult.physicalMeasurements).toEqual([{
       pointCode: 'P-VECTOR',
+      hasWireFault: false,
       pointId: 'tp-vector',
       pointName: 'Three-phase output',
       channel: 'vector-wire',
@@ -1010,6 +1011,7 @@ describe('practiceTaskPackageService', () => {
 
     expect(result.publicData.initialSimulationResult.virtualMeasurements).toEqual([{
       pointCode: 'M8',
+      hasWireFault: false,
       pointId: 'M-subsystem-boundary-pitch',
       pointName: '姿态组件到外部显示的俯仰角',
       channel: 'edge-subsystem-to-display',

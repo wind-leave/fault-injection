@@ -206,13 +206,71 @@ POST /api/practice/session/{practiceSessionId}/submit
 | `initialSimulationResult.simulationConfig.timeUnit` | 测点 `samples[].time` 的时间单位；`s`、`ms`、`us`、`ns`、`ps`，其中 `us` 显示为 µs |
 | `renderData.connections` | 三维端用于构建连接关系的公开数据；不会保留连接到测量仪器的关系 |
 | `initialSimulationResult` | 当前含故障模型的静态初始仿真结果 |
-| `initialSimulationResult.physicalMeasurements` | 初始物理测点的时序数据；测点含 `pointCode`、`pointId`、`pointName`、`channel`、`sourceDeviceId`、`sourcePort` 和 `samples`。向量端口的测点必须绑定一个具体元素，并附带元素名称字段 |
+| `initialSimulationResult.physicalMeasurements` | 初始物理测点的时序数据，每个测点一条记录；公共字段为 `pointCode`、`pointId`、`pointName`、`channel`、`hasWireFault`。无连线故障时沿用原端口字段和 `samples`；有连线故障时两端分别嵌套在 `source`、`target` 中 |
 | `initialSimulationResult.virtualMeasurements` | 初始虚拟测点的时序数据；字段与物理测点相同 |
+| `hasWireFault` | 所在公开连线是否仍有启用的故障实例；决定使用原结构还是单条记录内的 `source/target` 嵌套结构 |
+| `source` | 有连线故障时的源端信息：`sourceDeviceId`、`sourcePort`、`sourceElementName`、`samples` |
+| `target` | 有连线故障时的目标端信息：`targetDeviceId`、`targetPort`、`targetElementName`、`samples` |
+| `vectorIndex` | 故障连线上的向量测点所绑定的元素索引，保存在测点外层；两端的元素名称保存在各自的 `sourceElementName/targetElementName` 中 |
 | `sourceVectorElementName` | 同一元素在源组件输出端口中的语义名称 |
 | `targetVectorElementName` | 同一元素在目标组件输入端口中的语义名称；若输入端未单独命名，则与源端名称相同 |
 | `sourceElementName` | 源组件在参数配置中为该标量输出端口设置的元素名称 |
 | `targetElementName` | 目标组件在参数配置中为该标量输入端口设置的元素名称；未单独配置时可沿用源端名称 |
 | `*.samples[]` | 公开的 `time` 和故障模型 `actual`；`actual` 可为标量或复数包络 `{ i, q, referenceFrequencyHz }`。连续不变区间只保留首尾样本，分别标记 `constantRangeBoundary: "start"` 和 `"end"`；单个样本区间标记 `"single"`。无效值写为 null；不含参考值、阈值或状态判定 |
+
+
+测点新增布尔字段 `hasWireFault`，初始化的 `publicData.initialSimulationResult` 与更换组件、更换连线、调整参数后返回的 `simulationResult` 使用同一规则：
+
+- `false`：所在连线没有启用的故障实例，保留原来的一条测点记录及其字段、采样格式。上游组件故障导致信号异常，不会把该连线标为故障。
+- `true`：每个测点仍只输出一条记录。公共信息保留在外层，两端信息分别放在 `source` 和 `target` 中；每端仅保存对应的组件 ID、端口、元素名称和 `samples`，外层不再重复保存这些端口字段或 `samples`。
+- 向量测点按绑定的 `vectorIndex` 读取一个元素，两端信息放在同一测点内；未指定索引时沿用原来的第一个元素，不因两端或向量长度增加同一测点的记录数量。
+- `source.samples` 来自连线故障处理前的实际输出，`target.samples` 来自连线故障处理后的实际输入，包含上游故障影响，不使用无故障参考线路替代源端。
+- 同一公开连线映射多个内部边时，任一内部边有启用故障，该公开连线上的测点均按嵌套格式输出，各测点的数值仍来自各自对应的内部边。
+- 此标志描述当前启用的故障配置，不是某个采样时刻的异常判定。故障尚未到开始时间或已过持续时间，仍可能为 `true`；更换清除连线上的全部故障后变为 `false`，恢复原结构。更换组件不会自动清除相邻连线的故障。
+
+例如，同一标量测点位于衰减连线上时，返回一条包含两端数据的记录：
+
+```json
+{
+  "pointCode": "V1",
+  "pointId": "tp-1",
+  "pointName": "连线测点",
+  "channel": "edge-1",
+  "hasWireFault": true,
+  "source": {
+    "sourceDeviceId": "sim-1",
+    "sourcePort": "socket03",
+    "sourceElementName": "输出",
+    "samples": [
+      {
+        "time": 0,
+        "actual": 10
+      },
+      {
+        "time": 0.1,
+        "actual": 12
+      }
+    ]
+  },
+  "target": {
+    "targetDeviceId": "sim-2",
+    "targetPort": "socket01",
+    "targetElementName": "输入",
+    "samples": [
+      {
+        "time": 0,
+        "actual": 5
+      },
+      {
+        "time": 0.1,
+        "actual": 6
+      }
+    ]
+  }
+}
+```
+
+客户端按测点标识定位记录；`hasWireFault=true` 时，再按被测组件、端口和元素选择 `source` 或 `target`，分别读取 `source.samples` 或 `target.samples`，不再按两个测点处理。两端 `samples[].time` 都已换算为 `simulationConfig.timeUnit` 指定的单位，恒值区间压缩规则相同。更换后应使用本次返回的测点记录替换旧记录，以正确处理嵌套格式与原格式之间的切换。旧包缺少该字段时可按 `false` 处理。旧仿真缓存缺少故障连线的两端采样时，需要重新仿真再导出，不能直接把源端值复制给目标端。测量请求格式及测点的诊断编码不变；本字段不替代 D 矩阵的正常/异常结果。
 
 子系统边界测点按公开拓扑归属：当测点位于子系统内部组件与外部组件之间的连线上时，边界侧端口声明保存在 `subsystem_block` 组件上，而不是内部实际采样组件上。内部组件仍用于计算和读取仿真值。
 

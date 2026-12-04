@@ -2,12 +2,26 @@
 // 公开接口：buildPracticeTaskPackage。
 const TIME_UNIT_SECONDS = { s: 1, ms: 1e-3, us: 1e-6, ns: 1e-9, ps: 1e-12 };
 
+/**
+ * Normalize time unit.
+ * @param value Value supplied for normalization, formatting or assignment.
+ * @returns "us".
+ * @returns the unit value or "s".
+ * Early exit when unit === 'µs' || unit === 'μs': "us".
+ */
 function normalizeTimeUnit(value) {
   const unit = String(value ?? 's').trim().toLowerCase();
   if (unit === 'µs' || unit === 'μs') return 'us';
   return Object.hasOwn(TIME_UNIT_SECONDS, unit) ? unit : 's';
 }
 
+/**
+ * Coordinate display time.
+ * @param seconds Time interval expressed in seconds.
+ * @param timeUnit Time unit supplied by the caller.
+ * @returns the seconds value or the result of Number.
+ * Delegates to finiteNumber.
+ */
 function displayTime(seconds, timeUnit) {
   const number = finiteNumber(seconds);
   return number === null ? seconds : Number((number / TIME_UNIT_SECONDS[timeUnit]).toPrecision(15));
@@ -15,6 +29,10 @@ function displayTime(seconds, timeUnit) {
 
 // Convert only public time axes; executable parameters and signal values stay in their base units.
 function convertSampleTimes(samples, timeUnit, key) {
+  /**
+   * Coordinate convert sample times.
+   * Return case: (Array.isArray(samples) ? samples : []).map((sample) => ({ ...sample, [key]: displayTime(sample[key].
+   */
   return (Array.isArray(samples) ? samples : []).map((sample) => ({
     ...sample, [key]: displayTime(sample[key], timeUnit)
   }));
@@ -29,6 +47,12 @@ function convertSampleTimes(samples, timeUnit, key) {
  * 分支条件：value === undefined || value === null；满足时进入对应处理路径。
  */
 function clone(value, fallback) {
+  /**
+   * Copy .
+   * Return case: the fallback value.
+   * Return case: the result of JSON.parse.
+   * Early exit when value === undefined || value === null: the fallback value.
+   */
   if (value === undefined || value === null) {
     return fallback;
   }
@@ -41,6 +65,11 @@ function clone(value, fallback) {
  * 返回路径：typeof device?.type === 'string' && device.type.startsWith('instrument_')。
  */
 function isMeasurementInstrument(device) {
+  /**
+   * Determine measurement instrument.
+   * Return case: typeof device?.type === 'string' && device.type.startsWith('instrument_').
+   * Delegates to device.type.startsWith.
+   */
   return typeof device?.type === 'string' && device.type.startsWith('instrument_');
 }
 
@@ -50,6 +79,12 @@ function isMeasurementInstrument(device) {
  * 返回字段：devices（devices）、connections（连接集合）。
  */
 function buildPublicRenderData(renderData) {
+  /**
+   * Build public render data.
+   * Return case: an object with devices, connections; spread fields preserve the supplied base record.
+   * Delegates to clone, source.devices.filter, devices.map.
+   * Delegates to source.connections.filter.
+   */
   const source = clone(renderData, { devices: [], connections: [] });
   const devices = Array.isArray(source?.devices)
     ? source.devices.filter((device) => !isMeasurementInstrument(device))
@@ -58,6 +93,15 @@ function buildPublicRenderData(renderData) {
   const connectionKeys = new Set();
   const connections = Array.isArray(source?.connections)
     ? source.connections.filter((connection) => {
+      /**
+       * Callback for source.connections.filter within buildPublicRenderData.
+       * @param connection Connection supplied by the caller.
+       * @returns false.
+       * @returns true.
+       * Early exit when !deviceIds.has(connection?.sourceDeviceId) || !deviceIds.has(connection?.targetDeviceId): false.
+       * Updates member state: connectionKeys.
+       * Delegates to deviceIds.has, connectionKeys.has, connectionKeys.add.
+       */
       if (!deviceIds.has(connection?.sourceDeviceId) || !deviceIds.has(connection?.targetDeviceId)) {
         return false;
       }
@@ -83,6 +127,11 @@ function buildPublicRenderData(renderData) {
  * 返回字段：devices（devices）。
  */
 function buildMeasurementPortDeclarations(renderData, initialMeasurementData) {
+  /**
+   * Build measurement port declarations.
+   * Return case: an object with devices; spread fields preserve the supplied base record.
+   * Delegates to buildPublicRenderData, publicRenderData.devices.map, measurements.forEach.
+   */
   const publicRenderData = buildPublicRenderData(renderData);
   const deviceIds = new Set(publicRenderData.devices.map((device) => String(device?.id ?? '')).filter(Boolean));
   const portsByDeviceId = new Map();
@@ -93,6 +142,13 @@ function buildMeasurementPortDeclarations(renderData, initialMeasurementData) {
    * 分支条件：!portsByDeviceId.has(deviceId)；满足时进入对应处理路径。
    */
   const ensureDevicePorts = (deviceId) => {
+    /**
+     * Ensure device ports.
+     * @param deviceId Stable identifier for the device.
+     * @returns the result of portsByDeviceId.get.
+     * Updates member state: portsByDeviceId.
+     * Delegates to portsByDeviceId.has, portsByDeviceId.set, portsByDeviceId.get.
+     */
     if (!portsByDeviceId.has(deviceId)) {
       portsByDeviceId.set(deviceId, { inputs: new Map(), outputs: new Map() });
     }
@@ -109,6 +165,18 @@ function buildMeasurementPortDeclarations(renderData, initialMeasurementData) {
    * 分支条件：!ports.has(portId)；满足时进入对应处理路径。
    */
   const addPort = (deviceIdValue, direction, portIdValue, elementNameValue) => {
+    /**
+     * Add port.
+     * @param deviceIdValue Device id value supplied by the caller.
+     * @param direction Port or connection direction selected by the caller.
+     * @param portIdValue Port id value supplied by the caller.
+     * @param elementNameValue Element name value supplied by the caller.
+     * @returns undefined.
+     * Early exit when !deviceId || !portId || !deviceIds.has(deviceId): undefined.
+     * Updates member state: ports.
+     * Delegates to deviceIds.has, ensureDevicePorts, ports.has.
+     * Delegates to ports.set, ports.get.
+     */
     const deviceId = String(deviceIdValue ?? '').trim();
     const portId = String(portIdValue ?? '').trim();
     const elementName = String(elementNameValue ?? '').trim() || '元素 1';
@@ -128,6 +196,11 @@ function buildMeasurementPortDeclarations(renderData, initialMeasurementData) {
       : [])
   ];
   measurements.forEach((measurement) => {
+    /**
+     * Callback for measurements.forEach within buildMeasurementPortDeclarations.
+     * @param measurement Measurement supplied by the caller.
+     * Delegates to addPort.
+     */
     const source = measurement?.source ?? measurement;
     const target = measurement?.target ?? measurement;
     addPort(
@@ -156,6 +229,14 @@ function buildMeasurementPortDeclarations(renderData, initialMeasurementData) {
   return {
     ...publicRenderData,
     devices: publicRenderData.devices.map((device) => {
+      /**
+       * Callback for publicRenderData.devices.map within buildMeasurementPortDeclarations.
+       * @param device Device supplied by the caller.
+       * @returns the base device value.
+       * @returns an object with measurementPorts; spread fields preserve the supplied base record.
+       * Early exit when !ports: the base device value.
+       * Delegates to portsByDeviceId.get, serializePorts.
+       */
       const { measurementPorts: _measurementPorts, ...baseDevice } = device;
       const ports = portsByDeviceId.get(String(device?.id ?? ''));
       if (!ports) return baseDevice;
@@ -176,10 +257,21 @@ function buildMeasurementPortDeclarations(renderData, initialMeasurementData) {
  * 返回路径：devices .filter((device) => device?.type === 'display_console') .flatMap((device) => { const states = Array.isArray(devi。
  */
 function buildDisplayConsoleControls(renderData) {
+  /**
+   * Build display console controls.
+   * Return case: devices .filter((device) => device?.type === 'display_console') .flatMap((device) => { const states .
+   * Delegates to devices.filter.
+   */
   const devices = Array.isArray(renderData?.devices) ? renderData.devices : [];
   return devices
     .filter((device) => device?.type === 'display_console')
     .flatMap((device) => {
+      /**
+       * Callback within buildDisplayConsoleControls for the enclosing operation.
+       * @param device Device supplied by the caller.
+       * @returns the mapped collection.
+       * Delegates to states.map.
+       */
       const states = Array.isArray(device?.controlState?.targets)
         ? device.controlState.targets
         : [device?.controlState];
@@ -202,6 +294,10 @@ function buildDisplayConsoleControls(renderData) {
  * 返回路径：value === 'virtual' ? 'virtual' : 'physical'。
  */
 function pointType(point) {
+  /**
+   * Coordinate point type.
+   * Return case: "virtual" or "physical".
+   */
   const value = String(point?.pointType ?? point?.type ?? '').toLowerCase();
   return value === 'virtual' ? 'virtual' : 'physical';
 }
@@ -214,6 +310,12 @@ function pointType(point) {
  * 分支条件：value === null || value === undefined || value === ''；满足时进入对应处理路径。
  */
 function finiteNumber(value) {
+  /**
+   * Coordinate finite number.
+   * Return case: null.
+   * Return case: the number value or null.
+   * Early exit when value === null || value === undefined || value === '': null.
+   */
   if (value === null || value === undefined || value === '') {
     return null;
   }
@@ -232,6 +334,15 @@ function finiteNumber(value) {
  * 后续分支条件：i !== null && q !== null && referenceFrequencyHz !== null；按函数中的先后顺序参与处理。
  */
 function simulationOutputValue(value) {
+  /**
+   * Coordinate simulation output value.
+   * Return case: the mapped collection.
+   * Return case: an object with i, q, referenceFrequencyHz.
+   * Return case: the result of finiteNumber.
+   * Early exit when Array.isArray(value): the mapped collection.
+   * Early exit when i !== null && q !== null && referenceFrequencyHz !== null: an object with i, q, referenceFrequencyHz.
+   * Delegates to value.map, finiteNumber.
+   */
   if (Array.isArray(value)) {
     return value.map((item) => simulationOutputValue(item));
   }
@@ -254,6 +365,11 @@ function simulationOutputValue(value) {
  * 分支条件：Array.isArray(value)；满足时进入对应处理路径。
  */
 function hasSimulationOutputValue(value) {
+  /**
+   * Check for simulation output value.
+   * Return case: the comparison result.
+   * Early exit when Array.isArray(value): the comparison result.
+   */
   if (Array.isArray(value)) {
     return value.length > 0;
   }
@@ -268,6 +384,11 @@ function hasSimulationOutputValue(value) {
  * 返回路径：outputs[portIndex] ?? null。
  */
 function outputPortForNode(nodes, nodeId, portIndex) {
+  /**
+   * Coordinate output port for node.
+   * Return case: outputs[portIndex] ?? null.
+   * Delegates to nodes.find.
+   */
   const node = nodes.find((item) => String(item?.id ?? '') === String(nodeId ?? ''));
   const outputs = Array.isArray(node?.outputs) ? node.outputs : [];
   return outputs[portIndex] ?? null;
@@ -281,6 +402,11 @@ function outputPortForNode(nodes, nodeId, portIndex) {
  * 返回路径：inputs[portIndex] ?? null。
  */
 function inputPortForNode(nodes, nodeId, portIndex) {
+  /**
+   * Coordinate input port for node.
+   * Return case: inputs[portIndex] ?? null.
+   * Delegates to nodes.find.
+   */
   const node = nodes.find((item) => String(item?.id ?? '') === String(nodeId ?? ''));
   const inputs = Array.isArray(node?.inputs) ? node.inputs : [];
   return inputs[portIndex] ?? null;
@@ -293,6 +419,11 @@ function inputPortForNode(nodes, nodeId, portIndex) {
  * 返回路径：supplied.map((condition) => { const key = String(condition?.key ?? '').trim(); if (!key) return null; const keyParts = k。
  */
 function buildDiagnosticConditions(dMatrix, suppliedConditions) {
+  /**
+   * Build diagnostic conditions.
+   * Return case: supplied.map((condition) => { const key = String(condition?.key ?? '').trim(); if (!key) return null.
+   * Delegates to contextEntries.map, supplied.map.
+   */
   const supplied = Array.isArray(suppliedConditions) ? suppliedConditions : [];
   const contextValues = dMatrix?.diagnosticContext?.values && typeof dMatrix.diagnosticContext.values === 'object'
     ? dMatrix.diagnosticContext.values
@@ -300,6 +431,14 @@ function buildDiagnosticConditions(dMatrix, suppliedConditions) {
   const contextEntries = Array.isArray(dMatrix?.diagnosticContext?.entries) ? dMatrix.diagnosticContext.entries : [];
   const entryByKey = new Map(contextEntries.map((entry) => [String(entry?.key ?? ''), entry]));
   return supplied.map((condition) => {
+    /**
+     * Callback for supplied.map within buildDiagnosticConditions.
+     * @param condition Condition supplied by the caller.
+     * @returns null.
+     * @returns an object with key, componentId, parameterKey, label, options, currentValue.
+     * Early exit when !key: null.
+     * Delegates to key.match, entryByKey.get, clone.
+     */
     const key = String(condition?.key ?? '').trim();
     if (!key) return null;
     const keyParts = key.match(/^component:([^:]+):(.+)$/);
@@ -323,6 +462,11 @@ function buildDiagnosticConditions(dMatrix, suppliedConditions) {
  * 返回路径：candidates.find((id) => nodeIds.has(id)) || String(edge?.sourceNodeId ?? '').trim() || candidates[0] || ''。
  */
 function sourceNodeIdForPoint(point, edge, nodes) {
+  /**
+   * Coordinate source node id for point.
+   * Return case: candidates.find((id) => nodeIds.has(id)) || String(edge?.sourceNodeId ?? '').trim() || candidates[0].
+   * Delegates to nodes.map, candidates.find.
+   */
   const candidates = [
     point?.measurementSourceNodeId,
     point?.sourceNodeId,
@@ -351,6 +495,13 @@ function sourceNodeIdForPoint(point, edge, nodes) {
  * 分支条件：!moduleId；满足时进入对应处理路径。
  */
 function simulationResultDeviceId(node, nodeId, nodes) {
+  /**
+   * Coordinate simulation result device id.
+   * Return case: the node id value.
+   * Return case: the module id value or the node id value.
+   * Early exit when !moduleId: the node id value.
+   * Delegates to nodes.filter.
+   */
   const moduleId = String(node?.pythonBinding?.moduleId ?? node?.templateId ?? '').trim();
   if (!moduleId) return nodeId;
   const moduleCount = nodes.filter((candidate) => (
@@ -370,6 +521,15 @@ function simulationResultDeviceId(node, nodeId, nodes) {
  * 分支条件：!binding；满足时进入对应处理路径。
  */
 function publicConnectionForPoint(point, connections, connectionBindings) {
+  /**
+   * Coordinate public connection for point.
+   * Return case: the direct value.
+   * Return case: null.
+   * Return case: connections.find((item) => ( String(item?.sourceDeviceId ?? '') === String(binding.sourceDeviceId ??.
+   * Early exit when direct: the direct value.
+   * Early exit when !binding: null.
+   * Delegates to connections.find, connectionBindings.find.
+   */
   const edgeId = String(point?.edgeId ?? point?.edgeID ?? point?.targetEdgeId ?? point?.targetId ?? '');
   const direct = connections.find((item) => String(item?.id ?? '') === edgeId);
   if (direct) return direct;
@@ -396,6 +556,12 @@ function publicConnectionForPoint(point, connections, connectionBindings) {
  * 返回字段：edge（连线）、nodeId（节点标识）、nodePort（节点端口）、channel（通道）、sourceDeviceId（源Device标识）、sourcePort（源端口）。
  */
 function sourceForPoint(point, edges, connections, nodes, connectionBindings) {
+  /**
+   * Coordinate source for point.
+   * Return case: an object with edge, nodeId, nodePort, channel, sourceDeviceId, sourcePort.
+   * Delegates to edges.find, publicConnectionForPoint, sourceNodeIdForPoint.
+   * Delegates to outputPortForNode, nodes.find, simulationResultDeviceId.
+   */
   const edgeId = point?.edgeId ?? point?.edgeID ?? point?.targetEdgeId ?? point?.targetId;
   const edge = edges.find((item) => item?.id === edgeId) ?? null;
   const connection = publicConnectionForPoint(point, connections, connectionBindings);
@@ -443,6 +609,13 @@ function sourceForPoint(point, edges, connections, nodes, connectionBindings) {
  * 返回字段：targetDeviceId（目标Device标识）、targetPort（目标端口）。
  */
 function targetForPoint(point, edges, connections, nodes, connectionBindings) {
+  /**
+   * Coordinate target for point.
+   * Return case: an object with targetDeviceId, targetPort.
+   * Delegates to edges.find, publicConnectionForPoint, nodes.map.
+   * Delegates to candidates.find, inputPortForNode, nodes.find.
+   * Delegates to simulationResultDeviceId.
+   */
   const edgeId = point?.edgeId ?? point?.edgeID ?? point?.targetEdgeId ?? point?.targetId;
   const edge = edges.find((item) => item?.id === edgeId) ?? null;
   const connection = publicConnectionForPoint(point, connections, connectionBindings);
@@ -491,6 +664,11 @@ function targetForPoint(point, edges, connections, nodes, connectionBindings) {
  * 返回路径：[...new Set(values.filter((value) => typeof value === 'string' && value))]。
  */
 function outputKeys(point, edge, nodePort) {
+  /**
+   * Coordinate output keys.
+   * Return case: an array of 1 entries.
+   * Delegates to values.filter.
+   */
   const index = Number.isInteger(Number(point?.measurementSourcePortIndex))
     ? Number(point.measurementSourcePortIndex)
     : Number.isInteger(Number(edge?.sourcePortIndex)) ? Number(edge.sourcePortIndex) : 0;
@@ -523,6 +701,15 @@ function outputKeys(point, edge, nodePort) {
  * 分支条件：hasSimulationOutputValue(value)；满足时进入对应处理路径。
  */
 function readOutputValue(outputs, nodeId, keys) {
+  /**
+   * Read output value.
+   * Return case: null.
+   * Return case: the value value.
+   * Return case: Object.values(nodeOutputs) .map(simulationOutputValue) .find(hasSimulationOutputValue) ?? null.
+   * Early exit when !nodeOutputs || typeof nodeOutputs !== 'object': null.
+   * Early exit when hasSimulationOutputValue(value): the value value.
+   * Delegates to simulationOutputValue, hasSimulationOutputValue.
+   */
   const nodeOutputs = outputs?.[nodeId];
   if (!nodeOutputs || typeof nodeOutputs !== 'object') {
     return null;
@@ -548,6 +735,10 @@ function readOutputValue(outputs, nodeId, keys) {
  * 返回路径：(Array.isArray(componentOutputs?.steps) ? componentOutputs.steps : []) .map((step, index) => ({ time: finiteNumber(step?。
  */
 function pointSamples(point, edge, nodeId, nodePort, componentOutputs) {
+  /**
+   * Coordinate point samples.
+   * Return case: (Array.isArray(componentOutputs?.steps) ? componentOutputs.steps : []) .map((step, index) => ({ time.
+   */
   const traceTimes = Array.isArray(componentOutputs?.time) ? componentOutputs.time : [];
   return (Array.isArray(componentOutputs?.steps) ? componentOutputs.steps : [])
     .map((step, index) => ({
@@ -566,6 +757,15 @@ function pointSamples(point, edge, nodeId, nodePort, componentOutputs) {
  * 分支条件：left && typeof left === 'object' || right && typeof right === 'object'；满足时进入对应处理路径。
  */
 function areMeasurementValuesEqual(left, right) {
+  /**
+   * Coordinate are measurement values equal.
+   * Return case: Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((value, in.
+   * Return case: Boolean(left && right && typeof left === 'object' && typeof right === 'object') && Object.is(left.i,.
+   * Return case: the result of Object.is.
+   * Early exit when Array.isArray(left) || Array.isArray(right): Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((value, in.
+   * Early exit when left && typeof left === 'object' || right && typeof right === 'object': Boolean(left && right && typeof left === 'object' && typeof right === 'object') && Object.is(left.i,.
+   * Delegates to left.every.
+   */
   if (Array.isArray(left) || Array.isArray(right)) {
     return Array.isArray(left)
       && Array.isArray(right)
@@ -593,6 +793,13 @@ function areMeasurementValuesEqual(left, right) {
  * 分支条件：areMeasurementValuesEqual(samples[index]?.actual, samples[index - 1]?.actual)；满足时进入对应处理路径。
  */
 function compactMeasurementSamples(samples) {
+  /**
+   * Coordinate compact measurement samples.
+   * Return case: the samples value.
+   * Return case: the compact value.
+   * Early exit when !Array.isArray(samples) || samples.length < 3: the samples value.
+   * Delegates to areMeasurementValuesEqual, appendRun.
+   */
   if (!Array.isArray(samples) || samples.length < 3) {
     return samples;
   }
@@ -606,6 +813,14 @@ function compactMeasurementSamples(samples) {
    * 分支条件：end === start；满足时进入对应处理路径。
    */
   const appendRun = (start, end) => {
+    /**
+     * Append run.
+     * @param start Start supplied by the caller.
+     * @param end End supplied by the caller.
+     * @returns undefined.
+     * Updates member state: compact.
+     * Delegates to compact.push.
+     */
     if (end === start) {
       compact.push({ ...samples[start], constantRangeBoundary: 'single' });
       return;
@@ -635,6 +850,13 @@ function compactMeasurementSamples(samples) {
  * 分支条件：!length；满足时进入对应处理路径。
  */
 function vectorElementMetadata(point, edge, nodePort, nodes, samples) {
+  /**
+   * Coordinate vector element metadata.
+   * Return case: an object with names, sourceNames, targetNames.
+   * Early exit when !length: an object with names, sourceNames, targetNames.
+   * Delegates to inputPortForNode, portCandidates.map, samples.reduce.
+   * Delegates to namesFrom.
+   */
   const targetPortIndex = Number(edge?.targetPortIndex) || 0;
   const targetNodePort = inputPortForNode(nodes, edge?.targetNodeId, targetPortIndex);
   const sourceCandidates = [
@@ -693,6 +915,12 @@ function vectorElementMetadata(point, edge, nodePort, nodes, samples) {
  * 分支条件：!names.length；满足时进入对应处理路径。
  */
 function vectorElementIndex(point, names) {
+  /**
+   * Coordinate vector element index.
+   * Return case: null.
+   * Return case: the result of Math.max or 0.
+   * Early exit when !names.length: null.
+   */
   if (!names.length) return null;
   const requested = Number.parseInt(point?.vectorIndex, 10);
   return Number.isInteger(requested)
@@ -708,6 +936,11 @@ function vectorElementIndex(point, names) {
  * 返回字段：sourceElementName（源Element名称）、targetElementName（目标Element名称）。
  */
 function scalarElementMetadata(edge, nodePort, nodes) {
+  /**
+   * Coordinate scalar element metadata.
+   * Return case: an object with sourceElementName, targetElementName.
+   * Delegates to inputPortForNode, nameFrom.
+   */
   const targetPortIndex = Number(edge?.targetPortIndex) || 0;
   const targetNodePort = inputPortForNode(nodes, edge?.targetNodeId, targetPortIndex);
   const sourceCandidates = [edge?.sourcePortMeta, edge?.sourcePort, nodePort?.meta, nodePort].filter(Boolean);
@@ -733,6 +966,11 @@ function scalarElementMetadata(edge, nodePort, nodes) {
  * 返回路径：Array.isArray(row?.cells) ? row.cells.find((cell) => String(cell?.pointCode ?? cell?.pointId ?? '') === pointCode) : nul。
  */
 function matrixCell(row, pointCode) {
+  /**
+   * Coordinate matrix cell.
+   * Return case: the matching entry, or undefined or null.
+   * Delegates to row.cells.find.
+   */
   return Array.isArray(row?.cells)
     ? row.cells.find((cell) => String(cell?.pointCode ?? cell?.pointId ?? '') === pointCode)
     : null;
@@ -749,6 +987,14 @@ function matrixCell(row, pointCode) {
  * 分支条件：!activeCells.length；满足时进入对应处理路径。
  */
 function pointObservedState(point, dMatrix, enabledFaultIds) {
+  /**
+   * Coordinate point observed state.
+   * Return case: "unknown".
+   * Return case: "abnormal" or "normal".
+   * Early exit when !activeRows.length: "unknown".
+   * Early exit when !activeCells.length: "unknown".
+   * Delegates to activeRows.map, activeCells.some.
+   */
   const pointCode = String(point?.shortName ?? point?.pointCode ?? point?.pointId ?? '');
   const activeRows = (Array.isArray(dMatrix?.rows) ? dMatrix.rows : [])
     .filter((row) => enabledFaultIds.has(String(row?.faultId ?? row?.faultTypeId ?? row?.caseId ?? row?.id ?? '')));
@@ -775,6 +1021,13 @@ function pointObservedState(point, dMatrix, enabledFaultIds) {
  * 返回字段：pointCode（点代码）、pointId（点标识）、pointName（点名称）、channel（通道）、sourceDeviceId（源Device标识）、sourcePort（源端口）、samples（samples）。
  */
 function buildMeasurementPoint(point, edges, connections, nodes, componentOutputs, connectionBindings) {
+  /**
+   * Build measurement point.
+   * Return case: an object with pointCode, pointId, pointName, channel, hasWireFault, sourceDeviceId, sourcePort, samples; spread fields preserve the supplied base record.
+   * Delegates to sourceForPoint, targetForPoint, pointSamples.
+   * Delegates to vectorElementMetadata, vectorElementIndex, scalarElementMetadata.
+   * Delegates to rawSamples.some, rawSamples.map, compactMeasurementSamples.
+   */
   const { edge, nodeId, nodePort, channel, sourceDeviceId, sourcePort } = sourceForPoint(point, edges, connections, nodes, connectionBindings);
   const { targetDeviceId, targetPort } = targetForPoint(point, edges, connections, nodes, connectionBindings);
   const rawSamples = pointSamples(point, edge, nodeId, nodePort, componentOutputs);
@@ -830,6 +1083,16 @@ function buildMeasurementPoint(point, edges, connections, nodes, componentOutput
 
 // Fault flags describe enabled faults on the wire, not faults propagated from upstream.
 function buildMeasurementRecord(point, edges, connections, nodes, componentOutputs, connectionBindings, faults) {
+  /**
+   * Build measurement record.
+   * Return case: the base value.
+   * Return case: an object with pointCode, pointId, pointName, channel, hasWireFault, source, target; spread fields preserve the supplied base record.
+   * Early exit when !hasWireFault: the base value.
+   * Delegates to buildMeasurementPoint, sourceForPoint, connectionBindings.find.
+   * Delegates to faults.filter, enabledFaults.some, pointSamples.
+   * Delegates to vectorElementMetadata, vectorElementIndex, samplesFor.
+   * Throws new Error('故障连线测点缺少完整的两端端口信息：' + base.pointCode).
+   */
   const base = buildMeasurementPoint(point, edges, connections, nodes, componentOutputs, connectionBindings);
   const { edge, nodeId, nodePort } = sourceForPoint(point, edges, connections, nodes, connectionBindings);
   const edgeId = String(edge?.id ?? point?.edgeId ?? point?.edgeID ?? point?.targetEdgeId ?? point?.targetId ?? '');
@@ -852,6 +1115,13 @@ function buildMeasurementRecord(point, edges, connections, nodes, componentOutpu
   const localHasFault = enabledFaults.some((fault) => String(fault?.targetId ?? '') === edgeId);
   const steps = Array.isArray(componentOutputs?.steps) ? componentOutputs.steps : [];
   const samplesFor = (side) => compactMeasurementSamples(rawSamples.map((sample, sampleIndex) => {
+    /**
+     * Callback for rawSamples.map within buildMeasurementRecord.
+     * @param sample Sample supplied by the caller.
+     * @param sampleIndex Zero-based sample index.
+     * @returns an object with time, actual.
+     * Throws new Error('故障连线缺少两端采样数据，请重新运行仿真后再导出实践任务：' + base.pointCode).
+     */
     const trace = steps[sampleIndex]?.edgeValues?.[edgeId];
     if (side === 'target' && localHasFault && !trace) {
       throw new Error('故障连线缺少两端采样数据，请重新运行仿真后再导出实践任务：' + base.pointCode);
@@ -888,6 +1158,11 @@ function buildMeasurementRecord(point, edges, connections, nodes, componentOutpu
  * 返回路径：points.map((point) => ({ pointCode: String(point?.shortName ?? point?.pointCode ?? point?.pointId ?? ''), observed: poin。
  */
 function initialPointStates(dMatrix, executableModel) {
+  /**
+   * Coordinate initial point states.
+   * Return case: the mapped collection.
+   * Delegates to points.map.
+   */
   const points = Array.isArray(dMatrix?.points) ? dMatrix.points : [];
   const enabledFaultIds = new Set((Array.isArray(executableModel?.faultInstances) ? executableModel.faultInstances : [])
     .filter((fault) => fault?.enabled !== false)
@@ -914,11 +1189,24 @@ function buildInitialMeasurementData(dMatrix, executableModel, renderData, compo
   // point is still a simulation result channel.  Preserve all configured
   // points during export (including points on a subsystem boundary) while
   // keeping the D matrix restricted to activated diagnostic points.
+  /**
+   * Build initial measurement data.
+   * Return case: an object with physicalMeasurements, virtualMeasurements.
+   * Delegates to pointsById.values, points.filter.
+   */
   const pointsById = new Map();
   [
     ...(Array.isArray(dMatrix?.points) ? dMatrix.points : []),
     ...(Array.isArray(exportMeasurementPoints) ? exportMeasurementPoints : [])
   ].forEach((point) => {
+    /**
+     * Callback within buildInitialMeasurementData for the enclosing operation.
+     * @param point Measurement-point metadata.
+     * @returns undefined.
+     * Early exit when !id: undefined.
+     * Updates member state: pointsById.
+     * Delegates to pointsById.set, pointsById.get.
+     */
     const id = String(point?.pointId ?? point?.id ?? '');
     if (!id) return;
     pointsById.set(id, { ...(pointsById.get(id) ?? {}), ...point, pointId: id });
@@ -948,6 +1236,14 @@ function buildInitialMeasurementData(dMatrix, executableModel, renderData, compo
  * 分支条件：action === 'setCondition' || action === 'displayConsoleParameter'；满足时进入对应处理路径。
  */
 function normalizePracticeActionType(step) {
+  /**
+   * Normalize practice action type.
+   * Return case: "measurePoint".
+   * Return case: "adjustDisplayConsoleParameter".
+   * Return case: the action value.
+   * Early exit when action === 'measure' || (!action && (step?.pointId || step?.pointCode)): "measurePoint".
+   * Early exit when action === 'setCondition' || action === 'displayConsoleParameter': "adjustDisplayConsoleParameter".
+   */
   const action = String(step?.actionType ?? step?.action ?? '');
   if (action === 'measure' || (!action && (step?.pointId || step?.pointCode))) {
     return 'measurePoint';
@@ -966,10 +1262,24 @@ function normalizePracticeActionType(step) {
  * 分支条件：!path || typeof path !== 'object'；满足时进入对应处理路径。
  */
 function normalizeInitialRecommendedPath(path) {
+  /**
+   * Normalize initial recommended path.
+   * Return case: null.
+   * Return case: an object with steps; spread fields preserve the supplied base record.
+   * Early exit when !path || typeof path !== 'object': null.
+   * Delegates to path.steps.flatMap.
+   */
   if (!path || typeof path !== 'object') {
     return null;
   }
   const steps = Array.isArray(path.steps) ? path.steps.flatMap((step) => {
+    /**
+     * Callback for path.steps.flatMap within normalizeInitialRecommendedPath.
+     * @param step Step supplied by the caller.
+     * @returns the mapped collection.
+     * @returns an object with actionType; spread fields preserve the supplied base record.
+     * Delegates to normalizePracticeActionType, conditionChanges.filter, parameterEntries.map.
+     */
     const actionType = normalizePracticeActionType(step);
     const targetId = String(
       step?.target?.id
@@ -1047,8 +1357,21 @@ function normalizeInitialRecommendedPath(path) {
  * 返回路径：[...grouped.values()]。
  */
 function normalizeConnectionBindings(bindings) {
+  /**
+   * Normalize connection bindings.
+   * Return case: an array of 1 entries.
+   * Delegates to grouped.values.
+   */
   const grouped = new Map();
   (Array.isArray(bindings) ? bindings : []).forEach((binding) => {
+    /**
+     * Callback within normalizeConnectionBindings for the enclosing operation.
+     * @param binding Binding supplied by the caller.
+     * @returns undefined.
+     * Early exit when Object.values(normalized).some((value) => !value): undefined.
+     * Updates member state: grouped.
+     * Delegates to grouped.get, grouped.set.
+     */
     const normalized = {
       sourceDeviceId: String(binding?.sourceDeviceId ?? '').trim(),
       targetDeviceId: String(binding?.targetDeviceId ?? '').trim(),
@@ -1078,6 +1401,15 @@ function normalizeConnectionBindings(bindings) {
  * 成员写入：executableModel.connectionBindings、executableModel.displayConsoleDevices；调用时需考虑这些状态变更。
  */
 export function buildPracticeTaskPackage(input = {}) {
+  /**
+   * Assemble the public task package and private scoring data from the current workbench.
+   * Return case: an object with schemaVersion, kind, exportedAt, taskId, meta, publicData, privateData.
+   * Updates member state: executableModel.simulationConfig, executableModel.connectionBindings, renderData.timeUnit.
+   * Updates member state: executableModel.displayConsoleDevices.
+   * Delegates to clone, normalizeTimeUnit, normalizeInitialRecommendedPath.
+   * Delegates to normalizeConnectionBindings, buildDiagnosticConditions, diagnosticConditions.map.
+   * Delegates to buildInitialMeasurementData, points.forEach, buildMeasurementPortDeclarations.
+   */
   const meta = clone(input.meta, {});
   const executableModel = clone(input.executableModel, {
     schemaVersion: 1,
@@ -1134,6 +1466,12 @@ export function buildPracticeTaskPackage(input = {}) {
   );
   for (const points of [initialMeasurementData.physicalMeasurements, initialMeasurementData.virtualMeasurements]) {
     points.forEach((point) => {
+      /**
+       * Callback for points.forEach within buildPracticeTaskPackage.
+       * @param point Measurement-point metadata.
+       * Updates member state: point.source.samples, point.target.samples, point.samples.
+       * Delegates to convertSampleTimes.
+       */
       if (point.hasWireFault) {
         point.source.samples = convertSampleTimes(point.source.samples, timeUnit, 'time');
         point.target.samples = convertSampleTimes(point.target.samples, timeUnit, 'time');
@@ -1145,6 +1483,10 @@ export function buildPracticeTaskPackage(input = {}) {
   const renderData = buildMeasurementPortDeclarations(input.renderData, initialMeasurementData);
   renderData.timeUnit = timeUnit;
   renderData.devices.filter((device) => device.type === 'display_console').forEach((device) => {
+    /**
+     * Callback within buildPracticeTaskPackage for the enclosing operation.
+     * @param device Device supplied by the caller.
+     */
     Object.values(device.channels ?? {}).forEach((channel) => {
       if (Array.isArray(channel?.series)) channel.series = convertSampleTimes(channel.series, timeUnit, 't');
     });

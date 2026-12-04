@@ -36,6 +36,11 @@ export let DISPLAY_CONSOLE_VECTOR_PORT_ID = 'console-input';
  * 返回字段：id（标识）、name（名称）、dataType（数据类型）、vectorLength（向量Length）、vectorElementNames（向量ElementNames）、elementNames（elementNames）。
  */
 export function createDisplayConsoleVectorPort(inputs = DISPLAY_CONSOLE_INPUTS, port = {}) {
+  /**
+   * Create display console vector port.
+   * Return case: an object with id, name, dataType, vectorLength, vectorElementNames, elementNames.
+   * Delegates to DISPLAY_CONSOLE_INPUTS.map.
+   */
   const vectorElementNames = DISPLAY_CONSOLE_INPUTS.map((input, index) =>
     String(inputs[index]?.label || input.label));
   return {
@@ -327,6 +332,12 @@ export const DISPLAY_CONSOLE_PRESETS = {
  * 返回字段：inputs（输入集合）、ports（端口集合）、columns（列集合）、controls（controls）、sharedParameters（共享参数）。
  */
 export function createDisplayConsoleConfig(preset = {}) {
+  /**
+   * Create display console config.
+   * Return case: an object with inputs, ports, columns, controls, sharedParameters.
+   * Delegates to resolveInputs, configuredPorts.map, DISPLAY_CONSOLE_COLUMNS.map.
+   * Delegates to preset.controls.map, preset.sharedParameters.map.
+   */
   const inputSettings = preset.inputs ?? {};
   const fields = preset.fields ?? {};
   /**
@@ -336,6 +347,12 @@ export function createDisplayConsoleConfig(preset = {}) {
    * 返回路径：DISPLAY_CONSOLE_INPUTS.map((input, index) => { const setting = settings[input.key]; const overrides = setting && typeof 。
    */
   const resolveInputs = (settings = {}, defaults = DISPLAY_CONSOLE_INPUTS) => DISPLAY_CONSOLE_INPUTS.map((input, index) => {
+    /**
+     * Callback for DISPLAY_CONSOLE_INPUTS.map within createDisplayConsoleConfig.
+     * @param input Input supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * @returns an object with label, generateMeasurementPoint; spread fields preserve the supplied base record.
+     */
     const setting = settings[input.key];
     const overrides = setting && typeof setting === 'object' ? setting : {};
     const fallback = defaults[index] || input;
@@ -384,6 +401,11 @@ export function createDisplayConsoleConfig(preset = {}) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 export function applyDisplayConsoleConfiguration(configuration) {
+  /**
+   * Apply display console configuration.
+   * Updates member state: DISPLAY_CONSOLE_INPUTS, DISPLAY_CONSOLE_COLUMNS.
+   * Delegates to DISPLAY_CONSOLE_INPUTS.splice, DISPLAY_CONSOLE_COLUMNS.splice.
+   */
   const next = JSON.parse(JSON.stringify(configuration));
   DISPLAY_CONSOLE_INPUTS.splice(0, DISPLAY_CONSOLE_INPUTS.length, ...next.DISPLAY_CONSOLE_INPUTS);
   DISPLAY_CONSOLE_COLUMNS.splice(0, DISPLAY_CONSOLE_COLUMNS.length, ...next.DISPLAY_CONSOLE_COLUMNS);

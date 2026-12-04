@@ -22,5 +22,9 @@ const simulationState = reactive({
  * 返回路径：simulationState。
  */
 export function useSimulationState() {
+  /**
+   * Coordinate use simulation state.
+   * Return case: the simulation state value.
+   */
   return simulationState;
 }

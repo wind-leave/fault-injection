@@ -57,6 +57,10 @@ logger = logging.getLogger(__name__)
 # JSONbytes（_json_bytes）。
 # 参数 payload：载荷。
 # 返回路径：json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf-8')。
+# Coordinate json bytes.
+# Input payload: Incoming request data to validate and process.
+# Return case: json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf-8').
+# Delegates to json.dumps.
 def _json_bytes(payload):
     return json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
@@ -70,6 +74,14 @@ def _json_bytes(payload):
 # 分支条件：field not in payload；满足时执行对应分支。
 # 分支条件：required；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Coordinate practice identity field.
+# Input payload: Incoming request data to validate and process.
+# Input field: Field supplied by the caller.
+# Input required: Required supplied by the caller. Defaults to False.
+# Return case: ''.
+# Return case: the normalized value.
+# Delegates to SimulationBackendError, payload.get.
+# Raises SimulationBackendError('INVALID_SCHEMA', field, f'{field} must be a non-empty string or number').
 def _practice_identity_field(payload, field, required=False):
     """Normalize an external practice-task identifier.
 
@@ -122,11 +134,17 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 参数 format：格式化。
     # 可变位置参数 args：按调用顺序收集额外输入。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate log message.
+    # Input format: Format supplied by the caller.
+    # Return case: None.
     def log_message(self, format, *args):
         return
 
     # Reload both shipped modules and the persistent custom component catalog.
     # 返回路径：ModuleRegistry.from_manifests([ModuleRegistry.builtin_manifest_path(), self.component_registrar.manifest_path], discover=True)。
+    # Load component registry.
+    # Return case: the result of ModuleRegistry.from_manifests.
+    # Delegates to ModuleRegistry.from_manifests, ModuleRegistry.builtin_manifest_path.
     def _load_component_registry(self):
         """Reload both shipped modules and the persistent custom component catalog."""
         return ModuleRegistry.from_manifests([
@@ -138,6 +156,11 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 参数 status_code：状态代码。
     # 参数 payload：载荷。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate send json.
+    # Input status_code: Status code supplied by the caller.
+    # Input payload: Incoming request data to validate and process.
+    # Delegates to _json_bytes, self.send_response, self.send_header.
+    # Delegates to self.end_headers, self.wfile.write.
     def _send_json(self, status_code, payload):
         body = _json_bytes(payload)
         self.send_response(status_code)
@@ -149,6 +172,10 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 外部实训identity（_external_practice_identity）。
     # 参数 value：值。
     # 返回路径：int(text) if text.isdigit() else text。
+    # Coordinate external practice identity.
+    # Input value: Input value to normalize, inspect or transform.
+    # Return case: the result of int or the text value.
+    # Delegates to text.isdigit.
     @staticmethod
     def _external_practice_identity(value):
         text = str(value or "").strip()
@@ -162,6 +189,18 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 返回字段：status（状态）、url（地址）、httpStatus（http状态）。
     # 分支条件：not callback_url；满足时执行对应分支。
     # 分支条件：parsed.scheme not in {'http', 'https'} or not parsed.netloc；满足时执行对应分支。
+    # Coordinate publish practice result.
+    # Input session: Session supplied by the caller.
+    # Input result: Result supplied by the caller.
+    # Return case: a dictionary with status, reason.
+    # Return case: a dictionary with status, url, reason.
+    # Return case: a dictionary with status, url, httpStatus.
+    # Updates member state: evaluation_report.
+    # Early exit when not callback_url: a dictionary with status, reason.
+    # Early exit when 200 <= status_code < 300: a dictionary with status, url, httpStatus.
+    # Delegates to type, urlparse, logger.warning.
+    # Delegates to result.get, datetime.fromtimestamp, evaluation_report.pop.
+    # Delegates to self._external_practice_identity, Request, _json_bytes.
     def _publish_practice_result(self, session, result):
         callback_url = str(type(self).practice_result_callback_url or "").strip()
         if not callback_url:
@@ -208,6 +247,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 参数 store：store；默认 None。
     # 返回路径：candidate。
     # 分支条件：store is None or candidate not in store；满足时执行对应分支。
+    # Coordinate new id.
+    # Input prefix: Prefix supplied by the caller.
+    # Input store: Store supplied by the caller. Defaults to None.
+    # Return case: the candidate value.
+    # Early exit when store is None or candidate not in store: the candidate value.
+    # Delegates to uuid.uuid4.
     @staticmethod
     def _new_id(prefix, store=None):
         while True:
@@ -220,6 +265,13 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 返回字段：practiceSessions（实训Sessions）、simulationSessions（仿真Sessions）。
     # 分支条件：cls.practice_sessions.get(session_id) is not session；满足时执行对应分支。
     # 分支条件：not session.is_expired(now=checked_at)；满足时执行对应分支。
+    # Coordinate purge expired sessions.
+    # Input now: Wall-clock timestamp override for lifecycle calculations. Defaults to None.
+    # Return case: a dictionary with practiceSessions, simulationSessions.
+    # Updates member state: cls.practice_sessions, cls.sessions.
+    # Delegates to time.time, cls.practice_sessions.items, cls.practice_sessions.get.
+    # Delegates to session.is_expired, session.close, cls.practice_sessions.pop.
+    # Delegates to cls.sessions.pop, cls.practice_sessions.values, cls.sessions.items.
     @classmethod
     def purge_expired_sessions(cls, now=None):
         """Remove expired practice sessions and idle standalone sessions."""
@@ -279,6 +331,10 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 参数 run_id：运行标识。
     # 参数 exc：exc。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate send backend error.
+    # Input run_id: Stable identifier for run.
+    # Input exc: Exc supplied by the caller.
+    # Delegates to self._send_json, exc.to_response.
     def _send_backend_error(self, run_id, exc):
         status_code = {
             "OPERATION_ID_CONFLICT": 409,
@@ -290,6 +346,10 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 发送内部错误（_send_internal_error）。
     # 参数 run_id：运行标识。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate send internal error.
+    # Input run_id: Stable identifier for run.
+    # Delegates to logger.exception, urlparse, self._send_json.
+    # Delegates to logger.warning.
     def _send_internal_error(self, run_id):
         logger.exception(
             "unhandled backend exception runId=%s method=%s path=%s",
@@ -316,6 +376,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 分支条件：length <= 0；满足时执行对应分支。
     # 分支条件：length > MAX_REQUEST_BYTES；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Read json.
+    # Return case: the payload value.
+    # Delegates to self.headers.get, SimulationBackendError, self.rfile.read.
+    # Delegates to json.loads, raw.decode.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'Content-Length', 'invalid Content-Length').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'request', 'request body is required').
     def _read_json(self):
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -337,6 +403,9 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 发送notfound（_send_not_found）。
     # 参数 run_id：运行标识；默认 ''。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate send not found.
+    # Input run_id: Stable identifier for run. Defaults to ''.
+    # Delegates to self._send_json.
     def _send_not_found(self, run_id=""):
         self._send_json(404, {"runId": run_id, "status": "error", "errorCode": "NOT_FOUND", "field": "path", "message": "not found"})
 
@@ -344,6 +413,10 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 参数 run_id：运行标识；默认 ''。
     # 参数 session_id：会话标识；默认 ''。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate send session not found.
+    # Input run_id: Stable identifier for run. Defaults to ''.
+    # Input session_id: Stable identifier for session. Defaults to ''.
+    # Delegates to self._send_json.
     def _send_session_not_found(self, run_id="", session_id=""):
         self._send_json(
             404,
@@ -360,6 +433,10 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 参数 run_id：运行标识；默认 ''。
     # 参数 session_id：会话标识；默认 ''。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate send practice session not found.
+    # Input run_id: Stable identifier for run. Defaults to ''.
+    # Input session_id: Stable identifier for session. Defaults to ''.
+    # Delegates to self._send_json.
     def _send_practice_session_not_found(self, run_id="", session_id=""):
         self._send_json(
             404,
@@ -376,6 +453,10 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 参数 run_id：运行标识；默认 ''。
     # 参数 session_id：会话标识；默认 ''。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate send practice session expired.
+    # Input run_id: Stable identifier for run. Defaults to ''.
+    # Input session_id: Stable identifier for session. Defaults to ''.
+    # Delegates to self._send_json.
     def _send_practice_session_expired(self, run_id="", session_id=""):
         self._send_json(
             410,
@@ -393,6 +474,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 返回路径：''。
     # 返回路径：session_id.strip('/')。
     # 分支条件：not path.startswith(prefix) or not path.endswith(suffix)；满足时执行对应分支。
+    # Coordinate session step path.
+    # Input path: Path supplied by the caller.
+    # Return case: ''.
+    # Return case: the result of session_id.strip.
+    # Early exit when not path.startswith(prefix) or not path.endswith(suffix): ''.
+    # Delegates to path.startswith, path.endswith, session_id.strip.
     def _session_step_path(self, path):
         prefix = f"{self.session_endpoint}/"
         suffix = "/step"
@@ -406,6 +493,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 返回路径：''。
     # 返回路径：session_id.strip('/')。
     # 分支条件：not path.startswith(prefix)；满足时执行对应分支。
+    # Coordinate session delete path.
+    # Input path: Path supplied by the caller.
+    # Return case: ''.
+    # Return case: the result of session_id.strip.
+    # Early exit when not path.startswith(prefix): ''.
+    # Delegates to path.startswith, session_id.strip.
     def _session_delete_path(self, path):
         prefix = f"{self.session_endpoint}/"
         if not path.startswith(prefix):
@@ -418,6 +511,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 返回路径：''。
     # 返回路径：session_id.strip('/')。
     # 分支条件：not path.startswith(prefix) or not path.endswith(suffix)；满足时执行对应分支。
+    # Coordinate practice action path.
+    # Input path: Path supplied by the caller.
+    # Return case: ''.
+    # Return case: the result of session_id.strip.
+    # Early exit when not path.startswith(prefix) or not path.endswith(suffix): ''.
+    # Delegates to path.startswith, path.endswith, session_id.strip.
     def _practice_action_path(self, path):
         prefix = f"{self.practice_endpoint}/"
         suffix = "/action"
@@ -431,6 +530,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 返回路径：''。
     # 返回路径：session_id.strip('/')。
     # 分支条件：not path.startswith(prefix) or not path.endswith(suffix)；满足时执行对应分支。
+    # Coordinate practice submit path.
+    # Input path: Path supplied by the caller.
+    # Return case: ''.
+    # Return case: the result of session_id.strip.
+    # Early exit when not path.startswith(prefix) or not path.endswith(suffix): ''.
+    # Delegates to path.startswith, path.endswith, session_id.strip.
     def _practice_submit_path(self, path):
         prefix = f"{self.practice_endpoint}/"
         suffix = "/submit"
@@ -444,6 +549,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 返回路径：''。
     # 返回路径：session_id.strip('/')。
     # 分支条件：not path.startswith(prefix) or not path.endswith(suffix)；满足时执行对应分支。
+    # Coordinate practice status path.
+    # Input path: Path supplied by the caller.
+    # Return case: ''.
+    # Return case: the result of session_id.strip.
+    # Early exit when not path.startswith(prefix) or not path.endswith(suffix): ''.
+    # Delegates to path.startswith, path.endswith, session_id.strip.
     def _practice_status_path(self, path):
         prefix = f"{self.practice_endpoint}/"
         suffix = "/status"
@@ -458,6 +569,13 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 返回路径：session_id。
     # 分支条件：not path.startswith(prefix)；满足时执行对应分支。
     # 分支条件：not session_id or '/' in session_id；满足时执行对应分支。
+    # Coordinate practice delete path.
+    # Input path: Path supplied by the caller.
+    # Return case: ''.
+    # Return case: the session id value.
+    # Early exit when not path.startswith(prefix): ''.
+    # Early exit when not session_id or '/' in session_id: ''.
+    # Delegates to path.startswith, path[].strip.
     def _practice_delete_path(self, path):
         prefix = f"{self.practice_endpoint}/"
         if not path.startswith(prefix):
@@ -472,6 +590,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 返回路径：''。
     # 返回路径：module_id if module_id and '/' not in module_id else ''。
     # 分支条件：not path.startswith(prefix)；满足时执行对应分支。
+    # Coordinate component delete path.
+    # Input path: Path supplied by the caller.
+    # Return case: ''.
+    # Return case: the module id value or ''.
+    # Early exit when not path.startswith(prefix): ''.
+    # Delegates to path.startswith, path[].strip.
     def _component_delete_path(self, path):
         prefix = f"{self.component_endpoint}/"
         if not path.startswith(prefix):
@@ -485,6 +609,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 分支条件：isinstance(steps, bool) or not isinstance(steps, int)；满足时执行对应分支。
     # 分支条件：steps < 1 or steps > MAX_STEP_BATCH；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Validate steps.
+    # Input payload: Incoming request data to validate and process.
+    # Return case: the steps value.
+    # Delegates to payload.get, SimulationBackendError.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'steps', 'steps must be an integer').
+    # Raises SimulationBackendError('SIMULATION_LIMIT_EXCEEDED', 'steps', 'steps is outside the allowed range').
     def _validate_steps(self, payload):
         steps = payload.get("steps", 1)
         if isinstance(steps, bool) or not isinstance(steps, int):
@@ -502,6 +632,14 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 分支条件：target_fault_ids is not None；满足时执行对应分支。
     # 分支条件：not isinstance(target_fault_ids, list) or not target_fault_ids；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Build troubleshooting plan.
+    # Input run_id: Stable identifier for run.
+    # Input started: Started supplied by the caller.
+    # Delegates to self._read_json, payload.get, SimulationBackendError.
+    # Delegates to target_fault_id.strip, build_multi_fault_troubleshooting_plan, self._send_json.
+    # Delegates to time.monotonic.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'targetFaultIds', 'targetFaultIds must be a non-empty array').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'targetFaultId', 'targetFaultId or targetFaultIds is required').
     def _build_troubleshooting_plan(self, run_id, started):
         payload = self._read_json()
         d_matrix = payload.get("dMatrix")
@@ -541,6 +679,15 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 分支条件：required_token；满足时执行对应分支。
     # 分支条件：self.headers.get('X-GZ-Component-Registration-Token', '') != required_token；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Register component.
+    # Input run_id: Stable identifier for run.
+    # Input started: Started supplied by the caller.
+    # Updates member state: .
+    # Delegates to os.environ.get, self.headers.get, SimulationBackendError.
+    # Delegates to self.component_registrar.register, self._read_json, type.
+    # Delegates to self._load_component_registry, self._send_json, time.monotonic.
+    # Raises SimulationBackendError('UNAUTHORIZED', 'X-GZ-Component-Registration-Token', 'invalid component registration token').
+    # Raises SimulationBackendError('UNAUTHORIZED', 'client', 'component registration is limited to localhost').
     def _register_component(self, run_id, started):
         # Registration installs executable source.  Keep the endpoint local by
         # default; a deployed service can opt into a bearer-like shared token.
@@ -571,6 +718,16 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 分支条件：required_token；满足时执行对应分支。
     # 分支条件：self.headers.get('X-GZ-Component-Registration-Token', '') != required_token；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate delete component.
+    # Input run_id: Stable identifier for run.
+    # Input module_id: Stable identifier for module.
+    # Input started: Started supplied by the caller.
+    # Updates member state: .
+    # Delegates to os.environ.get, self.headers.get, SimulationBackendError.
+    # Delegates to self.component_registrar.unregister, type, self._load_component_registry.
+    # Delegates to self._send_json, time.monotonic.
+    # Raises SimulationBackendError('UNAUTHORIZED', 'X-GZ-Component-Registration-Token', 'invalid component registration token').
+    # Raises SimulationBackendError('UNAUTHORIZED', 'client', 'component registration is limited to localhost').
     def _delete_component(self, run_id, module_id, started):
         required_token = os.environ.get("GZ_COMPONENT_REGISTRATION_TOKEN", "")
         client_host = self.client_address[0]
@@ -599,6 +756,16 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 分支条件：required_token；满足时执行对应分支。
     # 分支条件：self.headers.get('X-GZ-Component-Registration-Token', '') != required_token；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Update component.
+    # Input run_id: Stable identifier for run.
+    # Input module_id: Stable identifier for module.
+    # Input started: Started supplied by the caller.
+    # Updates member state: self.component_registrar, .
+    # Delegates to os.environ.get, self.headers.get, SimulationBackendError.
+    # Delegates to self.component_registrar.update, self._read_json, type.
+    # Delegates to self._load_component_registry, self._send_json, time.monotonic.
+    # Raises SimulationBackendError('UNAUTHORIZED', 'X-GZ-Component-Registration-Token', 'invalid component registration token').
+    # Raises SimulationBackendError('UNAUTHORIZED', 'client', 'component registration is limited to localhost').
     def _update_component(self, run_id, module_id, started):
         required_token = os.environ.get("GZ_COMPONENT_REGISTRATION_TOKEN", "")
         client_host = self.client_address[0]
@@ -626,6 +793,15 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 分支条件：required_token；满足时执行对应分支。
     # 分支条件：self.headers.get('X-GZ-Component-Registration-Token', '') != required_token；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate delete components.
+    # Input run_id: Stable identifier for run.
+    # Input started: Started supplied by the caller.
+    # Updates member state: .
+    # Delegates to os.environ.get, self.headers.get, SimulationBackendError.
+    # Delegates to self._read_json, self.component_registrar.unregister_many, payload.get.
+    # Delegates to type, self._load_component_registry, self._send_json.
+    # Raises SimulationBackendError('UNAUTHORIZED', 'X-GZ-Component-Registration-Token', 'invalid component registration token').
+    # Raises SimulationBackendError('UNAUTHORIZED', 'client', 'component registration is limited to localhost').
     def _delete_components(self, run_id, started):
         required_token = os.environ.get("GZ_COMPONENT_REGISTRATION_TOKEN", "")
         client_host = self.client_address[0]
@@ -653,6 +829,14 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：len(self.sessions) >= self.max_active_simulation_sessions；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Create session.
+    # Input run_id: Stable identifier for run.
+    # Input started: Started supplied by the caller.
+    # Updates member state: self.sessions[].
+    # Delegates to self._read_json, compile_graph, type.
+    # Delegates to SimulationBackendError, self._new_id, SimulationSession.
+    # Delegates to self._send_json, time.monotonic.
+    # Raises SimulationBackendError('SIMULATION_LIMIT_EXCEEDED', 'sessions', 'too many active simulation sessions').
     def _create_session(self, run_id, started):
         payload = self._read_json()
         graph = compile_graph(payload, self.registry)
@@ -696,6 +880,16 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 分支条件：not isinstance(actual_only, bool)；满足时执行对应分支。
     # 分支条件：session is self._session_reservation；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate step session.
+    # Input run_id: Stable identifier for run.
+    # Input session_id: Stable identifier for session.
+    # Input started: Started supplied by the caller.
+    # Return case: None.
+    # Updates member state: result[], result[][].
+    # Delegates to self._read_json, self._validate_steps, payload.get.
+    # Delegates to SimulationBackendError, self.sessions.get, self._send_session_not_found.
+    # Delegates to session.step, time.monotonic, self._send_json.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'actualOnly', 'actualOnly must be a boolean').
     def _step_session(self, run_id, session_id, started):
         payload = self._read_json()
         steps = self._validate_steps(payload)
@@ -733,6 +927,17 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 分支条件：practice_type != PRACTICE_TYPE_TROUBLESHOOTING；满足时执行对应分支。
     # 分支条件：len(self.practice_sessions) >= self.max_active_practice_sessions；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Create practice session.
+    # Input run_id: Stable identifier for run.
+    # Input started: Started supplied by the caller.
+    # Return case: None.
+    # Updates member state: self.practice_sessions[], self.practice_sessions, self.sessions[].
+    # Updates member state: self.sessions, result[].
+    # Delegates to self._read_json, normalize_practice_type, payload.get.
+    # Delegates to _practice_identity_field, type, SimulationBackendError.
+    # Delegates to self._new_id, SequencePracticeSession, session.initial_response.
+    # Raises SimulationBackendError('SIMULATION_LIMIT_EXCEEDED', 'practiceSessions', 'too many active practice sessions').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'simulationPackage', 'simulationPackage must be an object').
     def _create_practice_session(self, run_id, started):
         payload = self._read_json()
         practice_type = normalize_practice_type(payload.get("practiceType"))
@@ -853,6 +1058,15 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：session is self._session_reservation；满足时执行对应分支。
     # 分支条件：session is None；满足时执行对应分支。
+    # Record practice action.
+    # Input run_id: Stable identifier for run.
+    # Input session_id: Stable identifier for session.
+    # Input started: Started supplied by the caller.
+    # Return case: None.
+    # Updates member state: self.practice_sessions, self.sessions, result[].
+    # Delegates to self._read_json, self._validate_steps, self.practice_sessions.get.
+    # Delegates to self._send_practice_session_not_found, session.is_expired, session.close.
+    # Delegates to self.practice_sessions.pop, self.sessions.pop, session.record_action.
     def _record_practice_action(self, run_id, session_id, started):
         payload = self._read_json()
         steps = self._validate_steps(payload)
@@ -892,6 +1106,15 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：session is self._session_reservation；满足时执行对应分支。
     # 分支条件：session is None；满足时执行对应分支。
+    # Submit practice session.
+    # Input run_id: Stable identifier for run.
+    # Input session_id: Stable identifier for session.
+    # Input started: Started supplied by the caller.
+    # Return case: None.
+    # Updates member state: self.practice_sessions, self.sessions, result[].
+    # Delegates to self._read_json, self.practice_sessions.get, self._send_practice_session_not_found.
+    # Delegates to session.is_expired, session.close, self.practice_sessions.pop.
+    # Delegates to self.sessions.pop, session.submit, self._send_practice_session_expired.
     def _submit_practice_session(self, run_id, session_id, started):
         payload = self._read_json()
         with self.practice_sessions_lock:
@@ -932,6 +1155,15 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：session is self._session_reservation；满足时执行对应分支。
     # 分支条件：session is None；满足时执行对应分支。
+    # Coordinate practice status.
+    # Input run_id: Stable identifier for run.
+    # Input session_id: Stable identifier for session.
+    # Input started: Started supplied by the caller.
+    # Return case: None.
+    # Updates member state: self.practice_sessions, self.sessions, result[].
+    # Delegates to self.practice_sessions.get, self._send_practice_session_not_found, session.is_expired.
+    # Delegates to session.close, self.practice_sessions.pop, self.sessions.pop.
+    # Delegates to session.status_response, self._send_practice_session_expired, time.monotonic.
     def _practice_status(self, run_id, session_id, started):
         with self.practice_sessions_lock:
             session = self.practice_sessions.get(session_id)
@@ -968,6 +1200,15 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：session is self._session_reservation；满足时执行对应分支。
     # 分支条件：session is None；满足时执行对应分支。
+    # Coordinate delete practice session.
+    # Input run_id: Stable identifier for run.
+    # Input session_id: Stable identifier for session.
+    # Input started: Started supplied by the caller.
+    # Return case: None.
+    # Updates member state: self.practice_sessions, self.sessions.
+    # Delegates to self.practice_sessions.get, self._send_practice_session_not_found, session.close.
+    # Delegates to self.practice_sessions.pop, self.sessions.pop, self._send_json.
+    # Delegates to time.monotonic.
     def _delete_practice_session(self, run_id, session_id, started):
         with self.practice_sessions_lock:
             session = self.practice_sessions.get(session_id)
@@ -1001,6 +1242,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：path != self.endpoint and path != self.session_endpoint and (path != self.practice_endpoint) and (path != self.troubleshooting_plan_endpoint) and (pat；满足时执行对应分支。
     # 分支条件：path == self.troubleshooting_plan_endpoint；满足时执行对应分支。
+    # Coordinate do POST.
+    # Return case: None.
+    # Updates member state: result[][].
+    # Delegates to self._new_id, urlparse, self._session_step_path.
+    # Delegates to self._practice_action_path, self._practice_submit_path, self._send_not_found.
+    # Delegates to time.monotonic, self._build_troubleshooting_plan, self._register_component.
     def do_POST(self):
         run_id = self._new_id("run")
         path = urlparse(self.path).path
@@ -1051,6 +1298,11 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：path == '/api/components/discovered'；满足时执行对应分支。
     # 分支条件：path == '/healthz'；满足时执行对应分支。
+    # Coordinate do GET.
+    # Return case: None.
+    # Delegates to self._new_id, urlparse, type.
+    # Delegates to self._send_json, self._practice_status_path, self._send_not_found.
+    # Delegates to time.monotonic, self._practice_status, self._send_backend_error.
     def do_GET(self):
         run_id = self._new_id("run")
         path = urlparse(self.path).path
@@ -1079,6 +1331,11 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # doPUT（do_PUT）。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：not module_id；满足时执行对应分支。
+    # Coordinate do PUT.
+    # Return case: None.
+    # Delegates to self._new_id, self._component_delete_path, urlparse.
+    # Delegates to self._send_not_found, time.monotonic, self._update_component.
+    # Delegates to self._send_backend_error, self._send_internal_error.
     def do_PUT(self):
         run_id = self._new_id("run")
         module_id = self._component_delete_path(urlparse(self.path).path)
@@ -1097,6 +1354,12 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：component_module_id；满足时执行对应分支。
     # 分支条件：practice_session_id；满足时执行对应分支。
+    # Coordinate do DELETE.
+    # Return case: None.
+    # Updates member state: self.sessions.
+    # Delegates to self._new_id, urlparse, time.monotonic.
+    # Delegates to self._component_delete_path, self._delete_component, self._practice_delete_path.
+    # Delegates to self._delete_practice_session, self._session_delete_path, session_id.endswith.
     def do_DELETE(self):
         run_id = self._new_id("run")
         path = urlparse(self.path).path
@@ -1141,6 +1404,12 @@ class _SessionReaper:
     # 参数 handler_class：handler类。
     # 参数 interval_seconds：intervalseconds；默认 SESSION_REAPER_INTERVAL_SECONDS。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate init.
+    # Input handler_class: Handler class supplied by the caller.
+    # Input interval_seconds: Interval seconds expressed in seconds. Defaults to SESSION_REAPER_INTERVAL_SECONDS.
+    # Updates member state: self.handler_class, self.interval_seconds, self.stop_event.
+    # Updates member state: self.thread.
+    # Delegates to threading.Event, threading.Thread.
     def __init__(self, handler_class, interval_seconds=SESSION_REAPER_INTERVAL_SECONDS):
         # 实例状态 self.handler_class：handler类。
         # 初始化值：handler_class。
@@ -1158,6 +1427,9 @@ class _SessionReaper:
     # 运行（_run）。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：removed['practiceSessions'] or removed['simulationSessions']；满足时执行对应分支。
+    # Coordinate run.
+    # Delegates to self.stop_event.wait, self.handler_class.purge_expired_sessions, logger.info.
+    # Delegates to logger.exception.
     def _run(self):
         while not self.stop_event.wait(self.interval_seconds):
             try:
@@ -1169,11 +1441,15 @@ class _SessionReaper:
 
     # 启动（start）。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate start.
+    # Delegates to self.thread.start.
     def start(self):
         self.thread.start()
 
     # 停止（stop）。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate stop.
+    # Delegates to self.stop_event.set, self.thread.join.
     def stop(self):
         self.stop_event.set()
         self.thread.join(timeout=max(1.0, self.interval_seconds + 1.0))
@@ -1183,6 +1459,12 @@ class _SessionReaper:
 # 参数 host：host；默认 '127.0.0.1'。
 # 参数 port：端口；默认 8766。
 # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+# Coordinate serve.
+# Input host: Host supplied by the caller. Defaults to '127.0.0.1'.
+# Input port: Port supplied by the caller. Defaults to 8766.
+# Delegates to ThreadingHTTPServer, _SessionReaper, reaper.start.
+# Delegates to print, server.serve_forever, reaper.stop.
+# Delegates to server.server_close.
 def serve(host="127.0.0.1", port=8766):
     server = ThreadingHTTPServer((host, port), SimulationBackendHandler)
     reaper = _SessionReaper(SimulationBackendHandler)

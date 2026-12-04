@@ -35,6 +35,10 @@ import { COMPONENT_REGISTRY } from './componentRegistry.js';
  * 返回路径：JSON.parse(JSON.stringify(value))。
  */
 function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value));
 }
 
@@ -44,6 +48,11 @@ function clone(value) {
  * 返回字段：moduleId（module标识）、fileName（文件名称）、entryFunction（条目Function）、category（category）、sourcePackageId（源包标识）、sourcePackageName（源包名称）、parsedInterface（parsedInterface）。
  */
 function normalizeModule(module) {
+  /**
+   * Normalize module.
+   * Return case: an object with moduleId, fileName, entryFunction, category, sourcePackageId, sourcePackageName, parsedInterface.
+   * Delegates to clone.
+   */
   const safeModule = clone(module ?? {});
 
   return {
@@ -63,9 +72,20 @@ function normalizeModule(module) {
  * 返回路径：registry。
  */
 function createModuleRegistry(pythonModules) {
+  /**
+   * Create module registry.
+   * Return case: the registry value.
+   * Delegates to pythonModules.forEach.
+   */
   const registry = new Map();
 
   pythonModules.forEach((module) => {
+    /**
+     * Callback for pythonModules.forEach within createModuleRegistry.
+     * @param module Module supplied by the caller.
+     * Updates member state: registry.
+     * Delegates to normalizeModule, hasUsableText, registry.has.
+     */
     const normalized = normalizeModule(module);
 
     if (hasUsableText(normalized.moduleId) && !registry.has(normalized.moduleId)) {
@@ -87,6 +107,11 @@ function createModuleRegistry(pythonModules) {
  * 分支条件：isPlainObject(snapshot?.canvases)；满足时进入对应处理路径。
  */
 function collectSnapshotNodes(snapshot) {
+  /**
+   * Collect snapshot nodes.
+   * Return case: the nodes value.
+   * Delegates to appendNodes, isPlainObject.
+   */
   const nodes = [];
   const seenNodeIds = new Set();
   /**
@@ -96,11 +121,26 @@ function collectSnapshotNodes(snapshot) {
    * 分支条件：!Array.isArray(items)；满足时进入对应处理路径。
    */
   const appendNodes = (items) => {
+    /**
+     * Append nodes.
+     * @param items Entries to process in their current order.
+     * @returns undefined.
+     * Early exit when !Array.isArray(items): undefined.
+     * Delegates to items.forEach.
+     */
     if (!Array.isArray(items)) {
       return;
     }
 
     items.forEach((node) => {
+      /**
+       * Callback for items.forEach within collectSnapshotNodes.
+       * @param node Component or canvas-node record.
+       * @returns undefined.
+       * Early exit when nodeId && seenNodeIds.has(nodeId): undefined.
+       * Updates member state: nodes, seenNodeIds.
+       * Delegates to isPlainObject, nodes.push, hasUsableText.
+       */
       if (!isPlainObject(node)) {
         nodes.push(node);
         return;
@@ -136,6 +176,11 @@ function collectSnapshotNodes(snapshot) {
  * 分支条件：isPlainObject(snapshot?.canvases)；满足时进入对应处理路径。
  */
 function collectSnapshotEdges(snapshot) {
+  /**
+   * Collect snapshot edges.
+   * Return case: the edges value.
+   * Delegates to appendEdges, isPlainObject.
+   */
   const edges = [];
   const seenEdgeIds = new Set();
   /**
@@ -145,11 +190,26 @@ function collectSnapshotEdges(snapshot) {
    * 分支条件：!Array.isArray(items)；满足时进入对应处理路径。
    */
   const appendEdges = (items) => {
+    /**
+     * Append edges.
+     * @param items Entries to process in their current order.
+     * @returns undefined.
+     * Early exit when !Array.isArray(items): undefined.
+     * Delegates to items.forEach.
+     */
     if (!Array.isArray(items)) {
       return;
     }
 
     items.forEach((edge) => {
+      /**
+       * Callback for items.forEach within collectSnapshotEdges.
+       * @param edge Connection record joining source and target ports.
+       * @returns undefined.
+       * Early exit when !isPlainObject(edge): undefined.
+       * Updates member state: seenEdgeIds, edges.
+       * Delegates to isPlainObject, hasUsableText, seenEdgeIds.has.
+       */
       if (!isPlainObject(edge)) {
         return;
       }
@@ -183,6 +243,10 @@ function collectSnapshotEdges(snapshot) {
  * 返回路径：record?.modelId || record?.faultModelId || record?.faultTypeId || record?.faultId || ''。
  */
 function faultModelIdFromRecord(record = {}) {
+  /**
+   * Coordinate fault model id from record.
+   * Return case: record?.modelId || record?.faultModelId || record?.faultTypeId || record?.faultId || ''.
+   */
   return record?.modelId
     || record?.faultModelId
     || record?.faultTypeId
@@ -198,6 +262,14 @@ function faultModelIdFromRecord(record = {}) {
  * 分支条件：!hasUsableText(id)；满足时进入对应处理路径。
  */
 function createEmbeddedFaultModel(record = {}) {
+  /**
+   * Create embedded fault model.
+   * Return case: null.
+   * Return case: an object with id, name, layer, layerKey, modelClass, runtimeBehavior, defaultParameters.
+   * Early exit when !hasUsableText(id): null.
+   * Delegates to isPlainObject, faultModelIdFromRecord, hasUsableText.
+   * Delegates to clone.
+   */
   const payload = isPlainObject(record?.injectedFault) ? record.injectedFault : record;
   const id = faultModelIdFromRecord(payload) || faultModelIdFromRecord(record);
   if (!hasUsableText(id)) {
@@ -227,12 +299,24 @@ function createEmbeddedFaultModel(record = {}) {
  * 返回路径：Array.from(models.values())。
  */
 function collectEmbeddedFaultModels(snapshot = {}) {
+  /**
+   * Collect embedded fault models.
+   * Return case: the result of Array.from.
+   * Delegates to collectSnapshotNodes, collectSnapshotEdges, records.forEach.
+   * Delegates to models.values.
+   */
   const records = [
     ...(Array.isArray(snapshot.faultInstances) ? snapshot.faultInstances : []),
     ...(Array.isArray(snapshot.faultTags) ? snapshot.faultTags : [])
   ];
 
   [...collectSnapshotNodes(snapshot), ...collectSnapshotEdges(snapshot)].forEach((target) => {
+    /**
+     * Callback within collectEmbeddedFaultModels for the enclosing operation.
+     * @param target Target object selected by the caller.
+     * Updates member state: records.
+     * Delegates to isPlainObject, records.push.
+     */
     if (isPlainObject(target?.injectedFault)) {
       records.push(target.injectedFault);
     }
@@ -243,6 +327,12 @@ function collectEmbeddedFaultModels(snapshot = {}) {
 
   const models = new Map();
   records.forEach((record) => {
+    /**
+     * Callback for records.forEach within collectEmbeddedFaultModels.
+     * @param record Record supplied by the caller.
+     * Updates member state: models.
+     * Delegates to createEmbeddedFaultModel, models.set.
+     */
     const model = createEmbeddedFaultModel(record);
     // Later records come from the bound target itself and normally carry the
     // complete runtime payload, unlike the compact faultInstances entry.
@@ -263,6 +353,13 @@ function collectEmbeddedFaultModels(snapshot = {}) {
  * 成员写入：nextPackage.faultLibrary；调用时需考虑这些状态变更。
  */
 function embedReferencedFaultModels(pkg = {}) {
+  /**
+   * Coordinate embed referenced fault models.
+   * Return case: the next package value.
+   * Updates member state: nextPackage.faultLibrary.
+   * Delegates to clone, registerIds, collectEmbeddedFaultModels.
+   * Delegates to embeddedModels.filter.
+   */
   const nextPackage = clone(pkg ?? {});
   const existingLibrary = Array.isArray(nextPackage.faultLibrary) ? nextPackage.faultLibrary : [];
   const existingIds = new Set();
@@ -274,10 +371,23 @@ function embedReferencedFaultModels(pkg = {}) {
    * 分支条件：!Array.isArray(models)；满足时进入对应处理路径。
    */
   const registerIds = (models) => {
+    /**
+     * Register ids.
+     * @param models Models supplied by the caller.
+     * @returns undefined.
+     * Early exit when !Array.isArray(models): undefined.
+     * Delegates to models.forEach.
+     */
     if (!Array.isArray(models)) {
       return;
     }
     models.forEach((model) => {
+      /**
+       * Callback for models.forEach within embedReferencedFaultModels.
+       * @param model Model supplied by the caller.
+       * Updates member state: existingIds.
+       * Delegates to isPlainObject, hasUsableText, existingIds.add.
+       */
       if (isPlainObject(model) && hasUsableText(model.id)) {
         existingIds.add(model.id);
       }
@@ -308,6 +418,12 @@ function embedReferencedFaultModels(pkg = {}) {
  * 成员写入：safeSnapshot.modelNodes；调用时需考虑这些状态变更。
  */
 function mapSnapshotNodes(snapshot, transformNode) {
+  /**
+   * Coordinate map snapshot nodes.
+   * Return case: the safe snapshot value.
+   * Updates member state: safeSnapshot.modelNodes.
+   * Delegates to clone, safeSnapshot.modelNodes.map, isPlainObject.
+   */
   const safeSnapshot = clone(snapshot ?? {});
 
   safeSnapshot.modelNodes = Array.isArray(safeSnapshot.modelNodes)
@@ -316,6 +432,14 @@ function mapSnapshotNodes(snapshot, transformNode) {
 
   if (isPlainObject(safeSnapshot.canvases)) {
     Object.entries(safeSnapshot.canvases).forEach(([canvasId, canvas]) => {
+      /**
+       * Callback within mapSnapshotNodes for the enclosing operation.
+       * @param [canvasId, canvas] [canvas id, canvas] supplied by the caller.
+       * @returns undefined.
+       * Early exit when !isPlainObject(canvas): undefined.
+       * Updates member state: safeSnapshot.canvases[].
+       * Delegates to isPlainObject, canvas.nodes.map.
+       */
       if (!isPlainObject(canvas)) {
         return;
       }
@@ -336,6 +460,11 @@ function mapSnapshotNodes(snapshot, transformNode) {
  * 返回路径：Boolean( binding?.bound && (binding?.sourceKind === 'builtin' // Models saved before sourceKind was introduced retain th。
  */
 function isBuiltinSimulationBinding(binding) {
+  /**
+   * Determine builtin simulation binding.
+   * Return case: the result of Boolean.
+   * Delegates to hasUsableText, isPlainObject.
+   */
   return Boolean(
     binding?.bound
       && (binding?.sourceKind === 'builtin'
@@ -356,6 +485,14 @@ function isBuiltinSimulationBinding(binding) {
  * 分支条件：!isBuiltinSimulationBinding(binding)；满足时进入对应处理路径。
  */
 function recoverBuiltinSimulationBinding(node) {
+  /**
+   * Coordinate recover builtin simulation binding.
+   * Return case: the node value.
+   * Return case: an object with pythonBinding; spread fields preserve the supplied base record.
+   * Early exit when !isPlainObject(node) || node.type !== 'simulation_block' || node?.pythonBinding?.bound: the node value.
+   * Early exit when !isBuiltinSimulationBinding(binding): the node value.
+   * Delegates to isPlainObject, isBuiltinSimulationBinding, clone.
+   */
   if (!isPlainObject(node) || node.type !== 'simulation_block' || node?.pythonBinding?.bound) {
     return node;
   }
@@ -392,6 +529,11 @@ function recoverBuiltinSimulationBinding(node) {
  * 返回路径：Boolean( binding?.bound && hasUsableText(binding.entryFunction) && (hasUsableText(binding.moduleId) || hasUsableText(bin。
  */
 function isHydratedBinding(binding) {
+  /**
+   * Determine hydrated binding.
+   * Return case: the result of Boolean.
+   * Delegates to hasUsableText.
+   */
   return Boolean(
     binding?.bound
       && hasUsableText(binding.entryFunction)
@@ -409,6 +551,15 @@ function isHydratedBinding(binding) {
  * 分支条件：isHydratedBinding(binding)；满足时进入对应处理路径。
  */
 function hydrateSimulationBinding(binding, moduleEntry) {
+  /**
+   * Coordinate hydrate simulation binding.
+   * Return case: the binding value.
+   * Return case: the merged binding value.
+   * Early exit when !binding?.bound || !moduleEntry || !isPlainObject(moduleEntry.parsedInterface): the binding value.
+   * Early exit when isHydratedBinding(binding): the binding value.
+   * Delegates to isPlainObject, isHydratedBinding, createSimulationBlockPythonBinding.
+   * Delegates to clone.
+   */
   if (!binding?.bound || !moduleEntry || !isPlainObject(moduleEntry.parsedInterface)) {
     return binding;
   }
@@ -457,6 +608,11 @@ function hydrateSimulationBinding(binding, moduleEntry) {
  * 返回字段：snapshot（快照）、errors（错误集合）。
  */
 function hydrateSnapshotBindings(snapshot, pythonModules) {
+  /**
+   * Coordinate hydrate snapshot bindings.
+   * Return case: an object with snapshot, errors.
+   * Delegates to createModuleRegistry, mapSnapshotNodes.
+   */
   const registry = createModuleRegistry(pythonModules);
   const errors = [];
   /**
@@ -470,6 +626,16 @@ function hydrateSnapshotBindings(snapshot, pythonModules) {
    * 后续分支条件：!isHydratedBinding(hydratedBinding)；按函数中的先后顺序参与处理。
    */
   const hydrateNode = (node) => {
+    /**
+     * Coordinate hydrate node.
+     * @param node Component or canvas-node record.
+     * @returns the node value.
+     * @returns an object with pythonBinding; spread fields preserve the supplied base record.
+     * Early exit when !isPlainObject(node) || node.type !== 'simulation_block' || !node?.pythonBinding?.bound: the node value.
+     * Updates member state: errors.
+     * Delegates to isPlainObject, registry.get, isHydratedBinding.
+     * Delegates to errors.push, hydrateSimulationBinding.
+     */
     if (!isPlainObject(node) || node.type !== 'simulation_block' || !node?.pythonBinding?.bound) {
       return node;
     }
@@ -515,6 +681,17 @@ function hydrateSnapshotBindings(snapshot, pythonModules) {
  * 后续分支条件：!binding || !binding.bound；按函数中的先后顺序参与处理。
  */
 function exportSimulationNode(node) {
+  /**
+   * Export simulation node.
+   * Return case: the node value.
+   * Return case: the result of clone.
+   * Return case: an object with pythonBinding; spread fields preserve the supplied base record.
+   * Early exit when !isPlainObject(node): the node value.
+   * Early exit when node?.type !== 'simulation_block': the result of clone.
+   * Early exit when !binding || !binding.bound: an object with pythonBinding; spread fields preserve the supplied base record.
+   * Delegates to isPlainObject, clone, hasUsableText.
+   * Delegates to isBuiltinSimulationBinding.
+   */
   if (!isPlainObject(node)) {
     return node;
   }
@@ -551,7 +728,20 @@ function exportSimulationNode(node) {
  * 返回路径：collectSnapshotNodes(snapshot).reduce((modules, node) => { if (!isPlainObject(node) || node.type !== 'simulation_block' 。
  */
 function collectPythonModulesFromSnapshot(snapshot) {
+  /**
+   * Collect python modules from snapshot.
+   * Return case: collectSnapshotNodes(snapshot).reduce((modules, node) => { if (!isPlainObject(node) || node.type !==.
+   * Delegates to collectSnapshotNodes.
+   */
   return collectSnapshotNodes(snapshot).reduce((modules, node) => {
+    /**
+     * Callback within collectPythonModulesFromSnapshot for the enclosing operation.
+     * @param modules Modules supplied by the caller.
+     * @param node Component or canvas-node record.
+     * @returns the modules value.
+     * Early exit when !isPlainObject(node) || node.type !== 'simulation_block' || !node?.pythonBinding?.bound: the modules value.
+     * Delegates to isPlainObject.
+     */
     if (!isPlainObject(node) || node.type !== 'simulation_block' || !node?.pythonBinding?.bound) {
       return modules;
     }
@@ -568,6 +758,11 @@ function collectPythonModulesFromSnapshot(snapshot) {
  * 返回路径：typeof value === 'string' && value.trim().length > 0。
  */
 function hasUsableText(value) {
+  /**
+   * Check for usable text.
+   * Return case: typeof value === 'string' && value.trim().length > 0.
+   * Delegates to value.trim.
+   */
   return typeof value === 'string' && value.trim().length > 0;
 }
 
@@ -577,6 +772,10 @@ function hasUsableText(value) {
  * 返回路径：Boolean(value) && typeof value === 'object' && !Array.isArray(value)。
  */
 function isPlainObject(value) {
+  /**
+   * Determine plain object.
+   * Return case: Boolean(value) && typeof value === 'object' && !Array.isArray(value).
+   */
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
@@ -589,12 +788,25 @@ function isPlainObject(value) {
  * 分支条件：!Array.isArray(value)；满足时进入对应处理路径。
  */
 function validatePlainObjectArray(errors, value, path) {
+  /**
+   * Validate plain object array.
+   * Return case: undefined.
+   * Updates member state: errors.
+   * Delegates to errors.push, value.forEach.
+   */
   if (!Array.isArray(value)) {
     errors.push(`${path} must be an array.`);
     return;
   }
 
   value.forEach((item, index) => {
+    /**
+     * Callback for value.forEach within validatePlainObjectArray.
+     * @param item Item supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * Updates member state: errors.
+     * Delegates to isPlainObject, errors.push.
+     */
     if (!isPlainObject(item)) {
       errors.push(`${path}[${index}] must be an object.`);
     }
@@ -612,6 +824,15 @@ function validatePlainObjectArray(errors, value, path) {
  * 后续分支条件：!isPlainObject(pkg.workbenchSnapshot)；按函数中的先后顺序参与处理。
  */
 export function validateFlightModelPackage(pkg) {
+  /**
+   * Validate flight model package.
+   * Return case: an object with ok, errors.
+   * Early exit when !isPlainObject(pkg): an object with ok, errors.
+   * Updates member state: errors.
+   * Delegates to isPlainObject, SUPPORTED_FLIGHT_MODEL_SCHEMA_VERSIONS.has, errors.push.
+   * Delegates to pkg.pythonModules.forEach, validatePlainObjectArray, registerFaultIds.
+   * Delegates to collectSnapshotNodes.
+   */
   const errors = [];
   const seenModuleIds = new Set();
   const seenFileNames = new Set();
@@ -632,6 +853,14 @@ export function validateFlightModelPackage(pkg) {
     errors.push('pythonModules must be an array.');
   } else {
     pkg.pythonModules.forEach((module, index) => {
+      /**
+       * Callback for pkg.pythonModules.forEach within validateFlightModelPackage.
+       * @param module Module supplied by the caller.
+       * @param index Zero-based position in the current sequence.
+       * @returns undefined.
+       * Updates member state: errors, seenModuleIds, seenFileNames.
+       * Delegates to isPlainObject, errors.push, hasUsableText.
+       */
       if (!isPlainObject(module)) {
         errors.push(`pythonModules[${index}] must be an object.`);
         return;
@@ -693,11 +922,24 @@ export function validateFlightModelPackage(pkg) {
    * 分支条件：!Array.isArray(collection)；满足时进入对应处理路径。
    */
   const registerFaultIds = (collection) => {
+    /**
+     * Register fault ids.
+     * @param collection Collection supplied by the caller.
+     * @returns undefined.
+     * Early exit when !Array.isArray(collection): undefined.
+     * Delegates to collection.forEach.
+     */
     if (!Array.isArray(collection)) {
       return;
     }
 
     collection.forEach((faultModel) => {
+      /**
+       * Callback for collection.forEach within validateFlightModelPackage.
+       * @param faultModel Fault model supplied by the caller.
+       * Updates member state: availableFaultIds.
+       * Delegates to isPlainObject, hasUsableText, availableFaultIds.add.
+       */
       if (isPlainObject(faultModel) && hasUsableText(faultModel.id)) {
         availableFaultIds.add(faultModel.id);
       }
@@ -722,6 +964,15 @@ export function validateFlightModelPackage(pkg) {
   }
 
   collectSnapshotNodes(pkg.workbenchSnapshot).forEach((node, index) => {
+    /**
+     * Callback within validateFlightModelPackage for the enclosing operation.
+     * @param node Component or canvas-node record.
+     * @param index Zero-based position in the current sequence.
+     * @returns undefined.
+     * Early exit when !isPlainObject(node) || !isPlainObject(node.injectedFault): undefined.
+     * Updates member state: errors.
+     * Delegates to isPlainObject, hasUsableText, errors.push.
+     */
     if (!isPlainObject(node) || !isPlainObject(node.injectedFault)) {
       return;
     }
@@ -751,6 +1002,11 @@ export function validateFlightModelPackage(pkg) {
  * 返回字段：modelId（模型标识）、modelName（模型名称）、description（说明）、schemaVersion（结构定义版本）、packageType（包类型）、systemFamily（系统Family）、supportedFaultLibraries（支持的故障Libraries）、capabilities（capabilities）、moduleCount（module数量）、faultCount（故障数量）。
  */
 export function createFlightModelPackageDescriptor(pkg = {}) {
+  /**
+   * Create flight model package descriptor.
+   * Return case: an object with modelId, modelName, description, schemaVersion, packageType, systemFamily, supportedFaultLibraries, capabilities, moduleCount, faultCount.
+   * Delegates to clone, isPlainObject.
+   */
   return {
     modelId: pkg.modelId ?? null,
     modelName: pkg.modelName ?? null,
@@ -779,6 +1035,16 @@ export function applyFlightModelPackage(pkg, { existingSnapshot = null } = {}) {
   // Older workbench exports stored generated fault instance IDs only in the
   // snapshot. Rebuild their lightweight model definitions before validation so
   // those packages remain importable, while new exports are self-contained.
+  /**
+   * Apply flight model package.
+   * Return case: an object with ok, errors.
+   * Return case: an object with ok, snapshot, descriptor, faultLibrary, diagnosticModel, pythonModules.
+   * Early exit when !validation.ok: an object with ok, errors.
+   * Early exit when hydratedSnapshot.errors.length > 0: an object with ok, errors.
+   * Delegates to embedReferencedFaultModels, validateFlightModelPackage, clone.
+   * Delegates to restoreWorkbenchSnapshot, restoreFaultBindingsFromInstances, mapSnapshotNodes.
+   * Delegates to hydrateSnapshotBindings, normalizeModelStoreSnapshot, lockSimulationInterfaces.
+   */
   const normalizedPackage = embedReferencedFaultModels(pkg);
   const validation = validateFlightModelPackage(normalizedPackage);
   if (!validation.ok) {
@@ -832,6 +1098,13 @@ export function applyFlightModelPackage(pkg, { existingSnapshot = null } = {}) {
  * 返回路径：embedReferencedFaultModels({ schemaVersion: FLIGHT_MODEL_SCHEMA_VERSION, packageType: FLIGHT_MODEL_PACKAGE_TYPE, modelId。
  */
 export function buildFlightModelPackage({ meta = {}, snapshot = {}, faultLibrary = [] } = {}) {
+  /**
+   * Build flight model package.
+   * Return case: the result of embedReferencedFaultModels.
+   * Delegates to normalizeModelStoreSnapshot, createWorkbenchSnapshot, mapSnapshotNodes.
+   * Delegates to clone, collectPythonModulesFromSnapshot, embedReferencedFaultModels.
+   * Delegates to isPlainObject, pythonModulesById.values.
+   */
   const normalizedSnapshot = normalizeModelStoreSnapshot(createWorkbenchSnapshot(snapshot), {
     faultCapabilityMap: meta.faultCapabilityMap
   });
@@ -872,6 +1145,11 @@ export function buildFlightModelPackage({ meta = {}, snapshot = {}, faultLibrary
  * 返回路径：buildFlightModelPackage({ meta, snapshot: state, faultLibrary })。
  */
 export function exportFlightModelPackage({ meta = {}, state = {}, faultLibrary = [] } = {}) {
+  /**
+   * Export flight model package.
+   * Return case: the result of buildFlightModelPackage.
+   * Delegates to buildFlightModelPackage.
+   */
   return buildFlightModelPackage({
     meta,
     snapshot: state,

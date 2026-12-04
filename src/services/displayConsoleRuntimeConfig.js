@@ -35,6 +35,10 @@ export const DISPLAY_CONSOLE_CONFIG_URL = `${import.meta.env?.BASE_URL ?? './'}c
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 function check(condition, path, message) {
+  /**
+   * Coordinate check.
+   * Throws new Error(`${path}：${message}`).
+   */
   if (!condition) throw new Error(`${path}：${message}`);
 }
 
@@ -45,6 +49,10 @@ function check(condition, path, message) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function object(value, path) {
+  /**
+   * Coordinate object.
+   * Delegates to check.
+   */
   check(value !== null && typeof value === 'object' && !Array.isArray(value), path, '必须是对象');
 }
 
@@ -55,6 +63,10 @@ function object(value, path) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function text(value, path) {
+  /**
+   * Coordinate text.
+   * Delegates to check, value.trim.
+   */
   check(typeof value === 'string' && value.trim().length > 0, path, '必须是非空字符串');
 }
 
@@ -66,6 +78,10 @@ function text(value, path) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function keys(value, allowed, path) {
+  /**
+   * Coordinate keys.
+   * Delegates to object, check, allowed.includes.
+   */
   object(value, path);
   for (const key of Object.keys(value)) {
     check(allowed.includes(key), `${path}.${key}`, '不支持的配置项');
@@ -79,6 +95,10 @@ function keys(value, allowed, path) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function array(value, path) {
+  /**
+   * Coordinate array.
+   * Delegates to check.
+   */
   check(Array.isArray(value), path, '必须是数组');
 }
 
@@ -89,6 +109,10 @@ function array(value, path) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function unique(values, path) {
+  /**
+   * Coordinate unique.
+   * Delegates to check.
+   */
   check(new Set(values).size === values.length, path, '存在重复标识');
 }
 
@@ -99,6 +123,10 @@ function unique(values, path) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function identifier(value, path) {
+  /**
+   * Coordinate identifier.
+   * Delegates to text, check.
+   */
   text(value, path);
   check(/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !Object.hasOwn(Object.prototype, value) && value !== 'prototype', path, '必须是有效且非保留的字段标识');
 }
@@ -115,6 +143,10 @@ function identifier(value, path) {
  * 后续分支条件：'generateMeasurementPoint' in value；按函数中的先后顺序参与处理。
  */
 function validateInputProperties(value, location) {
+  /**
+   * Validate input properties.
+   * Delegates to text, check.
+   */
   if ('label' in value) text(value.label, `${location}.label`);
   if ('type' in value) check(value.type === 'float', `${location}.type`, '当前仅支持 float');
   if ('unit' in value) check(typeof value.unit === 'string', `${location}.unit`, '必须是字符串');
@@ -131,6 +163,11 @@ function validateInputProperties(value, location) {
  * 分支条件：typeof value === 'string'；满足时进入对应处理路径。
  */
 function validateInputs(inputs, path, definitions) {
+  /**
+   * Validate inputs.
+   * Delegates to keys, definitions.map, text.
+   * Delegates to validateInputProperties.
+   */
   keys(inputs, definitions.map((input) => input.key), path);
   for (const [key, value] of Object.entries(inputs)) {
     const location = `${path}.${key}`;
@@ -156,6 +193,10 @@ function validateInputs(inputs, path, definitions) {
  * 后续分支条件：'inputIndex' in column；按函数中的先后顺序参与处理。
  */
 function validateColumn(column, path, inputCount) {
+  /**
+   * Validate column.
+   * Delegates to text, check.
+   */
   if ('label' in column) text(column.label, `${path}.label`);
   if ('value' in column) {
     check(column.value === null || ['string', 'number', 'boolean'].includes(typeof column.value), `${path}.value`, '必须是字符串、数值、布尔值或 null');
@@ -183,6 +224,13 @@ export function validateDisplayConsolePresets(presets, {
   inputs = DISPLAY_CONSOLE_INPUTS,
   columns = DISPLAY_CONSOLE_COLUMNS
 } = {}) {
+  /**
+   * Validate display console presets.
+   * Return case: the result of JSON.parse.
+   * Delegates to object, check, keys.
+   * Delegates to text, validateInputs, columns.map.
+   * Delegates to validateColumn, columns.find, array.
+   */
   object(presets, '配置');
   for (const [id, preset] of Object.entries(presets)) {
     check(/^display_console_[A-Za-z0-9_]+$/.test(id), id, '显控台标识必须以 display_console_ 开头');
@@ -201,6 +249,12 @@ export function validateDisplayConsolePresets(presets, {
       array(preset.ports, `${id}.ports`);
       check(preset.ports.length > 0, `${id}.ports`, '至少需要一个向量输入端口');
       preset.ports.forEach((port, index) => {
+        /**
+         * Callback for preset.ports.forEach within validateDisplayConsolePresets.
+         * @param port Port metadata for the selected component interface.
+         * @param index Zero-based position in the current sequence.
+         * Delegates to keys, text, validateInputs.
+         */
         const path = `${id}.ports[${index}]`;
         keys(port, ['id', 'name', 'inputs'], path);
         text(port.id, `${path}.id`);
@@ -212,6 +266,12 @@ export function validateDisplayConsolePresets(presets, {
     if ('controls' in preset) {
       array(preset.controls, `${id}.controls`);
       preset.controls.forEach((control, index) => {
+        /**
+         * Callback for preset.controls.forEach within validateDisplayConsolePresets.
+         * @param control Control supplied by the caller.
+         * @param index Zero-based position in the current sequence.
+         * Delegates to keys, text, array.
+         */
         const path = `${id}.controls[${index}]`;
         keys(control, ['componentType', 'label', 'parameterKeys'], path);
         text(control.componentType, `${path}.componentType`);
@@ -226,6 +286,12 @@ export function validateDisplayConsolePresets(presets, {
     if ('sharedParameters' in preset) {
       array(preset.sharedParameters, `${id}.sharedParameters`);
       preset.sharedParameters.forEach((parameter, index) => {
+        /**
+         * Callback for preset.sharedParameters.forEach within validateDisplayConsolePresets.
+         * @param parameter Parameter supplied by the caller.
+         * @param index Zero-based position in the current sequence.
+         * Delegates to keys, text, array.
+         */
         const path = `${id}.sharedParameters[${index}]`;
         keys(parameter, ['key', 'label', 'bindings'], path);
         text(parameter.key, `${path}.key`);
@@ -233,6 +299,12 @@ export function validateDisplayConsolePresets(presets, {
         array(parameter.bindings, `${path}.bindings`);
         check(parameter.bindings.length > 0, `${path}.bindings`, '至少指定一个绑定');
         parameter.bindings.forEach((binding, bindingIndex) => {
+          /**
+           * Callback for parameter.bindings.forEach within validateDisplayConsolePresets.
+           * @param binding Binding supplied by the caller.
+           * @param bindingIndex Zero-based binding index.
+           * Delegates to keys, text.
+           */
           const location = `${path}.bindings[${bindingIndex}]`;
           keys(binding, ['componentType', 'parameterKey'], location);
           text(binding.componentType, `${location}.componentType`);
@@ -254,6 +326,14 @@ export function validateDisplayConsolePresets(presets, {
  * 成员写入：configuration.DISPLAY_CONSOLE_PRESETS；调用时需考虑这些状态变更。
  */
 export function validateDisplayConsoleRuntimeConfiguration(document) {
+  /**
+   * Validate display console runtime configuration.
+   * Return case: the result of JSON.parse.
+   * Updates member state: configuration.DISPLAY_CONSOLE_PRESETS.
+   * Delegates to object, keys, array.
+   * Delegates to check, inputs.forEach, unique.
+   * Delegates to inputs.map, text, columns.forEach.
+   */
   object(document, '配置');
   const configuration = JSON.parse(JSON.stringify(DEFAULT_CONFIGURATION));
   // Keep accepting the original JSON that only contained a preset mapping.
@@ -269,6 +349,12 @@ export function validateDisplayConsoleRuntimeConfiguration(document) {
   array(inputs, 'DISPLAY_CONSOLE_INPUTS');
   check(inputs.length > 0, 'DISPLAY_CONSOLE_INPUTS', '至少需要一个向量元素');
   inputs.forEach((input, index) => {
+    /**
+     * Callback for inputs.forEach within validateDisplayConsoleRuntimeConfiguration.
+     * @param input Input supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * Delegates to keys, identifier, text.
+     */
     const path = `DISPLAY_CONSOLE_INPUTS[${index}]`;
     keys(input, ['key', 'label', 'type', 'unit', 'displayScale', 'generateMeasurementPoint'], path);
     identifier(input.key, `${path}.key`);
@@ -282,6 +368,12 @@ export function validateDisplayConsoleRuntimeConfiguration(document) {
   array(columns, 'DISPLAY_CONSOLE_COLUMNS');
   check(columns.length > 0, 'DISPLAY_CONSOLE_COLUMNS', '至少需要一列');
   columns.forEach((column, index) => {
+    /**
+     * Callback for columns.forEach within validateDisplayConsoleRuntimeConfiguration.
+     * @param column Column supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * Delegates to keys, identifier, text.
+     */
     const path = `DISPLAY_CONSOLE_COLUMNS[${index}]`;
     keys(column, ['key', 'label', 'value', 'source', 'inputIndex'], path);
     identifier(column.key, `${path}.key`);
@@ -305,16 +397,33 @@ export async function loadDisplayConsoleRuntimeConfig({
   url = DISPLAY_CONSOLE_CONFIG_URL,
   timeoutMs = 5000
 } = {}) {
+  /**
+   * Load display console runtime config.
+   * Return case: an object with source, error.
+   * Delegates to Promise.race, applyDisplayConsoleConfiguration, clearTimeout.
+   */
   const controller = new AbortController();
   let timeout;
   try {
     const configuration = await Promise.race([
       (async () => {
+        /**
+         * Callback within loadDisplayConsoleRuntimeConfig for the enclosing operation.
+         * @returns the result of validateDisplayConsoleRuntimeConfiguration.
+         * Delegates to fetchImpl, validateDisplayConsoleRuntimeConfiguration, response.json.
+         * Throws new Error(`HTTP ${response.status}`).
+         */
         const response = await fetchImpl(url, { cache: 'no-store', signal: controller.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return validateDisplayConsoleRuntimeConfiguration(await response.json());
       })(),
       new Promise((_, reject) => {
+        /**
+         * Callback for Promise.race within loadDisplayConsoleRuntimeConfig.
+         * @param _ Unused element value; the callback relies on the accompanying index.
+         * @param reject Reject supplied by the caller.
+         * Delegates to setTimeout.
+         */
         timeout = setTimeout(() => {
           controller.abort();
           reject(new Error('读取配置超时'));

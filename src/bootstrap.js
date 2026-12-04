@@ -19,6 +19,12 @@ export async function initializeWorkbench({
 } = {}) {
   // App's imports create component templates and the initial workbench state.
   // They must not run until the runtime presets have been installed.
+  /**
+   * Coordinate initialize workbench.
+   * Return case: the result of mountApp.
+   * Delegates to Promise.all, loadConfig, loadMenuConfig.
+   * Delegates to importApp, mountApp.
+   */
   const [consoleConfig, menuConfig] = await Promise.all([loadConfig(), loadMenuConfig()]);
   const { default: App } = await importApp();
   return mountApp(App, {

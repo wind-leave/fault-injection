@@ -60,25 +60,46 @@ const parseError = computed(() => dialogsState.pythonBinding.parseError);
  * @param value 值。
  * 返回路径：JSON.parse(JSON.stringify(value))。
  */
-function clone(value) { return JSON.parse(JSON.stringify(value)); }
+function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
+   return JSON.parse(JSON.stringify(value)); }
 /**
  * 判断向量（isVector）。
  * @param item 项。
  * 返回路径：/vector|array|list|tuple|\[\]/i.test(String(item?.dataType ?? item?.type ?? ''))。
  */
-function isVector(item) { return /vector|array|list|tuple|\[\]/i.test(String(item?.dataType ?? item?.type ?? '')); }
+function isVector(item) {
+  /**
+   * Determine vector.
+   * Return case: /vector|array|list|tuple|\[\]/i.test(String(item?.dataType ?? item?.type ?? '')).
+   */
+   return /vector|array|list|tuple|\[\]/i.test(String(item?.dataType ?? item?.type ?? '')); }
 /**
  * editor类型（editorType）。
  * @param item 项。
  * 返回路径：isVector(item) ? 'number[]' : 'number'。
  */
-function editorType(item) { return isVector(item) ? 'number[]' : 'number'; }
+function editorType(item) {
+  /**
+   * Coordinate editor type.
+   * Return case: "number[]" or "number".
+   * Delegates to isVector.
+   */
+   return isVector(item) ? 'number[]' : 'number'; }
 /**
  * 有效Identifier（validIdentifier）。
  * @param value 值。
  * 返回路径：/^[A-Za-z_]\w*$/.test(String(value ?? '').trim())。
  */
-function validIdentifier(value) { return /^[A-Za-z_]\w*$/.test(String(value ?? '').trim()); }
+function validIdentifier(value) {
+  /**
+   * Coordinate valid identifier.
+   * Return case: /^[A-Za-z_]\w*$/.test(String(value ?? '').trim()).
+   */
+   return /^[A-Za-z_]\w*$/.test(String(value ?? '').trim()); }
 /**
  * 端口草稿（portDraft）。
  * @param item 项。
@@ -86,20 +107,37 @@ function validIdentifier(value) { return /^[A-Za-z_]\w*$/.test(String(value ?? '
  * @param kind 类别。
  * 返回字段：name（名称）、varName（var名称）、type（类型）、vectorLength（向量Length）、vectorElementNames（向量ElementNames）、defaultValue（默认值）、comment（comment）。
  */
-function portDraft(item, index, kind) { return { name: item?.displayName ?? item?.name ?? `${kind}${index + 1}`, varName: item?.varName ?? item?.name ?? '', type: editorType(item), vectorLength: item?.vectorLength ?? '', vectorElementNames: Array.isArray(item?.vectorElementNames) ? [...item.vectorElementNames] : [], defaultValue: item?.default ?? '0', comment: item?.comment ?? '' }; }
+function portDraft(item, index, kind) {
+  /**
+   * Coordinate port draft.
+   * Return case: an object with name, varName, type, vectorLength, vectorElementNames, defaultValue, comment.
+   * Delegates to editorType.
+   */
+   return { name: item?.displayName ?? item?.name ?? `${kind}${index + 1}`, varName: item?.varName ?? item?.name ?? '', type: editorType(item), vectorLength: item?.vectorLength ?? '', vectorElementNames: Array.isArray(item?.vectorElementNames) ? [...item.vectorElementNames] : [], defaultValue: item?.default ?? '0', comment: item?.comment ?? '' }; }
 /**
  * 参数草稿（parameterDraft）。
  * @param item 项。
  * @param index 索引。
  * 返回字段：name（名称）、key（键）、type（类型）、vectorLength（向量Length）、defaultValue（默认值）、comment（comment）。
  */
-function parameterDraft(item, index) { return { name: item?.displayName ?? item?.name ?? `参数${index + 1}`, key: item?.key ?? item?.varName ?? item?.name ?? '', type: editorType(item), vectorLength: item?.vectorLength ?? '', defaultValue: item?.default ?? '0', comment: item?.comment ?? '' }; }
+function parameterDraft(item, index) {
+  /**
+   * Coordinate parameter draft.
+   * Return case: an object with name, key, type, vectorLength, defaultValue, comment.
+   * Delegates to editorType.
+   */
+   return { name: item?.displayName ?? item?.name ?? `参数${index + 1}`, key: item?.key ?? item?.varName ?? item?.name ?? '', type: editorType(item), vectorLength: item?.vectorLength ?? '', defaultValue: item?.default ?? '0', comment: item?.comment ?? '' }; }
 /**
  * 替换Editor（replaceEditor）。
  * @param next 下一；省略时使用 {}。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function replaceEditor(next = {}) { Object.assign(editable, { fileName: next.fileName ?? '', moduleName: next.moduleName ?? '', description: next.description ?? '', entryFunction: next.entryFunction ?? 'process', rawSource: next.rawSource ?? '', inputs: clone(next.inputs ?? []), outputs: clone(next.outputs ?? []), parameters: clone(next.parameters ?? []), middleVars: clone(next.middleVars ?? []) }); }
+function replaceEditor(next = {}) {
+  /**
+   * Replace editor.
+   * Delegates to clone.
+   */
+   Object.assign(editable, { fileName: next.fileName ?? '', moduleName: next.moduleName ?? '', description: next.description ?? '', entryFunction: next.entryFunction ?? 'process', rawSource: next.rawSource ?? '', inputs: clone(next.inputs ?? []), outputs: clone(next.outputs ?? []), parameters: clone(next.parameters ?? []), middleVars: clone(next.middleVars ?? []) }); }
 /**
  * populate从绑定（populateFromBinding）。
  * @param parsedInterface 解析后的接口。
@@ -108,6 +146,10 @@ function replaceEditor(next = {}) { Object.assign(editable, { fileName: next.fil
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function populateFromBinding(parsedInterface, snapshot = {}, target = {}) {
+  /**
+   * Coordinate populate from binding.
+   * Delegates to parsedInputs.filter, replaceEditor, mappedParameters.map.
+   */
   const parsed = parsedInterface ?? {};
   const parsedInputs = Array.isArray(parsed.inputs) ? parsed.inputs : [];
   const mappedInputs = snapshot?.portMapping?.inputs;
@@ -125,19 +167,34 @@ function populateFromBinding(parsedInterface, snapshot = {}, target = {}) {
  * @param parsed 解析后的。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function populateFromParsedFile(parsed) { replaceEditor({ fileName: parsed.fileName, moduleName: parsed.moduleName, description: parsed.description, entryFunction: parsed.entryFunction, rawSource: parsed.rawSource, inputs: (parsed.inputs ?? []).filter((item) => item?.parameter !== true).map((item, index) => portDraft(item, index, '输入')), outputs: (parsed.outputs ?? []).map((item, index) => portDraft(item, index, '输出')), parameters: (parsed.inputs ?? []).filter((item) => item?.parameter === true).map(parameterDraft), middleVars: (parsed.middleVars ?? []).map((item, index) => portDraft(item, index, '中间变量')) }); }
+function populateFromParsedFile(parsed) {
+  /**
+   * Coordinate populate from parsed file.
+   * Delegates to replaceEditor.
+   */
+   replaceEditor({ fileName: parsed.fileName, moduleName: parsed.moduleName, description: parsed.description, entryFunction: parsed.entryFunction, rawSource: parsed.rawSource, inputs: (parsed.inputs ?? []).filter((item) => item?.parameter !== true).map((item, index) => portDraft(item, index, '输入')), outputs: (parsed.outputs ?? []).map((item, index) => portDraft(item, index, '输出')), parameters: (parsed.inputs ?? []).filter((item) => item?.parameter === true).map(parameterDraft), middleVars: (parsed.middleVars ?? []).map((item, index) => portDraft(item, index, '中间变量')) }); }
 /**
  * 处理关闭（handleClose）。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  * 外部交互：emit。
  */
-function handleClose() { closePythonBindingDialog(); emit('close'); }
+function handleClose() {
+  /**
+   * Handle close.
+   * Delegates to closePythonBindingDialog, emit.
+   */
+   closePythonBindingDialog(); emit('close'); }
 /**
  * 处理选取文件（handlePickFile）。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  * 外部交互：emit。
  */
-function handlePickFile() { fileInput.value?.click(); emit('pick-file'); }
+function handlePickFile() {
+  /**
+   * Handle pick file.
+   * Delegates to fileInput.value.click, emit.
+   */
+   fileInput.value?.click(); emit('pick-file'); }
 /**
  * 处理文件Change（handleFileChange）。
  * @param event 事件。
@@ -146,31 +203,63 @@ function handlePickFile() { fileInput.value?.click(); emit('pick-file'); }
  * 异步接口：返回 Promise，调用方需等待完成后读取结果。
  * 成员写入：event.target.value；调用时需考虑这些状态变更。
  */
-async function handleFileChange(event) { const file = event.target.files?.[0]; if (!file) return; try { populateFromParsedFile(parsePythonBindingSource({ fileName: file.name, source: await file.text() })); setPythonBindingError(''); } catch (error) { setPythonBindingError(error?.message ?? '解析 Python 文件失败'); } finally { event.target.value = ''; } }
+async function handleFileChange(event) {
+  /**
+   * Handle file change.
+   * Return case: undefined.
+   * Early exit when !file: undefined.
+   * Updates member state: event.target.value.
+   * Delegates to populateFromParsedFile, parsePythonBindingSource, file.text.
+   * Delegates to setPythonBindingError.
+   */
+   const file = event.target.files?.[0]; if (!file) return; try { populateFromParsedFile(parsePythonBindingSource({ fileName: file.name, source: await file.text() })); setPythonBindingError(''); } catch (error) { setPythonBindingError(error?.message ?? '解析 Python 文件失败'); } finally { event.target.value = ''; } }
 /**
  * 添加端口（addPort）。
  * @param kind 类别。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function addPort(kind) { editable[kind].push(portDraft({}, editable[kind].length, kind === 'inputs' ? '输入' : kind === 'outputs' ? '输出' : '中间变量')); }
+function addPort(kind) {
+  /**
+   * Add port.
+   * Updates member state: editable[].
+   * Delegates to editable[].push, portDraft.
+   */
+   editable[kind].push(portDraft({}, editable[kind].length, kind === 'inputs' ? '输入' : kind === 'outputs' ? '输出' : '中间变量')); }
 /**
  * 添加参数（addParameter）。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function addParameter() { editable.parameters.push(parameterDraft({}, editable.parameters.length)); }
+function addParameter() {
+  /**
+   * Add parameter.
+   * Updates member state: editable.parameters.
+   * Delegates to editable.parameters.push, parameterDraft.
+   */
+   editable.parameters.push(parameterDraft({}, editable.parameters.length)); }
 /**
  * 移除行（removeRow）。
  * @param kind 类别。
  * @param index 索引。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function removeRow(kind, index) { editable[kind].splice(index, 1); }
+function removeRow(kind, index) {
+  /**
+   * Remove row.
+   * Updates member state: editable[].
+   * Delegates to editable[].splice.
+   */
+   editable[kind].splice(index, 1); }
 /**
  * 向量元素数量（vectorElementCount）。
  * @param item 项。
  * 返回路径：item?.type === 'number[]' && Number.isInteger(length) && length > 0 ? length : 0。
  */
-function vectorElementCount(item) { const length = Number(item?.vectorLength); return item?.type === 'number[]' && Number.isInteger(length) && length > 0 ? length : 0; }
+function vectorElementCount(item) {
+  /**
+   * Coordinate vector element count.
+   * Return case: the length value or 0.
+   */
+   const length = Number(item?.vectorLength); return item?.type === 'number[]' && Number.isInteger(length) && length > 0 ? length : 0; }
 /**
  * 解析默认（parseDefault）。
  * @param value 值。
@@ -183,7 +272,16 @@ function vectorElementCount(item) { const length = Number(item?.vectorLength); r
  * 后续分支条件：!Number.isFinite(numeric)；按函数中的先后顺序参与处理。
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
-function parseDefault(value, type, label) { if (type === 'number[]') { try { const result = JSON.parse(String(value ?? '[]')); if (!Array.isArray(result) || result.some((item) => !Number.isFinite(Number(item)))) throw new Error(); return result.map(Number); } catch { throw new Error(`${label} 的默认值必须是数值数组。`); } } const numeric = Number(value); if (!Number.isFinite(numeric)) throw new Error(`${label} 的默认值必须是有效数值。`); return numeric; }
+function parseDefault(value, type, label) {
+  /**
+   * Parse default.
+   * Return case: the mapped collection.
+   * Return case: the numeric value.
+   * Delegates to result.some, result.map.
+   * Throws new Error().
+   * Throws new Error(`${label} 的默认值必须是数值数组。`).
+   */
+   if (type === 'number[]') { try { const result = JSON.parse(String(value ?? '[]')); if (!Array.isArray(result) || result.some((item) => !Number.isFinite(Number(item)))) throw new Error(); return result.map(Number); } catch { throw new Error(`${label} 的默认值必须是数值数组。`); } } const numeric = Number(value); if (!Number.isFinite(numeric)) throw new Error(`${label} 的默认值必须是有效数值。`); return numeric; }
 /**
  * 规范化行集合（normalizeRows）。
  * @param rows 行集合。
@@ -192,14 +290,25 @@ function parseDefault(value, type, label) { if (type === 'number[]') { try { con
  * @param { defaults = false, namedElements = false } 按字段解构的输入；省略时使用 {}。
  * 返回路径：rows.map((item, index) => { const name = String(item.name ?? '').trim(); const key = String(item[keyField] ?? '').trim()。
  */
-function normalizeRows(rows, kind, keyField, { defaults = false, namedElements = false } = {}) { const names = new Set(); return rows.map((item, index) => { const name = String(item.name ?? '').trim(); const key = String(item[keyField] ?? '').trim(); if (!name || !key || !validIdentifier(key)) throw new Error(`${kind} ${index + 1} 的变量名必须是合法的 Python 标识符。`); if (names.has(key)) throw new Error(`${kind}变量名不能重复：${key}`); names.add(key); const type = item.type === 'number[]' ? 'number[]' : 'number'; const vectorLength = type === 'number[]' && item.vectorLength !== '' ? Number(item.vectorLength) : undefined; if (vectorLength !== undefined && (!Number.isInteger(vectorLength) || vectorLength < 1)) throw new Error(`${kind} ${name} 的数组长度必须是正整数。`); if (namedElements && type === 'number[]' && vectorLength === undefined) throw new Error(`${kind} ${name} 需要设置数组长度，以便命名每个元素。`); const vectorElementNames = namedElements && type === 'number[]' ? Array.from({ length: vectorLength }, (_, vectorIndex) => String(item.vectorElementNames?.[vectorIndex] ?? '').trim()) : []; if (namedElements && type === 'number[]' && vectorElementNames.some((elementName) => !elementName)) throw new Error(`${kind} ${name} 的每个向量元素都需要命名。`); const normalized = { name, [keyField]: key, type, ...(type === 'number[]' && vectorLength ? { vectorLength, ...(namedElements ? { vectorElementNames } : {}) } : {}), comment: String(item.comment ?? '').trim() }; if (defaults) normalized.defaultValue = parseDefault(item.defaultValue, type, `${kind} ${name}`); return normalized; }); }
+function normalizeRows(rows, kind, keyField, { defaults = false, namedElements = false } = {}) {
+  /**
+   * Normalize rows.
+   * Return case: the mapped collection.
+   * Delegates to rows.map.
+   */
+   const names = new Set(); return rows.map((item, index) => { const name = String(item.name ?? '').trim(); const key = String(item[keyField] ?? '').trim(); if (!name || !key || !validIdentifier(key)) throw new Error(`${kind} ${index + 1} 的变量名必须是合法的 Python 标识符。`); if (names.has(key)) throw new Error(`${kind}变量名不能重复：${key}`); names.add(key); const type = item.type === 'number[]' ? 'number[]' : 'number'; const vectorLength = type === 'number[]' && item.vectorLength !== '' ? Number(item.vectorLength) : undefined; if (vectorLength !== undefined && (!Number.isInteger(vectorLength) || vectorLength < 1)) throw new Error(`${kind} ${name} 的数组长度必须是正整数。`); if (namedElements && type === 'number[]' && vectorLength === undefined) throw new Error(`${kind} ${name} 需要设置数组长度，以便命名每个元素。`); const vectorElementNames = namedElements && type === 'number[]' ? Array.from({ length: vectorLength }, (_, vectorIndex) => String(item.vectorElementNames?.[vectorIndex] ?? '').trim()) : []; if (namedElements && type === 'number[]' && vectorElementNames.some((elementName) => !elementName)) throw new Error(`${kind} ${name} 的每个向量元素都需要命名。`); const normalized = { name, [keyField]: key, type, ...(type === 'number[]' && vectorLength ? { vectorLength, ...(namedElements ? { vectorElementNames } : {}) } : {}), comment: String(item.comment ?? '').trim() }; if (defaults) normalized.defaultValue = parseDefault(item.defaultValue, type, `${kind} ${name}`); return normalized; }); }
 /**
  * 转换为解析后的端口（toParsedPort）。
  * @param item 项。
  * @param { parameter = false } 按字段解构的输入；省略时使用 {}。
  * 返回字段：name（名称）、displayName（显示名称）、type（类型）。
  */
-function toParsedPort(item, { parameter = false } = {}) { return { name: item.varName ?? item.key, displayName: item.name, type: item.type === 'number[]' ? 'vector' : 'float', ...(item.type === 'number[]' ? { dataType: 'vector' } : {}), ...(item.vectorLength ? { vectorLength: item.vectorLength, ...(Array.isArray(item.vectorElementNames) && item.vectorElementNames.length ? { vectorElementNames: [...item.vectorElementNames] } : {}) } : {}), ...(item.comment ? { comment: item.comment } : {}), ...(parameter ? { parameter: true, default: item.defaultValue } : { default: item.defaultValue ?? null }) }; }
+function toParsedPort(item, { parameter = false } = {}) {
+  /**
+   * Coordinate to parsed port.
+   * Return case: an object with name, displayName, type; spread fields preserve the supplied base record.
+   */
+   return { name: item.varName ?? item.key, displayName: item.name, type: item.type === 'number[]' ? 'vector' : 'float', ...(item.type === 'number[]' ? { dataType: 'vector' } : {}), ...(item.vectorLength ? { vectorLength: item.vectorLength, ...(Array.isArray(item.vectorElementNames) && item.vectorElementNames.length ? { vectorElementNames: [...item.vectorElementNames] } : {}) } : {}), ...(item.comment ? { comment: item.comment } : {}), ...(parameter ? { parameter: true, default: item.defaultValue } : { default: item.defaultValue ?? null }) }; }
 /**
  * 转换为节点端口（toNodePort）。
  * @param item 项。
@@ -207,19 +316,35 @@ function toParsedPort(item, { parameter = false } = {}) { return { name: item.va
  * @param index 索引。
  * 返回字段：portId（端口标识）、name（名称）、displayName（显示名称）、varName（var名称）、type（类型）。
  */
-function toNodePort(item, direction, index) { return { portId: `${direction}-${index}`, name: item.name, displayName: item.name, varName: item.varName, type: item.type === 'number[]' ? 'vector' : 'float', ...(item.type === 'number[]' ? { dataType: 'vector' } : {}), ...(item.vectorLength ? { vectorLength: item.vectorLength, ...(Array.isArray(item.vectorElementNames) && item.vectorElementNames.length ? { vectorElementNames: [...item.vectorElementNames] } : {}) } : {}), ...(item.comment ? { comment: item.comment } : {}) }; }
+function toNodePort(item, direction, index) {
+  /**
+   * Coordinate to node port.
+   * Return case: an object with portId, name, displayName, varName, type; spread fields preserve the supplied base record.
+   */
+   return { portId: `${direction}-${index}`, name: item.name, displayName: item.name, varName: item.varName, type: item.type === 'number[]' ? 'vector' : 'float', ...(item.type === 'number[]' ? { dataType: 'vector' } : {}), ...(item.vectorLength ? { vectorLength: item.vectorLength, ...(Array.isArray(item.vectorElementNames) && item.vectorElementNames.length ? { vectorElementNames: [...item.vectorElementNames] } : {}) } : {}), ...(item.comment ? { comment: item.comment } : {}) }; }
 /**
  * 转换为节点参数（toNodeParameter）。
  * @param item 项。
  * 返回字段：key（键）、name（名称）、type（类型）、default（默认）。
  */
-function toNodeParameter(item) { return { key: item.key, name: item.name, type: item.type === 'number[]' ? 'vector' : 'float', ...(item.type === 'number[]' ? { dataType: 'vector' } : {}), ...(item.vectorLength ? { vectorLength: item.vectorLength } : {}), default: item.defaultValue, ...(item.comment ? { comment: item.comment } : {}) }; }
+function toNodeParameter(item) {
+  /**
+   * Coordinate to node parameter.
+   * Return case: an object with key, name, type, default; spread fields preserve the supplied base record.
+   */
+   return { key: item.key, name: item.name, type: item.type === 'number[]' ? 'vector' : 'float', ...(item.type === 'number[]' ? { dataType: 'vector' } : {}), ...(item.vectorLength ? { vectorLength: item.vectorLength } : {}), default: item.defaultValue, ...(item.comment ? { comment: item.comment } : {}) }; }
 /**
  * 创建实例模块标识（createInstanceModuleId）。
  * @param nodeId 节点标识。
  * 返回路径：`custom_instance_${nodePart.slice(0, 28)}_${Date.now().toString(36)}`。
  */
-function createInstanceModuleId(nodeId) { const nodePart = String(nodeId ?? 'node').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'node'; return `custom_instance_${nodePart.slice(0, 28)}_${Date.now().toString(36)}`; }
+function createInstanceModuleId(nodeId) {
+  /**
+   * Create instance module id.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to nodePart.slice, Date.now.
+   */
+   const nodePart = String(nodeId ?? 'node').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'node'; return `custom_instance_${nodePart.slice(0, 28)}_${Date.now().toString(36)}`; }
 
 /**
  * 处理Confirm（handleConfirm）。
@@ -234,6 +359,17 @@ function createInstanceModuleId(nodeId) { const nodePart = String(nodeId ?? 'nod
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 async function handleConfirm() {
+  /**
+   * Handle confirm.
+   * Return case: undefined.
+   * Early exit when !controlledTargetNode.value?.id || saving.value: undefined.
+   * Updates member state: saving.value.
+   * Delegates to setPythonBindingError, normalizeRows, parameters.find.
+   * Delegates to editable.rawSource.trim, inputs.map, parameters.map.
+   * Delegates to outputs.map, editable.middleVars.map, registerBackendSimulationComponent.
+   * Throws new Error(`参数 ${collisions.key} 不能与输入变量同名。`).
+   * Throws new Error('请先选择当前节点要绑定的 Python 文件。').
+   */
   if (!controlledTargetNode.value?.id || saving.value) return;
   try {
     saving.value = true; setPythonBindingError('');
@@ -265,13 +401,25 @@ async function handleConfirm() {
  * 分支条件：!controlledTargetNode.value?.id；满足时进入对应处理路径。
  * 外部交互：window.dispatchEvent、emit。
  */
-function handleUnbind() { if (!controlledTargetNode.value?.id) return; const detail = { nodeId: controlledTargetNode.value.id }; window.dispatchEvent(new CustomEvent('gz:python-binding-unbind', { detail })); emit('unbind', detail); handleClose(); }
+function handleUnbind() {
+  /**
+   * Handle unbind.
+   * Return case: undefined.
+   * Early exit when !controlledTargetNode.value?.id: undefined.
+   * Delegates to window.dispatchEvent, emit, handleClose.
+   */
+   if (!controlledTargetNode.value?.id) return; const detail = { nodeId: controlledTargetNode.value.id }; window.dispatchEvent(new CustomEvent('gz:python-binding-unbind', { detail })); emit('unbind', detail); handleClose(); }
 /**
  * 处理打开事件（handleOpenEvent）。
  * @param event 事件。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function handleOpenEvent(event) { openPythonBindingDialog(event.detail ?? {}); populateFromBinding(event.detail?.parsedInterface ?? event.detail?.boundSnapshot?.parsedInterface, event.detail?.boundSnapshot, event.detail?.targetNode); }
+function handleOpenEvent(event) {
+  /**
+   * Handle open event.
+   * Delegates to openPythonBindingDialog, populateFromBinding.
+   */
+   openPythonBindingDialog(event.detail ?? {}); populateFromBinding(event.detail?.parsedInterface ?? event.detail?.boundSnapshot?.parsedInterface, event.detail?.boundSnapshot, event.detail?.targetNode); }
 watch(() => props.parsedInterface, (value) => { if (value) populateFromBinding(value, boundSnapshot.value, controlledTargetNode.value); }, { immediate: true });
 onMounted(() => window.addEventListener('gz:open-python-binding', handleOpenEvent));
 onBeforeUnmount(() => window.removeEventListener('gz:open-python-binding', handleOpenEvent));

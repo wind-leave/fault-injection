@@ -35,6 +35,11 @@ const EXPORT_STYLES = `
  * 返回路径：date.toISOString().replace(/[:.]/g, '-')。
  */
 function safeFileTimestamp(date = new Date()) {
+  /**
+   * Coordinate safe file timestamp.
+   * Return case: date.toISOString().replace(/[:.]/g, '-').
+   * Delegates to date.toISOString.
+   */
   return date.toISOString().replace(/[:.]/g, '-');
 }
 
@@ -54,7 +59,16 @@ function setAttributes(element, attributes) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function inlineExportStyles(svg) {
+  /**
+   * Coordinate inline export styles.
+   * Delegates to svg.querySelectorAll.
+   */
   svg.querySelectorAll('.knowledge-graph-relations path').forEach((path) => {
+    /**
+     * Callback within inlineExportStyles for the enclosing operation.
+     * @param path Path supplied by the caller.
+     * Delegates to path.classList.contains, setAttributes, path.setAttribute.
+     */
     let stroke = '#8d9aaa';
     if (path.classList.contains('is-detectability')) stroke = path.classList.contains('is-negative') ? '#7a8796' : '#198754';
     if (path.classList.contains('is-resolved_by_replacing')) stroke = '#d23c3c';
@@ -69,6 +83,11 @@ function inlineExportStyles(svg) {
   });
 
   svg.querySelectorAll('.knowledge-graph-relations text').forEach((label) => {
+    /**
+     * Callback within inlineExportStyles for the enclosing operation.
+     * @param label Label supplied by the caller.
+     * Delegates to setAttributes, label.classList.contains, label.setAttribute.
+     */
     setAttributes(label, {
       fill: '#44556a',
       stroke: '#f7f9fb',
@@ -81,6 +100,11 @@ function inlineExportStyles(svg) {
   });
 
   svg.querySelectorAll('.knowledge-graph-nodes > g').forEach((node) => {
+    /**
+     * Callback within inlineExportStyles for the enclosing operation.
+     * @param node Component or canvas-node record.
+     * Delegates to node.querySelector, node.classList.contains, rect.setAttribute.
+     */
     const rect = node.querySelector('rect');
     const circle = node.querySelector('circle');
     let rectFill = '#ffffff';
@@ -151,6 +175,16 @@ function inlineExportStyles(svg) {
  * 成员写入：title.textContent、style.textContent；调用时需考虑这些状态变更。
  */
 export function buildKnowledgeGraphSvg(svg, options = {}) {
+  /**
+   * Build knowledge graph svg.
+   * Return case: an object with ok, reason, content.
+   * Return case: an object with ok, content.
+   * Early exit when !svg || typeof svg.cloneNode !== 'function': an object with ok, reason, content.
+   * Updates member state: title.textContent, style.textContent.
+   * Delegates to svg.cloneNode, clone.getAttribute, viewBox.trim.
+   * Delegates to clone.setAttribute, documentRef.createElementNS, clone.insertBefore.
+   * Delegates to background.setAttribute, clone.querySelector, defs.after.
+   */
   if (!svg || typeof svg.cloneNode !== 'function') {
     return { ok: false, reason: 'missing-svg', content: '' };
   }
@@ -207,6 +241,18 @@ export function buildKnowledgeGraphSvg(svg, options = {}) {
  * 成员写入：link.href、link.download、link.style.display；调用时需考虑这些状态变更。
  */
 export function exportKnowledgeGraphSvg(svg, options = {}) {
+  /**
+   * Export knowledge graph svg.
+   * Return case: the result value.
+   * Return case: an object with ok, reason; spread fields preserve the supplied base record.
+   * Return case: an object with fileName; spread fields preserve the supplied base record.
+   * Early exit when !result.ok || options.download === false: the result value.
+   * Early exit when typeof Blob === 'undefined' || typeof urlApi?.createObjectURL !== 'function': an object with ok, reason; spread fields preserve the supplied base record.
+   * Updates member state: link.href, link.download, link.style.display.
+   * Delegates to buildKnowledgeGraphSvg, urlApi.createObjectURL, documentRef.createElement.
+   * Delegates to safeFileTimestamp, documentRef.body.appendChild, link.click.
+   * Delegates to link.remove, documentRef.defaultView.setTimeout.
+   */
   const result = buildKnowledgeGraphSvg(svg, options);
   if (!result.ok || options.download === false) return result;
 

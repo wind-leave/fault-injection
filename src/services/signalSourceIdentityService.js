@@ -36,6 +36,14 @@ const NODE_REFERENCE_KEYS = new Set([
  * 成员写入：value[key]；调用时需考虑这些状态变更。
  */
 function replaceNodeReferences(value, oldId, newId, visited = new WeakSet()) {
+  /**
+   * Replace node references.
+   * Return case: undefined.
+   * Early exit when !value || typeof value !== 'object' || visited.has(value): undefined.
+   * Updates member state: visited, value[].
+   * Delegates to visited.has, visited.add, NODE_REFERENCE_KEYS.has.
+   * Delegates to replaceNodeReferences.
+   */
   if (!value || typeof value !== 'object' || visited.has(value)) return;
   visited.add(value);
   for (const [key, item] of Object.entries(value)) {
@@ -58,6 +66,10 @@ function replaceNodeReferences(value, oldId, newId, visited = new WeakSet()) {
  * 成员写入：state[key]；调用时需考虑这些状态变更。
  */
 function replaceSelectedId(state, key, oldId, newId) {
+  /**
+   * Replace selected id.
+   * Updates member state: state[].
+   */
   if (state[key] === oldId) state[key] = newId;
 }
 
@@ -73,6 +85,10 @@ function replaceSelectedId(state, key, oldId, newId) {
  * 成员写入：edge[key]、edge[key].portId、edge.sourcePortId；调用时需考虑这些状态变更。
  */
 function updateConnectedPortIds(canvas, sourceId, portId) {
+  /**
+   * Update connected port ids.
+   * Updates member state: edge[], edge[].portId, edge.sourcePortId.
+   */
   for (const edge of canvas.edges || []) {
     if (edge.sourceNodeId !== sourceId || Number(edge.sourcePortIndex || 0) !== 0) continue;
     for (const key of ['sourcePortMeta', 'sourcePort']) {
@@ -98,6 +114,19 @@ function updateConnectedPortIds(canvas, sourceId, portId) {
  * 成员写入：node.props.outputPortId、state[key]、node.id、state.nodeSeq；调用时需考虑这些状态变更。
  */
 export function updateRfSignalSourceIdentity(state, node, requested = {}) {
+  /**
+   * Update rf signal source identity.
+   * Return case: an object with ok, error.
+   * Return case: an object with ok, componentId, outputPortId.
+   * Early exit when node?.type !== 'signal_source' || node.props?.signalDomain !== 'rf': an object with ok, error.
+   * Early exit when !COMPONENT_ID_PATTERN.test(componentId): an object with ok, error.
+   * Early exit when !PORT_ID_PATTERN.test(portId): an object with ok, error.
+   * Updates member state: node.props.outputPortId, state[], node.id.
+   * Updates member state: state.nodeSeq.
+   * Delegates to COMPONENT_ID_PATTERN.test, PORT_ID_PATTERN.test, canvases.some.
+   * Delegates to updateConnectedPortIds, replaceNodeReferences, replaceSelectedId.
+   * Delegates to state[].map.
+   */
   if (node?.type !== 'signal_source' || node.props?.signalDomain !== 'rf') {
     return { ok: false, error: '当前组件不是射频信号源' };
   }

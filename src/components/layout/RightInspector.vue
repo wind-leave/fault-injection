@@ -25,6 +25,12 @@ const emit = defineEmits(['toggle-collapse']);
  * 外部交互：window.dispatchEvent。
  */
 function openTestPointAuthoring(event) {
+  /**
+   * Open test point authoring.
+   * Return case: undefined.
+   * Early exit when !entry: undefined.
+   * Delegates to event.target.closest, event.preventDefault, window.dispatchEvent.
+   */
   const entry = event.target?.closest?.('[data-open-edge-testpoint-page]');
   if (!entry) return;
   event.preventDefault();

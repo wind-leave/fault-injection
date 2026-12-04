@@ -28,6 +28,10 @@ const REMOVED_COMPONENT_TYPES = new Set(['instrument_complex_envelope_spectrum']
  * 返回路径：JSON.parse(JSON.stringify(value))。
  */
 function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value));
 }
 
@@ -37,6 +41,10 @@ function clone(value) {
  * 返回路径：Boolean(value) && typeof value === 'object' && !Array.isArray(value)。
  */
 function isPlainObject(value) {
+  /**
+   * Determine plain object.
+   * Return case: Boolean(value) && typeof value === 'object' && !Array.isArray(value).
+   */
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
@@ -46,9 +54,20 @@ function isPlainObject(value) {
  * 返回路径：Array.isArray(value) ? value : []。
  */
 function toSafeArray(value) {
+  /**
+   * Coordinate to safe array.
+   * Return case: the value value or an empty array.
+   */
   return Array.isArray(value) ? value : [];
 }
 
+/**
+ * Normalize simulation time unit.
+ * @param value Value supplied for normalization, formatting or assignment.
+ * @returns "us".
+ * @returns the unit value or "s".
+ * Early exit when unit === 'µs' || unit === 'μs': "us".
+ */
 function normalizeSimulationTimeUnit(value) {
   const unit = String(value ?? 's').trim().toLowerCase();
   if (unit === 'µs' || unit === 'μs') return 'us';
@@ -61,6 +80,11 @@ function normalizeSimulationTimeUnit(value) {
  * 时间值以秒存储，durationUnit 和 stepSizeUnit 保留界面显示单位。
  */
 function normalizeSimulationConfig(value) {
+  /**
+   * Normalize simulation config.
+   * Return case: an object with duration, stepSize, durationUnit, stepSizeUnit.
+   * Delegates to isPlainObject, normalizeSimulationTimeUnit.
+   */
   const config = isPlainObject(value) ? value : {};
   const duration = Number(config.duration);
   const stepSize = Number(config.stepSize);
@@ -80,6 +104,12 @@ function normalizeSimulationConfig(value) {
  * 分支条件：!Number.isFinite(requested)；满足时进入对应处理路径。
  */
 function normalizeSimulationRequestSteps(value) {
+  /**
+   * Normalize simulation request steps.
+   * Return case: 1000.
+   * Return case: the result of Math.min.
+   * Early exit when !Number.isFinite(requested): 1000.
+   */
   const requested = Number.parseInt(value, 10);
   if (!Number.isFinite(requested)) {
     return 1000;
@@ -93,6 +123,11 @@ function normalizeSimulationRequestSteps(value) {
  * 返回字段：inputs（输入集合）、outputs（输出集合）、middleVars（middleVars）。
  */
 function normalizePortMapping(bindingPortMapping) {
+  /**
+   * Normalize port mapping.
+   * Return case: an object with inputs, outputs, middleVars.
+   * Delegates to clone.
+   */
   const safePortMapping = clone(bindingPortMapping ?? {});
 
   return {
@@ -112,6 +147,15 @@ function normalizePortMapping(bindingPortMapping) {
  * 成员写入：safeBinding.portMapping；调用时需考虑这些状态变更。
  */
 function normalizePythonBinding(binding) {
+  /**
+   * Normalize python binding.
+   * Return case: the result of createDefaultPythonBinding.
+   * Return case: the safe binding value.
+   * Early exit when !binding || typeof binding !== 'object': the result of createDefaultPythonBinding.
+   * Updates member state: safeBinding.portMapping.
+   * Delegates to createDefaultPythonBinding, clone, isPlainObject.
+   * Delegates to normalizePortMapping.
+   */
   if (!binding || typeof binding !== 'object') {
     return createDefaultPythonBinding();
   }
@@ -145,6 +189,11 @@ function normalizePythonBinding(binding) {
  * 返回路径：items.reduce((max, item) => { const numeric = Number(String(item?.id ?? '').replace(`${prefix}-`, '')); return Number.is。
  */
 function inferSequence(items, prefix) {
+  /**
+   * Coordinate infer sequence.
+   * Return case: the result of items.reduce.
+   * Delegates to items.reduce.
+   */
   return items.reduce((max, item) => {
     const numeric = Number(String(item?.id ?? '').replace(`${prefix}-`, ''));
     return Number.isFinite(numeric) ? Math.max(max, numeric) : max;
@@ -158,7 +207,20 @@ function inferSequence(items, prefix) {
  * 返回路径：Object.values(isPlainObject(canvases) ? canvases : {}).flatMap((canvas) => { if (!isPlainObject(canvas)) { return []; } 。
  */
 function collectCanvasItems(canvases, key) {
+  /**
+   * Collect canvas items.
+   * Return case: Object.values(isPlainObject(canvases) ? canvases : {}).flatMap((canvas) => { if (!isPlainObject(canv.
+   * Delegates to isPlainObject.
+   */
   return Object.values(isPlainObject(canvases) ? canvases : {}).flatMap((canvas) => {
+    /**
+     * Callback within collectCanvasItems for the enclosing operation.
+     * @param canvas Canvas supplied by the caller.
+     * @returns an empty array.
+     * @returns the result of toSafeArray.
+     * Early exit when !isPlainObject(canvas): an empty array.
+     * Delegates to isPlainObject, toSafeArray.
+     */
     if (!isPlainObject(canvas)) {
       return [];
     }
@@ -175,6 +237,11 @@ function collectCanvasItems(canvases, key) {
  * 返回路径：inferSequence(collectCanvasItems(canvases, key), prefix)。
  */
 function inferLayeredSequence(canvases, key, prefix) {
+  /**
+   * Coordinate infer layered sequence.
+   * Return case: the result of inferSequence.
+   * Delegates to inferSequence, collectCanvasItems.
+   */
   return inferSequence(collectCanvasItems(canvases, key), prefix);
 }
 
@@ -186,6 +253,13 @@ function inferLayeredSequence(canvases, key, prefix) {
  * 成员写入：normalizedNode.props；调用时需考虑这些状态变更。
  */
 function normalizeNode(node) {
+  /**
+   * Normalize node.
+   * Return case: the result of initializeSimulationInterfaceLock or the normalized node value.
+   * Updates member state: normalizedNode.props.
+   * Delegates to isPlainObject, clone, normalizePythonBinding.
+   * Delegates to initializeSimulationInterfaceLock.
+   */
   const safeNode = isPlainObject(node) ? clone(node) : {};
   const normalizedNode = {
     ...safeNode,
@@ -214,6 +288,11 @@ function normalizeNode(node) {
  * 返回路径：isPlainObject(edge) ? clone(edge) : {}。
  */
 function normalizeEdge(edge) {
+  /**
+   * Normalize edge.
+   * Return case: the result of clone or an object with .
+   * Delegates to isPlainObject, clone.
+   */
   return isPlainObject(edge) ? clone(edge) : {};
 }
 
@@ -224,6 +303,11 @@ function normalizeEdge(edge) {
  * 返回字段：nodes（节点集合）、edges（连线集合）。
  */
 function normalizeCanvasItems(nodes, edges) {
+  /**
+   * Normalize canvas items.
+   * Return case: an object with nodes, edges.
+   * Delegates to toSafeArray, allNodes.filter.
+   */
   const allNodes = toSafeArray(nodes).map(normalizeNode);
   const removedNodeIds = new Set(allNodes
     .filter((node) => REMOVED_COMPONENT_TYPES.has(node.type))
@@ -246,6 +330,10 @@ function normalizeCanvasItems(nodes, edges) {
  * 返回字段：id（标识）、name（名称）、parentSubsystemNodeId（父级子系统节点标识）、viewport（视口）、nodes（节点集合）、edges（连线集合）。
  */
 function createEmptyCanvas(id = ROOT_CANVAS_ID, name = ROOT_CANVAS_NAME) {
+  /**
+   * Create empty canvas.
+   * Return case: an object with id, name, parentSubsystemNodeId, viewport, nodes, edges.
+   */
   return {
     id,
     name,
@@ -263,6 +351,11 @@ function createEmptyCanvas(id = ROOT_CANVAS_ID, name = ROOT_CANVAS_NAME) {
  * 返回字段：id（标识）、name（名称）、parentSubsystemNodeId（父级子系统节点标识）、viewport（视口）。
  */
 function normalizeCanvas(canvas, fallbackId = ROOT_CANVAS_ID) {
+  /**
+   * Normalize canvas.
+   * Return case: an object with id, name, parentSubsystemNodeId, viewport; spread fields preserve the supplied base record.
+   * Delegates to isPlainObject, clone, normalizeCanvasItems.
+   */
   const safeCanvas = isPlainObject(canvas) ? clone(canvas) : {};
   const items = normalizeCanvasItems(safeCanvas.nodes, safeCanvas.edges);
 
@@ -289,6 +382,13 @@ function normalizeCanvas(canvas, fallbackId = ROOT_CANVAS_ID) {
  * 成员写入：normalizedCanvases[rootCanvasId]；调用时需考虑这些状态变更。
  */
 function buildLayeredSnapshotFields(source) {
+  /**
+   * Build layered snapshot fields.
+   * Return case: an object with rootCanvasId, activeCanvasId, canvasTrail, canvases.
+   * Updates member state: normalizedCanvases[], normalizedTrail.
+   * Delegates to isPlainObject, createEmptyCanvas, normalizeCanvasItems.
+   * Delegates to toSafeArray, normalizedTrail.push.
+   */
   const safeSource = isPlainObject(source) ? source : {};
   const safeCanvases = isPlainObject(safeSource.canvases) ? safeSource.canvases : null;
 
@@ -344,6 +444,14 @@ function buildLayeredSnapshotFields(source) {
  * 成员写入：layeredFields.canvases[layeredFields.activeCanvasId].viewport；调用时需考虑这些状态变更。
  */
 export function createWorkbenchSnapshot(state) {
+  /**
+   * Create workbench snapshot.
+   * Return case: the result of clone.
+   * Updates member state: layeredFields.canvases[].viewport.
+   * Delegates to isPlainObject, clone, buildLayeredSnapshotFields.
+   * Delegates to createEmptyCanvas, inferLayeredSequence, normalizeSimulationConfig.
+   * Delegates to normalizeSimulationRequestSteps, toSafeArray.
+   */
   const safeState = isPlainObject(state) ? clone(state) : {};
   const layeredFields = buildLayeredSnapshotFields(safeState);
   const activeCanvasViewport = layeredFields.canvases[layeredFields.activeCanvasId]?.viewport ?? {};
@@ -396,6 +504,13 @@ export function createWorkbenchSnapshot(state) {
  * 返回路径：clone({ version: safeSnapshot.version ?? 1, modelNodes, modelEdges, nodeSeq: safeSnapshot.nodeSeq ?? inferLayeredSequenc。
  */
 export function restoreWorkbenchSnapshot(snapshot) {
+  /**
+   * Restore workbench snapshot.
+   * Return case: the result of clone.
+   * Delegates to isPlainObject, clone, buildLayeredSnapshotFields.
+   * Delegates to createEmptyCanvas, inferLayeredSequence, normalizeSimulationConfig.
+   * Delegates to normalizeSimulationRequestSteps, toSafeArray.
+   */
   const safeSnapshot = isPlainObject(snapshot) ? clone(snapshot) : {};
   const layeredFields = buildLayeredSnapshotFields(safeSnapshot);
   const activeCanvas = layeredFields.canvases[layeredFields.activeCanvasId] ?? createEmptyCanvas(

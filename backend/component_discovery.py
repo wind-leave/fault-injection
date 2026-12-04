@@ -31,6 +31,12 @@ CONTEXT_ARGUMENTS = {"time", "dt", "state"}
 # 返回路径：value。
 # 分支条件：not isinstance(value, str) or not value.isidentifier() or keyword.iskeyword(value)；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate identifier.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the value value.
+# Delegates to value.isidentifier, keyword.iskeyword, ValueError.
+# Raises ValueError(f'{field} must be a Python identifier').
 def _identifier(value, field):
     if not isinstance(value, str) or not value.isidentifier() or keyword.iskeyword(value):
         raise ValueError(f"{field} must be a Python identifier")
@@ -43,6 +49,12 @@ def _identifier(value, field):
 # 返回路径：value。
 # 分支条件：not isinstance(value, str) or not value.strip() or value != value.strip() or any((ord(character) < 32 for character in value)) or (value in {'__proto_；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate component id.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the value value.
+# Delegates to value.strip, ord, ValueError.
+# Raises ValueError(f'{field} must be a non-empty component ID').
 def _component_id(value, field):
     if (not isinstance(value, str) or not value.strip() or value != value.strip()
             or any(ord(character) < 32 for character in value)
@@ -57,6 +69,12 @@ def _component_id(value, field):
 # 返回路径：value。
 # 分支条件：not finite；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate number.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the value value.
+# Delegates to math.isfinite, ValueError.
+# Raises ValueError(f'{field} must be a finite number').
 def _number(value, field):
     try:
         finite = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
@@ -74,6 +92,16 @@ def _number(value, field):
 # 分支条件：not isinstance(items, list)；满足时执行对应分支。
 # 分支条件：not isinstance(item, dict)；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate ports.
+# Input items: Items supplied by the caller.
+# Input direction: Direction supplied by the caller.
+# Return case: the ports value.
+# Updates member state: port, port[], ports.
+# Delegates to ValueError, _identifier, item.get.
+# Delegates to type, port_id.strip, port.update.
+# Delegates to ports.append.
+# Raises ValueError(f'{direction}s must be a list').
+# Raises ValueError(f'{direction} {index + 1} must be a name or object').
 def _ports(items, direction):
     if not isinstance(items, list):
         raise ValueError(f"{direction}s must be a list")
@@ -133,6 +161,16 @@ def _ports(items, direction):
 # 分支条件：not isinstance(items, dict)；满足时执行对应分支。
 # 分支条件：not isinstance(item, dict)；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate parameters.
+# Input items: Items supplied by the caller.
+# Return case: a tuple containing the contracts value, the frontend value.
+# Updates member state: spec[], contracts[], display[].
+# Updates member state: frontend.
+# Delegates to ValueError, items.items, _identifier.
+# Delegates to item.get, _number, spec.get.
+# Delegates to _parameter_options, frontend.append.
+# Raises ValueError('parameters must be an object keyed by Python argument name').
+# Raises ValueError(f'parameter {name} must be an object').
 def _parameters(items):
     if not isinstance(items, dict):
         raise ValueError("parameters must be an object keyed by Python argument name")
@@ -199,6 +237,15 @@ def _parameters(items):
 # 分支条件：not isinstance(items, list) or not items；满足时执行对应分支。
 # 分支条件：not isinstance(item, dict)；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate parameter options.
+# Input items: Items supplied by the caller.
+# Input name: Name supplied by the caller.
+# Return case: the options value.
+# Updates member state: seen, options.
+# Delegates to ValueError, _number, item.get.
+# Delegates to seen.add, label.strip, options.append.
+# Raises ValueError(f'{name}.options must be a non-empty list').
+# Raises ValueError(f'{field} must be an object').
 def _parameter_options(items, name):
     if not isinstance(items, list) or not items:
         raise ValueError(f"{name}.options must be a non-empty list")
@@ -226,6 +273,16 @@ def _parameter_options(items, name):
 # 分支条件：any((isinstance(target, ast.Name) and target.id == 'COMPONENT' for target in targets))；满足时执行对应分支。
 # 分支条件：len(declarations) != 1；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Read component.
+# Input path: Path supplied by the caller.
+# Input package: Package supplied by the caller.
+# Return case: a tuple containing the record value, the component value.
+# Updates member state: declarations, required.
+# Delegates to ast.parse, path.read_text, declarations.append.
+# Delegates to ValueError, ast.literal_eval, _component_id.
+# Delegates to metadata.get, label.strip, _identifier.
+# Raises ValueError('declare exactly one literal COMPONENT dictionary').
+# Raises ValueError('COMPONENT must be a literal dictionary').
 def _read_component(path, package):
     tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=path.name)
     declarations = []
@@ -306,6 +363,19 @@ def _read_component(path, package):
 # 分支条件：path.name.startswith('_')；满足时执行对应分支。
 # 分支条件：path.is_symlink()；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate discover components.
+# Input existing_ids: Stable identifiers for existing. Defaults to ().
+# Input directory: Directory supplied by the caller. Defaults to None.
+# Input package: Package supplied by the caller. Defaults to None.
+# Input replaceable_modules: Replaceable modules supplied by the caller. Defaults to None.
+# Return case: a tuple containing the records value, the components value, the errors value.
+# Updates member state: discovered_ids, records, components.
+# Updates member state: errors.
+# Delegates to Path, directory.glob, path.name.startswith.
+# Delegates to path.is_symlink, ValueError, _identifier.
+# Delegates to _read_component, discovered_ids.add, records.append.
+# Raises ValueError('symbolic links are not supported').
+# Raises ValueError(f'duplicate moduleId: {module_id}').
 def discover_components(existing_ids=(), directory=None, package=None, replaceable_modules=None):
     """Return records, palette definitions and per-file errors without editing manifests."""
     directory = Path(directory) if directory is not None else COMPONENT_DIRECTORY

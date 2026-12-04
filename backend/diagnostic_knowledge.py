@@ -15,6 +15,9 @@ ALLOWED_ACTIONS = {"measure", "replaceWire", "replaceComponent"}
 # arr（_arr）。
 # 参数 value：值。
 # 返回路径：value if isinstance(value, list) else []。
+# Accept list-shaped data and treat other input shapes as an empty collection.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the value value or an empty list.
 def _arr(value):
     return value if isinstance(value, list) else []
 
@@ -25,6 +28,12 @@ def _arr(value):
 # 返回路径：fallback。
 # 返回路径：result or fallback。
 # 分支条件：value is None；满足时执行对应分支。
+# Normalize a text field and fall back when no nonempty value remains.
+# Input value: Input value to normalize, inspect or transform.
+# Input fallback: Value returned when the preferred input is unavailable. Defaults to ''.
+# Return case: the fallback value.
+# Return case: result or fallback.
+# Early exit when value is None: the fallback value.
 def _text(value, fallback=""):
     if value is None:
         return fallback
@@ -35,6 +44,10 @@ def _text(value, fallback=""):
 # 故障标识（_fault_id）。
 # 参数 row：行。
 # 返回路径：_text(row.get('faultId') or row.get('faultTypeId') or row.get('caseId') or row.get('id'))。
+# Coordinate fault id.
+# Input row: Row supplied by the caller.
+# Return case: the result of _text.
+# Delegates to _text, row.get.
 def _fault_id(row):
     return _text(row.get("faultId") or row.get("faultTypeId") or row.get("caseId") or row.get("id"))
 
@@ -42,6 +55,10 @@ def _fault_id(row):
 # 故障名称（_fault_name）。
 # 参数 row：行。
 # 返回路径：_text(row.get('faultName') or row.get('faultDisplayName') or row.get('name'), _fault_id(row))。
+# Coordinate fault name.
+# Input row: Row supplied by the caller.
+# Return case: the result of _text.
+# Delegates to _text, row.get, _fault_id.
 def _fault_name(row):
     return _text(row.get("faultName") or row.get("faultDisplayName") or row.get("name"), _fault_id(row))
 
@@ -49,6 +66,10 @@ def _fault_name(row):
 # 点代码（_point_code）。
 # 参数 point：点。
 # 返回路径：_text(point.get('shortName') or point.get('pointCode') or point.get('pointId') or point.get('id'))。
+# Coordinate point code.
+# Input point: Measurement-point metadata and endpoint bindings.
+# Return case: the result of _text.
+# Delegates to _text, point.get.
 def _point_code(point):
     return _text(point.get("shortName") or point.get("pointCode") or point.get("pointId") or point.get("id"))
 
@@ -56,6 +77,10 @@ def _point_code(point):
 # 判断物理点（_is_physical_point）。
 # 参数 point：点。
 # 返回路径：_text((point or {}).get('pointType')).lower() == 'physical'。
+# Determine physical point.
+# Input point: Measurement-point metadata and endpoint bindings.
+# Return case: the boolean comparison result.
+# Delegates to _text.
 def _is_physical_point(point):
     # Legacy matrices omitted pointType and used every point as an active
     # measurement. Current matrices explicitly mark physical/virtual points.
@@ -67,6 +92,12 @@ def _is_physical_point(point):
 # 返回路径：'edge'。
 # 返回路径：'node'。
 # 分支条件：value in {'edge', 'wire', 'line', 'connection'} or _text(row.get('targetEdgeId'))；满足时执行对应分支。
+# Coordinate target kind.
+# Input row: Row supplied by the caller.
+# Return case: 'edge'.
+# Return case: 'node'.
+# Early exit when value in {'edge', 'wire', 'line', 'connection'} or _text(row.get('targetEdgeId')): 'edge'.
+# Delegates to _text, row.get.
 def _target_kind(row):
     value = _text(row.get("targetKind")).lower()
     if value in {"edge", "wire", "line", "connection"} or _text(row.get("targetEdgeId")):
@@ -79,6 +110,11 @@ def _target_kind(row):
 # 返回路径：_text(row.get('targetEdgeId') or row.get('targetId') or row.get('targetLabel'))。
 # 返回路径：_text(row.get('targetNodeId') or row.get('targetId') or row.get('targetLabel'))。
 # 分支条件：_target_kind(row) == 'edge'；满足时执行对应分支。
+# Coordinate target id.
+# Input row: Row supplied by the caller.
+# Return case: the result of _text.
+# Early exit when _target_kind(row) == 'edge': the result of _text.
+# Delegates to _target_kind, _text, row.get.
 def _target_id(row):
     if _target_kind(row) == "edge":
         return _text(row.get("targetEdgeId") or row.get("targetId") or row.get("targetLabel"))
@@ -91,6 +127,12 @@ def _target_id(row):
 # 分支条件：not isinstance(d_matrix, dict)；满足时执行对应分支。
 # 分支条件：not isinstance(d_matrix.get('points'), list)；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Validate d matrix.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Return case: the d matrix value.
+# Delegates to SimulationBackendError, d_matrix.get, _fault_id.
+# Raises SimulationBackendError('INVALID_SCHEMA', 'dMatrix', 'dMatrix must be an object').
+# Raises SimulationBackendError('INVALID_SCHEMA', 'dMatrix.points', 'dMatrix.points must be an array').
 def _validate_d_matrix(d_matrix):
     if not isinstance(d_matrix, dict):
         raise SimulationBackendError("INVALID_SCHEMA", "dMatrix", "dMatrix must be an object")
@@ -109,6 +151,10 @@ def _validate_d_matrix(d_matrix):
 # 图载荷（_graph_payload）。
 # 参数 model_graph：模型图。
 # 返回路径：snapshot if isinstance(snapshot, dict) else graph。
+# Coordinate graph payload.
+# Input model_graph: Model graph supplied by the caller.
+# Return case: the snapshot value or the graph value.
+# Delegates to graph.get.
 def _graph_payload(model_graph):
     graph = model_graph if isinstance(model_graph, dict) else {}
     snapshot = graph.get("workbenchSnapshot")
@@ -118,6 +164,10 @@ def _graph_payload(model_graph):
 # 节点标签（_node_label）。
 # 参数 node：节点。
 # 返回路径：_text(node.get('label') or node.get('name') or props.get('name'), node.get('id'))。
+# Coordinate node label.
+# Input node: Node supplied by the caller.
+# Return case: the result of _text.
+# Delegates to node.get, _text, props.get.
 def _node_label(node):
     props = node.get("props") if isinstance(node.get("props"), dict) else {}
     return _text(node.get("label") or node.get("name") or props.get("name"), node.get("id"))
@@ -129,6 +179,12 @@ def _node_label(node):
 # 返回路径：_text(port.get('displayName') or port.get('name') or port.get('label') or port.get('varName') or port.get('key') or port.get('id'), fallback)。
 # 返回路径：_text(port, fallback)。
 # 分支条件：isinstance(port, dict)；满足时执行对应分支。
+# Coordinate port label.
+# Input port: Port supplied by the caller.
+# Input fallback: Value returned when the preferred input is unavailable. Defaults to ''.
+# Return case: the result of _text.
+# Early exit when isinstance(port, dict): the result of _text.
+# Delegates to _text, port.get.
 def _port_label(port, fallback=""):
     if isinstance(port, dict):
         return _text(
@@ -149,6 +205,14 @@ def _port_label(port, fallback=""):
 # 参数 direction：方向。
 # 返回路径：f"{(_node_label(node) if node else node_id or '未命名组件')} · {port}"。
 # 分支条件：not ports；满足时执行对应分支。
+# Coordinate edge endpoint label.
+# Input edge: Compiled connection joining a source port to a target port.
+# Input node_by_id: Stable identifier for node by.
+# Input direction: Direction supplied by the caller.
+# Return case: f"{(_node_label(node) if node else node_id or '未命名组件')} · {port}".
+# Delegates to _text, edge.get, node_by_id.get.
+# Delegates to _arr, node.get, _port_label.
+# Delegates to _node_label.
 def _edge_endpoint_label(edge, node_by_id, direction):
     is_source = direction == "source"
     node_id = _text(edge.get("sourceNodeId") if is_source else edge.get("targetNodeId"))
@@ -175,6 +239,17 @@ def _edge_endpoint_label(edge, node_by_id, direction):
 # 返回路径：f"{('output' if is_source else 'input')}-{port_index}"。
 # 分支条件：not _text(direct_port)；满足时执行对应分支。
 # 分支条件：isinstance(direct_port, dict)；满足时执行对应分支。
+# Coordinate edge endpoint port id.
+# Input edge: Compiled connection joining a source port to a target port.
+# Input node_by_id: Stable identifier for node by.
+# Input direction: Direction supplied by the caller.
+# Return case: the result of _text.
+# Return case: f"{('output' if is_source else 'input')}-{port_index}".
+# Early exit when _text(direct_port): the result of _text.
+# Early exit when _text(port_id): the result of _text.
+# Delegates to edge.get, _text, direct_port.get.
+# Delegates to node_by_id.get, _arr, node.get.
+# Delegates to port.get.
 def _edge_endpoint_port_id(edge, node_by_id, direction):
     is_source = direction == "source"
     direct_port = edge.get("sourcePortId" if is_source else "targetPortId")
@@ -215,6 +290,13 @@ def _edge_endpoint_port_id(edge, node_by_id, direction):
 # 返回路径：(canonical_edges, canonical_id_by_edge_id)。
 # 分支条件：not isinstance(edge, dict)；满足时执行对应分支。
 # 分支条件：canonical_id is None；满足时执行对应分支。
+# Coordinate canonical canvas edges.
+# Input canvas_edges: Canvas edges supplied by the caller.
+# Input node_by_id: Stable identifier for node by.
+# Return case: a tuple containing the canonical edges value, the canonical id by edge id value.
+# Updates member state: canonical_id_by_endpoint[], canonical_edges, canonical_id_by_edge_id[].
+# Delegates to _text, edge.get, _edge_endpoint_port_id.
+# Delegates to canonical_id_by_endpoint.get, canonical_edges.append.
 def _canonical_canvas_edges(canvas_edges, node_by_id):
     """Merge different edge IDs that describe the same public endpoints."""
     canonical_edges = []
@@ -249,6 +331,16 @@ def _canonical_canvas_edges(canvas_edges, node_by_id):
 # 返回路径：_text(fallback, _text(edge_id))。
 # 返回路径：f"{_edge_endpoint_label(edge, node_by_id, 'source')} → {_edge_endpoint_label(edge, node_by_id, 'target')}"。
 # 分支条件：edge is None；满足时执行对应分支。
+# Coordinate edge endpoint display name.
+# Input model_graph: Model graph supplied by the caller.
+# Input edge_id: Stable identifier for edge.
+# Input fallback: Value returned when the preferred input is unavailable. Defaults to ''.
+# Return case: the result of _text.
+# Return case: f"{_edge_endpoint_label(edge, node_by_id, 'source')} → {_edge_endpoint_label(edge, node_by_id, 'targ.
+# Early exit when edge is None: the result of _text.
+# Delegates to _graph_payload, _arr, payload.get.
+# Delegates to _text, item.get, node.get.
+# Delegates to _edge_endpoint_label.
 def edge_endpoint_display_name(model_graph, edge_id, fallback=""):
     """Return a stable, human-readable label for a connection's two endpoints."""
     payload = _graph_payload(model_graph)
@@ -270,6 +362,11 @@ def edge_endpoint_display_name(model_graph, edge_id, fallback=""):
 # 返回路径：targets。
 # 分支条件：isinstance(target, dict)；满足时执行对应分支。
 # 分支条件：not targets；满足时执行对应分支。
+# Coordinate repair targets.
+# Input row: Row supplied by the caller.
+# Return case: the targets value.
+# Delegates to _arr, row.get, add.
+# Delegates to target.get, _target_kind, _target_id.
 def _repair_targets(row):
     targets = []
     seen = set()
@@ -280,6 +377,14 @@ def _repair_targets(row):
     # 参数 label：标签。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：not normalized_id or key in seen；满足时执行对应分支。
+    # Coordinate add.
+    # Input kind: Kind supplied by the caller.
+    # Input target_id: Stable identifier for target.
+    # Input label: Label supplied by the caller.
+    # Return case: None.
+    # Updates member state: seen, targets.
+    # Early exit when not normalized_id or key in seen: None.
+    # Delegates to _text, seen.add, targets.append.
     def add(kind, target_id, label):
         normalized_kind = "edge" if _text(kind).lower() in {"edge", "wire", "line", "connection"} else "node"
         normalized_id = _text(target_id)
@@ -307,6 +412,13 @@ def _repair_targets(row):
 # 返回字段：nodes（节点集合）、relations（关系集合）、summary（summary）、source（源）。
 # 分支条件：not isinstance(node, dict)；满足时执行对应分支。
 # 分支条件：not isinstance(edge, dict)；满足时执行对应分支。
+# Build diagnostic knowledge graph.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Input model_graph: Model graph supplied by the caller. Defaults to None.
+# Return case: a dictionary with nodes, relations, summary, source.
+# Delegates to _validate_d_matrix, _graph_payload, _arr.
+# Delegates to payload.get, _text, node.get.
+# Delegates to _canonical_canvas_edges, add_node, _node_label.
 def build_diagnostic_knowledge_graph(d_matrix, model_graph=None):
     """Compile canvas structure plus the manually authored D matrix into a graph.
 
@@ -327,6 +439,15 @@ def build_diagnostic_knowledge_graph(d_matrix, model_graph=None):
     # 可变关键字参数 properties：按名称收集额外输入。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：not normalized_id；满足时执行对应分支。
+    # Coordinate add node.
+    # Input kind: Kind supplied by the caller.
+    # Input node_id: Stable identifier for node.
+    # Input label: Label supplied by the caller. Defaults to ''.
+    # Return case: None.
+    # Updates member state: current, graph_nodes[].
+    # Early exit when not normalized_id: None.
+    # Delegates to _text, graph_nodes.get, current.update.
+    # Delegates to properties.items.
     def add_node(kind, node_id, label="", **properties):
         normalized_id = _text(node_id)
         if not normalized_id:
@@ -346,6 +467,18 @@ def build_diagnostic_knowledge_graph(d_matrix, model_graph=None):
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：not source or not target；满足时执行对应分支。
     # 分支条件：key in relation_keys；满足时执行对应分支。
+    # Coordinate add relation.
+    # Input relation_type: Relation type supplied by the caller.
+    # Input source_kind: Source kind supplied by the caller.
+    # Input source_id: Stable identifier for source.
+    # Input target_kind: Target kind supplied by the caller.
+    # Input target_id: Stable identifier for target.
+    # Return case: None.
+    # Updates member state: relation_keys, relations.
+    # Early exit when not source or not target: None.
+    # Early exit when key in relation_keys: None.
+    # Delegates to _text, repr, properties.items.
+    # Delegates to relation_keys.add, relations.append.
     def add_relation(relation_type, source_kind, source_id, target_kind, target_id, **properties):
         source = _text(source_id)
         target = _text(target_id)
@@ -377,6 +510,10 @@ def build_diagnostic_knowledge_graph(d_matrix, model_graph=None):
     # canonical连线标识（canonical_edge_id）。
     # 参数 edge_id：连线标识。
     # 返回路径：canonical_edge_ids.get(normalized_id, normalized_id)。
+    # Coordinate canonical edge id.
+    # Input edge_id: Stable identifier for edge.
+    # Return case: the result of canonical_edge_ids.get.
+    # Delegates to _text, canonical_edge_ids.get.
     def canonical_edge_id(edge_id):
         normalized_id = _text(edge_id)
         return canonical_edge_ids.get(normalized_id, normalized_id)
@@ -521,6 +658,11 @@ def build_diagnostic_knowledge_graph(d_matrix, model_graph=None):
 # 参数 relation：关系。
 # 参数 name：名称。
 # 返回路径：reference if isinstance(reference, dict) else {}。
+# Coordinate graph reference.
+# Input relation: Relation supplied by the caller.
+# Input name: Name supplied by the caller.
+# Return case: the reference value or a dictionary with .
+# Delegates to relation.get.
 def _graph_reference(relation, name):
     reference = relation.get(name)
     return reference if isinstance(reference, dict) else {}
@@ -532,6 +674,16 @@ def _graph_reference(relation, name):
 # 分支条件：not isinstance(knowledge_graph, dict)；满足时执行对应分支。
 # 分支条件：not fault_nodes；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Coordinate knowledge graph diagnostic data.
+# Input knowledge_graph: Knowledge graph supplied by the caller.
+# Return case: a dictionary with nodes, relations, points, pointCodes, pointCodeById, faults, faultOrder, signatures, constraints.
+# Updates member state: point_code_by_id[], points, signatures[][].
+# Updates member state: constraints.
+# Delegates to SimulationBackendError, _arr, knowledge_graph.get.
+# Delegates to _text, node.get, points.append.
+# Delegates to _point_code, relation.get, _graph_reference.
+# Raises SimulationBackendError('INVALID_SCHEMA', 'knowledgeGraph', 'knowledgeGraph must be an object').
+# Raises SimulationBackendError('INVALID_SCHEMA', 'knowledgeGraph.nodes', 'knowledge graph must contain concrete fault nodes').
 def _knowledge_graph_diagnostic_data(knowledge_graph):
     if not isinstance(knowledge_graph, dict):
         raise SimulationBackendError("INVALID_SCHEMA", "knowledgeGraph", "knowledgeGraph must be an object")
@@ -630,6 +782,10 @@ def _knowledge_graph_diagnostic_data(knowledge_graph):
 # manual故障关系集合（_manual_fault_relations）。
 # 参数 d_matrix：d矩阵。
 # 返回路径：[relation for relation in _arr(d_matrix.get('faultRelations')) if isinstance(relation, dict)]。
+# Coordinate manual fault relations.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Return case: the collection built from the matching entries.
+# Delegates to _arr, d_matrix.get.
 def _manual_fault_relations(d_matrix):
     return [relation for relation in _arr(d_matrix.get("faultRelations")) if isinstance(relation, dict)]
 
@@ -639,6 +795,12 @@ def _manual_fault_relations(d_matrix):
 # 返回路径：{_text(value) for value in values if _text(value)}。
 # 返回路径：{_text(relation.get('sourceFaultId') or relation.get('source')), _text(relation.get('targetFaultId') or relation.get('target'))} - {''}。
 # 分支条件：isinstance(values, list)；满足时执行对应分支。
+# Coordinate relation fault ids.
+# Input relation: Relation supplied by the caller.
+# Return case: the collection built from the matching entries.
+# Return case: {_text(relation.get('sourceFaultId') or relation.get('source')), _text(relation.get('targetFaultId').
+# Early exit when isinstance(values, list): the collection built from the matching entries.
+# Delegates to relation.get, _text.
 def _relation_fault_ids(relation):
     values = relation.get("faultIds")
     if isinstance(values, list):
@@ -656,6 +818,14 @@ def _relation_fault_ids(relation):
 # 返回路径：False。
 # 分支条件：relation_type in {'mutex', 'mutuallyexclusive', 'mutually_exclusive', '互斥'}；满足时执行对应分支。
 # 分支条件：len(related) >= 2 and related.issubset(combo_set)；满足时执行对应分支。
+# Determine mutex.
+# Input combo_ids: Stable identifiers for combo.
+# Input relations: Relations supplied by the caller.
+# Return case: True.
+# Return case: False.
+# Early exit when len(related) >= 2 and related.issubset(combo_set): True.
+# Delegates to _text, relation.get, _relation_fault_ids.
+# Delegates to related.issubset.
 def _is_mutex(combo_ids, relations):
     combo_set = set(combo_ids)
     for relation in relations:
@@ -674,6 +844,14 @@ def _is_mutex(combo_ids, relations):
 # 返回路径：combined。
 # 分支条件：relation_type not in {'masks', 'mask', '掩盖'}；满足时执行对应分支。
 # 分支条件：not _relation_fault_ids(relation).issubset(combo_set)；满足时执行对应分支。
+# Apply manual combination relations.
+# Input signature: Signature supplied by the caller.
+# Input combo_ids: Stable identifiers for combo.
+# Input relations: Relations supplied by the caller.
+# Return case: the combined value.
+# Updates member state: combined[].
+# Delegates to _text, relation.get, _relation_fault_ids.
+# Delegates to _arr.
 def _apply_manual_combination_relations(signature, combo_ids, relations):
     combined = dict(signature)
     combo_set = set(combo_ids)
@@ -698,6 +876,16 @@ def _apply_manual_combination_relations(signature, combo_ids, relations):
 # 分支条件：observations is None；满足时执行对应分支。
 # 分支条件：isinstance(observations, dict)；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Normalize observations.
+# Input observations: Observations supplied by the caller.
+# Return case: a dictionary with .
+# Return case: the result value.
+# Updates member state: result[].
+# Early exit when observations is None: a dictionary with .
+# Delegates to observations.items, SimulationBackendError, _text.
+# Delegates to observation.get.
+# Raises SimulationBackendError('INVALID_SCHEMA', 'observations', 'observations must be an array or object').
+# Raises SimulationBackendError('INVALID_SCHEMA', f'observations[{index}]', 'observation must be an object').
 def _normalize_observations(observations):
     if observations is None:
         return {}
@@ -740,6 +928,15 @@ def _normalize_observations(observations):
 # 返回字段：faultIds（故障标识集合）、faultNames（故障名称集合）、mode（模式）、signature（签名）、matches（matches）、contradictions（contradictions）、comparedPointCount（compared点数量）、score（评分）。
 # 分支条件：observed is None or point_code not in signature；满足时执行对应分支。
 # 分支条件：signature[point_code] == observed；满足时执行对应分支。
+# Build candidate.
+# Input combo: Combo supplied by the caller.
+# Input point_codes: Point codes supplied by the caller.
+# Input row_signatures: Row signatures supplied by the caller.
+# Input row_names: Row names supplied by the caller.
+# Input manual_relations: Manual relations supplied by the caller.
+# Input normalized_observations: Normalized observations supplied by the caller.
+# Return case: a dictionary with faultIds, faultNames, mode, signature, matches, contradictions, comparedPointCount, score.
+# Delegates to _fault_id, _apply_manual_combination_relations, normalized_observations.items.
 def _build_candidate(combo, point_codes, row_signatures, row_names, manual_relations, normalized_observations):
     fault_ids = [_fault_id(row) for row in combo]
     signature = {
@@ -781,6 +978,16 @@ def _build_candidate(combo, point_codes, row_signatures, row_names, manual_relat
 # 分支条件：max_faults is None；满足时执行对应分支。
 # 分支条件：isinstance(max_faults, bool) or not isinstance(max_faults, int) or max_faults < 1；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Build fault candidates from knowledge graph.
+# Input knowledge_graph: Knowledge graph supplied by the caller.
+# Input observations: Observations supplied by the caller. Defaults to None.
+# Input max_faults: Max faults supplied by the caller. Defaults to None.
+# Return case: the candidates value.
+# Updates member state: candidates.
+# Delegates to _knowledge_graph_diagnostic_data, SimulationBackendError, _fault_name.
+# Delegates to graph_data[].items, graph_data[].get, _normalize_observations.
+# Delegates to itertools.combinations, _fault_id, _is_mutex.
+# Raises SimulationBackendError('INVALID_SCHEMA', 'maxFaults', 'maxFaults must be a positive integer').
 def build_fault_candidates_from_knowledge_graph(knowledge_graph, observations=None, max_faults=None):
     graph_data = _knowledge_graph_diagnostic_data(knowledge_graph)
     point_codes = graph_data["pointCodes"]
@@ -815,6 +1022,12 @@ def build_fault_candidates_from_knowledge_graph(knowledge_graph, observations=No
 # 参数 observations：observations；默认 None。
 # 参数 max_faults：最大值故障集合；默认 None。
 # 返回路径：build_fault_candidates_from_knowledge_graph(knowledge_graph, observations=observations, max_faults=max_faults)。
+# Build fault candidates.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Input observations: Observations supplied by the caller. Defaults to None.
+# Input max_faults: Max faults supplied by the caller. Defaults to None.
+# Return case: the result of build_fault_candidates_from_knowledge_graph.
+# Delegates to build_diagnostic_knowledge_graph, _validate_d_matrix, build_fault_candidates_from_knowledge_graph.
 def build_fault_candidates(d_matrix, observations=None, max_faults=None):
     knowledge_graph = build_diagnostic_knowledge_graph(_validate_d_matrix(d_matrix))
     return build_fault_candidates_from_knowledge_graph(knowledge_graph, observations=observations, max_faults=max_faults)
@@ -823,6 +1036,10 @@ def build_fault_candidates(d_matrix, observations=None, max_faults=None):
 # candidate键（_candidate_key）。
 # 参数 candidate：candidate。
 # 返回路径：tuple(sorted(candidate.get('faultIds') or []))。
+# Coordinate candidate key.
+# Input candidate: Candidate supplied by the caller.
+# Return case: the result of tuple.
+# Delegates to candidate.get.
 def _candidate_key(candidate):
     return tuple(sorted(candidate.get("faultIds") or []))
 
@@ -830,6 +1047,10 @@ def _candidate_key(candidate):
 # candidate名称集合（_candidate_names）。
 # 参数 candidate：candidate。
 # 返回路径：'+'.join(candidate.get('faultNames') or candidate.get('faultIds') or [])。
+# Coordinate candidate names.
+# Input candidate: Candidate supplied by the caller.
+# Return case: '+'.join(candidate.get('faultNames') or candidate.get('faultIds') or []).
+# Delegates to candidate.get.
 def _candidate_names(candidate):
     return "+".join(candidate.get("faultNames") or candidate.get("faultIds") or [])
 
@@ -840,6 +1061,13 @@ def _candidate_names(candidate):
 # 返回路径：0.0。
 # 返回路径：-(probability * math.log2(probability) + (1 - probability) * math.log2(1 - probability))。
 # 分支条件：total <= 0 or true_count == 0 or false_count == 0；满足时执行对应分支。
+# Coordinate entropy.
+# Input true_count: True count supplied by the caller.
+# Input false_count: False count supplied by the caller.
+# Return case: 0.0.
+# Return case: -(probability * math.log2(probability) + (1 - probability) * math.log2(1 - probability)).
+# Early exit when total <= 0 or true_count == 0 or false_count == 0: 0.0.
+# Delegates to math.log2.
 def _entropy(true_count, false_count):
     total = true_count + false_count
     if total <= 0 or true_count == 0 or false_count == 0:
@@ -855,6 +1083,15 @@ def _entropy(true_count, false_count):
 # 返回路径：sorted(ranked, key=lambda item: (-item['score'], _point_code(item['point'])))。
 # 分支条件：not point_code or point_code in used_codes or _is_physical_point(point)；满足时执行对应分支。
 # 分支条件：information_gain <= 0；满足时执行对应分支。
+# Rank points.
+# Input points: Points supplied by the caller.
+# Input candidates: Candidates supplied by the caller.
+# Input used_codes: Used codes supplied by the caller.
+# Return case: the result of sorted.
+# Updates member state: ranked.
+# Delegates to _point_code, _is_physical_point, candidate[].get.
+# Delegates to _entropy, point.get, name.lower.
+# Delegates to ranked.append.
 def _rank_points(points, candidates, used_codes):
     ranked = []
     for point in points:
@@ -886,6 +1123,15 @@ def _rank_points(points, candidates, used_codes):
 # 返回路径：steps。
 # 分支条件：not isinstance(relation, dict) or relation.get('type') != 'RESOLVED_BY_REPLACING'；满足时执行对应分支。
 # 分支条件：source.get('kind') != 'fault' or fault_id not in target_set；满足时执行对应分支。
+# Coordinate replacement steps from knowledge graph.
+# Input knowledge_graph: Knowledge graph supplied by the caller.
+# Input target_fault_ids: Stable identifiers for target fault.
+# Input start_index: Start index supplied by the caller.
+# Return case: the steps value.
+# Updates member state: existing[], seen, steps.
+# Delegates to _knowledge_graph_diagnostic_data, relation.get, _graph_reference.
+# Delegates to _text, source.get, target.get.
+# Delegates to existing[].append, seen.add, graph_data[].get.
 def _replacement_steps_from_knowledge_graph(knowledge_graph, target_fault_ids, start_index):
     graph_data = _knowledge_graph_diagnostic_data(knowledge_graph)
     target_set = set(target_fault_ids)
@@ -932,6 +1178,13 @@ def _replacement_steps_from_knowledge_graph(knowledge_graph, target_fault_ids, s
 # 返回路径：list(targets.values())。
 # 分支条件：not isinstance(relation, dict) or relation.get('type') != 'RESOLVED_BY_REPLACING'；满足时执行对应分支。
 # 分支条件：source.get('kind') != 'fault' or not fault_id or (not target_id)；满足时执行对应分支。
+# Coordinate repair targets from knowledge graph.
+# Input graph_data: Graph data supplied by the caller.
+# Return case: the result of list.
+# Updates member state: targets, current[].
+# Delegates to relation.get, _graph_reference, _text.
+# Delegates to source.get, target.get, targets.setdefault.
+# Delegates to graph_data[].get, current[].add, targets.values.
 def _repair_targets_from_knowledge_graph(graph_data):
     """Return every repair target and the concrete faults it removes."""
     targets = {}
@@ -969,6 +1222,14 @@ def _repair_targets_from_knowledge_graph(graph_data):
 # 返回路径：sorted(confirmed, key=lambda item: (item['action'], item['targetId']))。
 # 分支条件：not active_candidates；满足时执行对应分支。
 # 分支条件：not all(supporting_fault_ids)；满足时执行对应分支。
+# Coordinate confirmed repair targets.
+# Input graph_data: Graph data supplied by the caller.
+# Input candidates: Candidates supplied by the caller.
+# Return case: an empty list.
+# Return case: the result of sorted.
+# Updates member state: confirmed.
+# Early exit when not active_candidates: an empty list.
+# Delegates to _active_fault_ids, _repair_targets_from_knowledge_graph, confirmed.append.
 def _confirmed_repair_targets(graph_data, candidates):
     """Find repair targets implicated by every remaining fault hypothesis.
 
@@ -1005,6 +1266,12 @@ def _confirmed_repair_targets(graph_data, candidates):
 # 参数 confirmed_targets：confirmed目标集合。
 # 参数 start_index：启动索引。
 # 返回路径：steps。
+# Coordinate confirmed repair steps.
+# Input confirmed_targets: Confirmed targets supplied by the caller.
+# Input start_index: Start index supplied by the caller.
+# Return case: the steps value.
+# Updates member state: steps.
+# Delegates to steps.append.
 def _confirmed_repair_steps(confirmed_targets, start_index):
     steps = []
     for target in confirmed_targets:
@@ -1028,6 +1295,12 @@ def _confirmed_repair_steps(confirmed_targets, start_index):
 # 参数 fault_ids：故障标识集合。
 # 参数 resolved_fault_ids：解析后的故障标识集合。
 # 返回路径：_apply_manual_combination_relations(signature, active_fault_ids, graph_data['constraints'])。
+# Coordinate signature after repair.
+# Input graph_data: Graph data supplied by the caller.
+# Input fault_ids: Stable identifiers for fault.
+# Input resolved_fault_ids: Stable identifiers for resolved fault.
+# Return case: the result of _apply_manual_combination_relations.
+# Delegates to graph_data[].get, _apply_manual_combination_relations.
 def _signature_after_repair(graph_data, fault_ids, resolved_fault_ids):
     active_fault_ids = [fault_id for fault_id in fault_ids if fault_id not in resolved_fault_ids]
     signature = {
@@ -1040,6 +1313,10 @@ def _signature_after_repair(graph_data, fault_ids, resolved_fault_ids):
 # Faults still present in a candidate after earlier diagnostic repairs.
 # 参数 candidate：candidate。
 # 返回路径：candidate.get('activeFaultIds', candidate.get('faultIds', []))。
+# Coordinate active fault ids.
+# Input candidate: Candidate supplied by the caller.
+# Return case: the result of candidate.get.
+# Delegates to candidate.get.
 def _active_fault_ids(candidate):
     """Faults still present in a candidate after earlier diagnostic repairs."""
     return candidate.get("activeFaultIds", candidate.get("faultIds", []))
@@ -1050,6 +1327,13 @@ def _active_fault_ids(candidate):
 # 参数 candidate：candidate。
 # 参数 resolved_fault_ids：解析后的故障标识集合。
 # 返回路径：projected。
+# Coordinate project candidate after repair.
+# Input graph_data: Graph data supplied by the caller.
+# Input candidate: Candidate supplied by the caller.
+# Input resolved_fault_ids: Stable identifiers for resolved fault.
+# Return case: the projected value.
+# Updates member state: projected[].
+# Delegates to _active_fault_ids, _signature_after_repair.
 def _project_candidate_after_repair(graph_data, candidate, resolved_fault_ids):
     """Keep the original diagnosis identity while updating its post-repair state."""
     projected = dict(candidate)
@@ -1071,6 +1355,18 @@ def _project_candidate_after_repair(graph_data, candidate, resolved_fault_ids):
 # 参数 start_index：启动索引。
 # 返回路径：(selected_steps, remaining, used)。
 # 分支条件：not ranked；满足时执行对应分支。
+# Coordinate measurement steps for target.
+# Input graph_data: Graph data supplied by the caller.
+# Input candidates: Candidates supplied by the caller.
+# Input target_candidate: Target candidate supplied by the caller.
+# Input used_codes: Used codes supplied by the caller.
+# Input max_steps: Max steps supplied by the caller.
+# Input start_index: Start index supplied by the caller.
+# Return case: a tuple containing the selected steps value, the remaining value, the used value.
+# Updates member state: used, selected_steps.
+# Delegates to _candidate_key, _rank_points, _point_code.
+# Delegates to target_candidate[].get, used.add, _text.
+# Delegates to point.get, selected_steps.append, _candidate_names.
 def _measurement_steps_for_target(graph_data, candidates, target_candidate, used_codes, max_steps, start_index):
     """Follow the target combination through the best remaining virtual measurements."""
     remaining = list(candidates)
@@ -1129,6 +1425,21 @@ def _measurement_steps_for_target(graph_data, candidates, target_candidate, used
 # 返回路径：[repair_step, retest_step]。
 # 分支条件：len({_candidate_key(candidate) for candidate in candidates}) < 2；满足时执行对应分支。
 # 分支条件：target_signature is None；满足时执行对应分支。
+# Coordinate diagnostic replacement probe steps.
+# Input graph_data: Graph data supplied by the caller.
+# Input candidates: Candidates supplied by the caller.
+# Input target_candidate: Target candidate supplied by the caller.
+# Input start_index: Start index supplied by the caller.
+# Return case: an empty list.
+# Return case: a list of 1 entries.
+# Return case: a list of 2 entries.
+# Updates member state: physical_updates, invalidated_virtual_points, probes.
+# Updates member state: repair_step[].
+# Early exit when len({_candidate_key(candidate) for candidate in candidates}) < 2: an empty list.
+# Early exit when not probes: an empty list.
+# Delegates to _candidate_key, _repair_targets_from_knowledge_graph, _signature_after_repair.
+# Delegates to _active_fault_ids, after_signatures.get, _point_code.
+# Delegates to candidate[].get, after_signatures[].get, _is_physical_point.
 def _diagnostic_replacement_probe_steps(graph_data, candidates, target_candidate, start_index):
     """Choose one diagnostic replacement that can split unresolved candidates.
 
@@ -1294,6 +1605,14 @@ def _diagnostic_replacement_probe_steps(graph_data, candidates, target_candidate
 # 返回路径：labels。
 # 分支条件：not isinstance(relation, dict) or relation.get('type') != 'OCCURS_ON'；满足时执行对应分支。
 # 分支条件：source.get('kind') != 'fault' or _text(source.get('id')) not in target_set；满足时执行对应分支。
+# Coordinate target labels from knowledge graph.
+# Input knowledge_graph: Knowledge graph supplied by the caller.
+# Input target_fault_ids: Stable identifiers for target fault.
+# Return case: the labels value.
+# Updates member state: labels.
+# Delegates to _knowledge_graph_diagnostic_data, relation.get, _graph_reference.
+# Delegates to source.get, _text, target.get.
+# Delegates to graph_data[].get, target_node.get, labels.append.
 def _target_labels_from_knowledge_graph(knowledge_graph, target_fault_ids):
     graph_data = _knowledge_graph_diagnostic_data(knowledge_graph)
     target_set = set(target_fault_ids)
@@ -1321,6 +1640,15 @@ def _target_labels_from_knowledge_graph(knowledge_graph, target_fault_ids):
 # 参数 max_steps：最大值步数；默认 4。
 # 参数 model_graph：模型图；默认 None。
 # 返回路径：build_multi_fault_troubleshooting_plan_from_knowledge_graph(knowledge_graph, target_fault_ids, observations=observations, max_faults=max_faults, max_s。
+# Build multi fault troubleshooting plan.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Input target_fault_ids: Stable identifiers for target fault.
+# Input observations: Observations supplied by the caller. Defaults to None.
+# Input max_faults: Max faults supplied by the caller. Defaults to None.
+# Input max_steps: Max steps supplied by the caller. Defaults to 4.
+# Input model_graph: Model graph supplied by the caller. Defaults to None.
+# Return case: the result of build_multi_fault_troubleshooting_plan_from_knowledge_graph.
+# Delegates to build_diagnostic_knowledge_graph, _validate_d_matrix, build_multi_fault_troubleshooting_plan_from_knowledge_graph.
 def build_multi_fault_troubleshooting_plan(
     d_matrix,
     target_fault_ids,
@@ -1349,6 +1677,21 @@ def build_multi_fault_troubleshooting_plan(
 # 分支条件：not isinstance(target_fault_ids, list) or not target_fault_ids；满足时执行对应分支。
 # 分支条件：not normalized；满足时执行对应分支。
 # 显式异常：SimulationBackendError、AssertionError；调用方需沿现有异常路径处理。
+# Build multi fault troubleshooting plan from knowledge graph.
+# Input knowledge_graph: Knowledge graph supplied by the caller.
+# Input target_fault_ids: Stable identifiers for target fault.
+# Input observations: Observations supplied by the caller. Defaults to None.
+# Input max_faults: Max faults supplied by the caller. Defaults to None.
+# Input max_steps: Max steps supplied by the caller. Defaults to 4.
+# Return case: a dictionary with ok, faultId, faultIds, faultName, faultNames, mode, layer, targetLabel, isolated, faultTypeIsolated, repairTargetIsolated, componentLocalized and further fields.
+# Updates member state: normalized_target_ids, candidates, remaining.
+# Updates member state: physical_states[], known_conditions, diagnostic_replacement_steps.
+# Updates member state: steps, repaired_target_fault_ids, condition.
+# Delegates to _knowledge_graph_diagnostic_data, SimulationBackendError, _text.
+# Delegates to normalized_target_ids.append, _is_mutex, build_fault_candidates_from_knowledge_graph.
+# Delegates to _candidate_key, _fault_name, graph_data[].items.
+# Raises SimulationBackendError('INVALID_SCHEMA', 'targetFaultIds', 'targetFaultIds must be a non-empty array').
+# Raises SimulationBackendError('INVALID_SCHEMA', f'targetFaultIds[{index}]', 'fault id is required').
 def build_multi_fault_troubleshooting_plan_from_knowledge_graph(
     knowledge_graph,
     target_fault_ids,

@@ -23,6 +23,13 @@ _MODULE_CALL_CACHE_GENERATION = 0
 # 返回路径：entry。
 # 分支条件：not callable(entry)；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Load module entry.
+# Input import_path: Import path supplied by the caller.
+# Input entry_function: Entry function supplied by the caller.
+# Return case: the entry value.
+# Delegates to importlib.import_module, callable, SimulationBackendError.
+# Delegates to lru_cache.
+# Raises SimulationBackendError('MODULE_SIGNATURE_MISMATCH', 'pythonBinding.entryFunction', f'entry function not found: {entry_fu.
 @lru_cache(maxsize=256)
 def _load_module_entry(import_path, entry_function):
     """Resolve a registered entry once instead of once per simulation sample."""
@@ -42,6 +49,13 @@ def _load_module_entry(import_path, entry_function):
 # 返回路径：None。
 # 返回路径：frozenset((name for name, parameter in signature.parameters.items() if parameter.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_O。
 # 分支条件：any((parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in parameters))；满足时执行对应分支。
+# Coordinate accepted call arguments.
+# Input entry: Entry supplied by the caller.
+# Return case: None.
+# Return case: the result of frozenset.
+# Early exit when any((parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in parameters)): None.
+# Delegates to inspect.signature, signature.parameters.values, frozenset.
+# Delegates to signature.parameters.items, lru_cache.
 @lru_cache(maxsize=256)
 def _accepted_call_arguments(entry):
     """Cache inspected function arguments for modules without ``**kwargs``."""
@@ -61,6 +75,8 @@ def _accepted_call_arguments(entry):
 
 # Forget cached entries after a custom component is changed or removed.
 # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+# Clear module call cache.
+# Delegates to _load_module_entry.cache_clear, _accepted_call_arguments.cache_clear.
 def clear_module_call_cache():
     """Forget cached entries after a custom component is changed or removed."""
     global _MODULE_CALL_CACHE_GENERATION
@@ -82,6 +98,9 @@ class RegisteredModule:
 
     # Create one reusable call plan for a simulation node.
     # 返回路径：PreparedModuleCall(self)。
+    # Coordinate prepare.
+    # Return case: the result of PreparedModuleCall.
+    # Delegates to PreparedModuleCall.
     def prepare(self):
         """Create one reusable call plan for a simulation node."""
         return PreparedModuleCall(self)
@@ -93,6 +112,17 @@ class RegisteredModule:
     # 参数 dt：dt；默认 None。
     # 参数 state：状态；默认 None。
     # 返回路径：self._normalize_result(result, state)。
+    # Coordinate call.
+    # Input inputs: Named component inputs for the current sample.
+    # Input parameters: Component parameter values used during this operation.
+    # Input time: Current simulation time in seconds. Defaults to None.
+    # Input dt: Simulation interval in seconds for this sample. Defaults to None.
+    # Input state: Mutable state owned by the current session or component. Defaults to None.
+    # Return case: the result of self._normalize_result.
+    # Updates member state: kwargs.
+    # Delegates to self._resolve_parameters, _load_module_entry, ensure_signal_value.
+    # Delegates to inputs.get, kwargs.update, self._filter_call_kwargs.
+    # Delegates to entry, self._normalize_result.
     def call(self, inputs, parameters, *, time=None, dt=None, state=None):
         resolved_parameters = self._resolve_parameters(parameters or {})
         entry = _load_module_entry(self.import_path, self.entry_function)
@@ -114,6 +144,14 @@ class RegisteredModule:
     # 分支条件：not isinstance(result, dict)；满足时执行对应分支。
     # 分支条件：not isinstance(output_source, dict)；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Normalize result.
+    # Input result: Result supplied by the caller.
+    # Input state: Mutable state owned by the current session or component.
+    # Return case: a dictionary with outputs, state, middleVars.
+    # Delegates to SimulationBackendError, result.get, ensure_signal_value.
+    # Delegates to output_source.get, middle_vars.items.
+    # Raises SimulationBackendError('MODULE_SIGNATURE_MISMATCH', 'moduleResult', 'module result must be an output mapping').
+    # Raises SimulationBackendError('MODULE_SIGNATURE_MISMATCH', 'moduleResult.outputs', 'module outputs must be a mapping').
     def _normalize_result(self, result, state):
         if not isinstance(result, dict):
             raise SimulationBackendError("MODULE_SIGNATURE_MISMATCH", "moduleResult", "module result must be an output mapping")
@@ -144,6 +182,15 @@ class RegisteredModule:
     # 返回路径：{key: value for key, value in candidates.items() if key in accepted}。
     # 分支条件：value is not None and key not in candidates；满足时执行对应分支。
     # 分支条件：accepted is None；满足时执行对应分支。
+    # Filter call kwargs.
+    # Input entry: Entry supplied by the caller.
+    # Input kwargs: Kwargs supplied by the caller.
+    # Input context: Context supplied by the caller.
+    # Return case: the candidates value.
+    # Return case: the collection built from the matching entries.
+    # Updates member state: candidates[].
+    # Early exit when accepted is None: the candidates value.
+    # Delegates to context.items, _accepted_call_arguments, candidates.items.
     def _filter_call_kwargs(self, entry, kwargs, context):
         candidates = dict(kwargs)
         for key, value in context.items():
@@ -160,6 +207,14 @@ class RegisteredModule:
     # 分支条件：is_vector and spec.get('vectorLength') is not None and (len(numeric) != int(spec['vectorLength']))；满足时执行对应分支。
     # 分支条件：minimum is not None and any((item < float(minimum) for item in values))；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Resolve parameters.
+    # Input parameters: Component parameter values used during this operation.
+    # Return case: the resolved value.
+    # Updates member state: resolved[].
+    # Delegates to self.parameters.items, parameters.get, spec.get.
+    # Delegates to ensure_signal_value, ensure_number, SimulationBackendError.
+    # Raises SimulationBackendError('PARAM_OUT_OF_RANGE', f'parameters.{name}', f'{name} has an invalid vector length').
+    # Raises SimulationBackendError('PARAM_OUT_OF_RANGE', f'parameters.{name}', f'{name} is below minimum').
     def _resolve_parameters(self, parameters):
         resolved = {}
         for name, spec in self.parameters.items():
@@ -190,6 +245,12 @@ class PreparedModuleCall:
     # 初始化（__init__）。
     # 参数 module：模块。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate init.
+    # Input module: Module supplied by the caller.
+    # Updates member state: self.module, self.trusted_inputs, self._supplied_names.
+    # Updates member state: self._generation, self._entry, self._accepted.
+    # Updates member state: self._parameters_snapshot, self._resolved_parameters.
+    # Delegates to frozenset.
     def __init__(self, module):
         # 实例状态 self.module：模块。
         # 初始化值：module。
@@ -228,6 +289,19 @@ class PreparedModuleCall:
     # 返回路径：self.module._normalize_result(result, state)。
     # 分支条件：self._generation != _MODULE_CALL_CACHE_GENERATION；满足时执行对应分支。
     # 分支条件：self._parameters_snapshot is None or source_parameters != self._parameters_snapshot；满足时执行对应分支。
+    # Coordinate call.
+    # Input inputs: Named component inputs for the current sample.
+    # Input parameters: Component parameter values used during this operation.
+    # Input time: Current simulation time in seconds. Defaults to None.
+    # Input dt: Simulation interval in seconds for this sample. Defaults to None.
+    # Input state: Mutable state owned by the current session or component. Defaults to None.
+    # Input validated_inputs: Validated inputs supplied by the caller. Defaults to False.
+    # Return case: the result of self.module._normalize_result.
+    # Updates member state: self._entry, self._accepted, self._generation.
+    # Updates member state: self._resolved_parameters, self._parameters_snapshot, kwargs[].
+    # Delegates to _load_module_entry, _accepted_call_arguments, self.module._resolve_parameters.
+    # Delegates to copy.deepcopy, inputs.get, ensure_signal_value.
+    # Delegates to self._resolved_parameters.items, self._entry, self.module._normalize_result.
     def call(self, inputs, parameters, *, time=None, dt=None, state=None, validated_inputs=False):
         if self._generation != _MODULE_CALL_CACHE_GENERATION:
             self._entry = _load_module_entry(self.module.import_path, self.module.entry_function)
@@ -267,6 +341,9 @@ class ModuleRegistry:
     # 初始化（__init__）。
     # 参数 modules：模块集合。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate init.
+    # Input modules: Modules supplied by the caller.
+    # Updates member state: self.modules, self.discovered_components, self.discovery_errors.
     def __init__(self, modules):
         # 实例状态 self.modules：模块集合。
         # 初始化值：{module.module_id: module for module in modules}。
@@ -280,12 +357,18 @@ class ModuleRegistry:
 
     # 从内置manifest（from_builtin_manifest）。
     # 返回路径：cls.from_manifest(cls.builtin_manifest_path())。
+    # Coordinate from builtin manifest.
+    # Return case: the result of cls.from_manifest.
+    # Delegates to cls.from_manifest, cls.builtin_manifest_path.
     @classmethod
     def from_builtin_manifest(cls):
         return cls.from_manifest(cls.builtin_manifest_path())
 
     # 内置manifest路径（builtin_manifest_path）。
     # 返回路径：Path(__file__).parent / 'builtin_modules' / 'manifest.json'。
+    # Coordinate builtin manifest path.
+    # Return case: Path(__file__).parent / 'builtin_modules' / 'manifest.json'.
+    # Delegates to Path.
     @staticmethod
     def builtin_manifest_path():
         return Path(__file__).parent / "builtin_modules" / "manifest.json"
@@ -293,6 +376,10 @@ class ModuleRegistry:
     # 从manifest（from_manifest）。
     # 参数 manifest_path：manifest路径。
     # 返回路径：cls.from_manifests([manifest_path])。
+    # Coordinate from manifest.
+    # Input manifest_path: Manifest path supplied by the caller.
+    # Return case: the result of cls.from_manifests.
+    # Delegates to cls.from_manifests.
     @classmethod
     def from_manifest(cls, manifest_path):
         return cls.from_manifests([manifest_path])
@@ -304,6 +391,17 @@ class ModuleRegistry:
     # 分支条件：not isinstance(manifest_modules, list)；满足时执行对应分支。
     # 分支条件：not isinstance(item, dict) or not isinstance(item.get('moduleId'), str)；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate from manifests.
+    # Input manifest_paths: Manifest paths supplied by the caller.
+    # Input discover: Discover supplied by the caller. Defaults to False.
+    # Return case: the registry value.
+    # Updates member state: module_ids, modules, registry.modules[].
+    # Updates member state: registry.discovered_components, registry.discovery_errors.
+    # Delegates to Path, json.loads, manifest_path.read_text.
+    # Delegates to data.get, SimulationBackendError, item.get.
+    # Delegates to module_ids.add, modules.append, RegisteredModule.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'manifest.modules', 'manifest modules must be an array').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'manifest.modules', 'each manifest module must have a moduleId').
     @classmethod
     def from_manifests(cls, manifest_paths, *, discover=False):
         """Build a registry from the immutable built-ins and persistent custom manifests."""
@@ -357,6 +455,12 @@ class ModuleRegistry:
     # 返回路径：module。
     # 分支条件：not module；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate require.
+    # Input module_id: Stable identifier for module.
+    # Input field: Field supplied by the caller. Defaults to 'pythonBinding.moduleId'.
+    # Return case: the module value.
+    # Delegates to self.modules.get, SimulationBackendError.
+    # Raises SimulationBackendError('MODULE_NOT_WHITELISTED', field, f'moduleId {module_id} is not registered on backend').
     def require(self, module_id, field="pythonBinding.moduleId"):
         module = self.modules.get(module_id)
         if not module:

@@ -68,6 +68,10 @@ const selectedFault = computed(() => candidates.value.find((row) => row.faultId 
  * 返回路径：String(point?.pointId || point?.id || '')。
  */
 function pointId(point) {
+  /**
+   * Coordinate point id.
+   * Return case: the result of String.
+   */
   return String(point?.pointId || point?.id || '');
 }
 
@@ -77,6 +81,10 @@ function pointId(point) {
  * 返回路径：JSON.parse(JSON.stringify(value))。
  */
 function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value));
 }
 
@@ -86,6 +94,11 @@ function clone(value) {
  * 返回路径：`${durationMs.toFixed(2)} ms`。
  */
 function formatDiagnosisDuration(durationMs) {
+  /**
+   * Format diagnosis duration.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to durationMs.toFixed.
+   */
   return `${durationMs.toFixed(2)} ms`;
 }
 
@@ -97,6 +110,14 @@ function formatDiagnosisDuration(durationMs) {
  * 成员写入：model.value、pointStates.value、diagnosis.value、selectedFaultId.value、isOpen.value；调用时需考虑这些状态变更。
  */
 function openPage(event) {
+  /**
+   * Open page.
+   * Return case: undefined.
+   * Early exit when !nextModel: undefined.
+   * Updates member state: model.value, pointStates.value, diagnosis.value.
+   * Updates member state: selectedFaultId.value, isOpen.value.
+   * Delegates to window.buildDetectionMatrixModel, clone, nextTick.
+   */
   const nextModel = event?.detail?.model || window.buildDetectionMatrixModel?.();
   if (!nextModel) return;
   model.value = clone(nextModel);
@@ -113,6 +134,10 @@ function openPage(event) {
  * 成员写入：isOpen.value、diagnosis.value、selectedFaultId.value；调用时需考虑这些状态变更。
  */
 function closePage() {
+  /**
+   * Close page.
+   * Updates member state: isOpen.value, diagnosis.value, selectedFaultId.value.
+   */
   isOpen.value = false;
   diagnosis.value = null;
   selectedFaultId.value = '';
@@ -126,6 +151,10 @@ function closePage() {
  * 成员写入：pointStates.value、diagnosis.value、selectedFaultId.value；调用时需考虑这些状态变更。
  */
 function setPointState(id, state) {
+  /**
+   * Set point state.
+   * Updates member state: pointStates.value, diagnosis.value, selectedFaultId.value.
+   */
   pointStates.value = { ...pointStates.value, [id]: state };
   diagnosis.value = null;
   selectedFaultId.value = '';
@@ -137,6 +166,10 @@ function setPointState(id, state) {
  * 成员写入：pointStates.value、diagnosis.value、selectedFaultId.value；调用时需考虑这些状态变更。
  */
 function resetStates() {
+  /**
+   * Reset states.
+   * Updates member state: pointStates.value, diagnosis.value, selectedFaultId.value.
+   */
   pointStates.value = {};
   diagnosis.value = null;
   selectedFaultId.value = '';
@@ -149,6 +182,13 @@ function resetStates() {
  * 成员写入：diagnosis.value、selectedFaultId.value；调用时需考虑这些状态变更。
  */
 function diagnose() {
+  /**
+   * Coordinate diagnose.
+   * Return case: undefined.
+   * Early exit when !canDiagnose.value: undefined.
+   * Updates member state: diagnosis.value, selectedFaultId.value.
+   * Delegates to performance.now, diagnoseDMatrixFaultCombinations.
+   */
   if (!canDiagnose.value) return;
   const startedAt = performance.now();
   const result = diagnoseDMatrixFaultCombinations(model.value, pointStates.value);
@@ -166,6 +206,10 @@ function diagnose() {
  * 成员写入：selectedFaultId.value；调用时需考虑这些状态变更。
  */
 function selectFault(row) {
+  /**
+   * Select fault.
+   * Updates member state: selectedFaultId.value.
+   */
   selectedFaultId.value = row?.faultId || '';
 }
 
@@ -176,6 +220,10 @@ function selectFault(row) {
  * 分支条件：isOpen.value && event.key === 'Escape'；满足时进入对应处理路径。
  */
 function handleKeydown(event) {
+  /**
+   * Handle keydown.
+   * Delegates to closePage.
+   */
   if (isOpen.value && event.key === 'Escape') closePage();
 }
 

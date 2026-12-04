@@ -44,6 +44,10 @@ body,
 }
 
 /* body：文字颜色=var(--text)；背景=#f4f4f4。 */
+/*
+ * 工作台界面：body。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 body{
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
   color:var(--text);
@@ -63,6 +67,10 @@ textarea{
 }
 
 /* .gz-app：网格行分配=56px minmax(0,1fr)；高度=100vh；最小高度=100vh；背景=#f4f4f4。 */
+/*
+ * 工作台界面：.gz-app。
+ * 尺寸约束 height=100vh，min-height=100vh；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .gz-app{
   --workbench-left-w:192px;
   --workbench-right-w:320px;
@@ -82,6 +90,12 @@ textarea{
 /* Header */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/*
+ * 工作流导航：header。
+ * 网格轨道控制子项的可用空间；列配置 var(--workbench-left-w,220px) minmax(330px,1fr) max-content；未指定的轨道按网格自动布局规则计算。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ * 依赖令牌 --workbench-left-w、--border；令牌取自当前元素及祖先的级联结果。
+ */
 header{
   height:56px;
   display:grid;
@@ -96,6 +110,10 @@ header{
 }
 
 /* .logo：宽度=auto；高度=56px；内边距=0 16px；元素间距=12px。 */
+/*
+ * 工作流导航：.logo。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .logo{
   width:auto;
   height:56px;
@@ -106,6 +124,10 @@ header{
 }
 
 /* .logo-badge：宽度=32px；高度=32px；圆角=0；背景=var(--blue)。 */
+/*
+ * 工作流导航：.logo-badge。
+ * 依赖令牌 --blue、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .logo-badge{
   width:32px;
   height:32px;
@@ -122,6 +144,10 @@ header{
 }
 
 /* .logo-name：字号=16px；字重=600；文字颜色=var(--text)。 */
+/*
+ * 工作流导航：.logo-name。
+ * 依赖令牌 --font-ui、--text；令牌取自当前元素及祖先的级联结果。
+ */
 .logo-name{
   /* 主题令牌：font-family使用 --font-ui，修改对应令牌会影响此处取值。 */
   font-family:var(--font-ui);
@@ -133,6 +159,10 @@ header{
 
 /* .stepbar：高度=56px；主轴对齐=center；元素间距=8px；内边距=0 14px。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 工作台界面：.stepbar。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .stepbar{
   height:56px;
   justify-content:center;
@@ -147,6 +177,10 @@ header{
 }
 
 /* .step-pill：宽度=100%；高度=36px；主轴对齐=flex-start；元素间距=8px。 */
+/*
+ * 工作流导航：.step-pill。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .step-pill{
   width:100%;
   height:36px;
@@ -160,6 +194,10 @@ header{
 }
 
 /* .step-num：宽度=22px；高度=22px；圆角=0；背景=#e0e0e0。 */
+/*
+ * 工作流导航：.step-num。
+ * 依赖令牌 --text2、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .step-num{
   width:22px;
   height:22px;
@@ -182,6 +220,10 @@ header{
 }
 
 /* .step-arrow：宽度=22px；高度=1px；外边距=0；背景=var(--border-mid)。 */
+/*
+ * 工作流导航：.step-arrow。
+ * 依赖令牌 --border-mid；令牌取自当前元素及祖先的级联结果。
+ */
 .step-arrow{
   width:22px;
   height:1px;
@@ -228,6 +270,12 @@ header{
 /* .toolbar：高度=56px；元素间距=0；内边距=0；主轴对齐=flex-start。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
+/*
+ * 工作流导航：.toolbar。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .toolbar{
   height:56px;
   gap:0;
@@ -244,6 +292,12 @@ header{
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 /* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 工作台界面：.tbtn。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ * 省略号需要与受限宽度和溢出裁剪配合；单独设置 text-overflow 不会截断文本。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ */
 .tbtn{
   flex:0 0 auto;
   min-height:56px;
@@ -272,6 +326,12 @@ header{
 }
 
 /* .tbtn:hover:not(.tbtn-disabled)：几何变换=none；背景=#e8e8e8；阴影=none。 */
+/*
+ * 工作台界面：.tbtn:hover:not(.tbtn-disabled)。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .tbtn:hover:not(.tbtn-disabled){
   transform:none;
   /* 主题令牌：border-color使用 --border，修改对应令牌会影响此处取值。 */
@@ -327,6 +387,10 @@ header{
 }
 
 /* .tbtn-disabled：透明度=1；文字颜色=var(--textd)；背景=#f4f4f4；指针样式=not-allowed。 */
+/*
+ * 工作台界面：.tbtn-disabled。
+ * 依赖令牌 --textd；令牌取自当前元素及祖先的级联结果。
+ */
 .tbtn-disabled{
   opacity:1;
   /* 主题令牌：文字颜色使用 --textd，修改对应令牌会影响此处取值。 */
@@ -360,6 +424,11 @@ header{
 }
 
 /* .layout-resizer--vertical::after：宽度=1px；高度=42px；圆角=0；背景=var(--border-mid)。 */
+/*
+ * 工作台界面：.layout-resizer--vertical::after。
+ * 依赖令牌 --border-mid；令牌取自当前元素及祖先的级联结果。
+ * 伪元素不增加真实 DOM 节点，其内容、尺寸和可见性受本规则及 content 属性共同控制。
+ */
 .layout-resizer--vertical::after{
   width:1px;
   height:42px;
@@ -374,6 +443,11 @@ header{
 }
 
 /* .layout-resizer--horizontal::after：宽度=56px；高度=1px；圆角=0；背景=var(--border-mid)。 */
+/*
+ * 工作台界面：.layout-resizer--horizontal::after。
+ * 依赖令牌 --border-mid；令牌取自当前元素及祖先的级联结果。
+ * 伪元素不增加真实 DOM 节点，其内容、尺寸和可见性受本规则及 content 属性共同控制。
+ */
 .layout-resizer--horizontal::after{
   width:56px;
   height:1px;
@@ -411,6 +485,10 @@ header{
 }
 
 /* .lgroup-head：高度=34px；外边距=8px 0 0；内边距=0 8px；边框=1px solid var(--border)。 */
+/*
+ * 工作台界面：.lgroup-head。
+ * 依赖令牌 --border、--text；令牌取自当前元素及祖先的级联结果。
+ */
 .lgroup-head{
   height:34px;
   margin:8px 0 0;
@@ -433,6 +511,10 @@ header{
 }
 
 /* .lgroup-icon：宽度=22px；高度=22px；圆角=0；背景=#e0e0e0。 */
+/*
+ * 工作台界面：.lgroup-icon。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .lgroup-icon{
   width:22px;
   height:22px;
@@ -480,6 +562,10 @@ header{
 }
 
 /* .citem：最小高度=38px；外边距=0 0 6px；内边距=8px 9px；边框=1px solid var(--border)。 */
+/*
+ * 工作台界面：.citem。
+ * 依赖令牌 --border、--text2；令牌取自当前元素及祖先的级联结果。
+ */
 .citem{
   min-height:38px;
   margin:0 0 6px;
@@ -501,6 +587,12 @@ header{
 }
 
 /* .citem:hover：几何变换=none；背景=#edf5ff；文字颜色=#002d9c；阴影=none。 */
+/*
+ * 工作台界面：.citem:hover。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ * 依赖令牌 --blue；令牌取自当前元素及祖先的级联结果。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .citem:hover{
   transform:none;
   border-color:#a6c8ff;
@@ -524,6 +616,10 @@ header{
 }
 
 /* .citem-icon-badge：宽度=22px；高度=22px；圆角=0；阴影=none。 */
+/*
+ * 工作台界面：.citem-icon-badge。
+ * 依赖令牌 --font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .citem-icon-badge{
   width:22px;
   height:22px;
@@ -556,6 +652,11 @@ header{
 }
 
 /* .citem-fault：背景=#ffffff；文字颜色=var(--red)。 */
+/*
+ * 故障配置界面：.citem-fault。
+ * 依赖令牌 --red-border、--red；令牌取自当前元素及祖先的级联结果。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ */
 .citem-fault{
   /* 主题令牌：border-color使用 --red-border，修改对应令牌会影响此处取值。 */
   border-color:var(--red-border)!important;
@@ -584,6 +685,11 @@ header{
 }
 
 /* .citem-scope：背景=#ffffff；文字颜色=#0e6027。 */
+/*
+ * 仪表及波形视图：.citem-scope。
+ * 依赖令牌 --green；令牌取自当前元素及祖先的级联结果。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ */
 .citem-scope{
   border-color:#a7f0ba!important;
   /* 主题令牌：border-left-color使用 --green，修改对应令牌会影响此处取值。 */
@@ -607,6 +713,10 @@ header{
 }
 
 /* .citem-power, .citem-line-tool.active.citem-power：背景=#fff7f7；文字颜色=#b91c1c。 */
+/*
+ * 工作台界面：.citem-power, .citem-line-tool.active.citem-power。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ */
 .citem-power,
 .citem-line-tool.active.citem-power{
   border-color:#fecaca!important;
@@ -616,6 +726,10 @@ header{
 }
 
 /* .citem-line-tool.active：背景=#edf5ff；文字颜色=#002d9c；阴影=none。 */
+/*
+ * 工作台界面：.citem-line-tool.active。
+ * 依赖令牌 --blue；令牌取自当前元素及祖先的级联结果。
+ */
 .citem-line-tool.active{
   border-color:#a6c8ff;
   /* 主题令牌：border-left-color使用 --blue，修改对应令牌会影响此处取值。 */
@@ -626,6 +740,10 @@ header{
 }
 
 /* Canvas */
+/*
+ * 画布及拓扑元素：.canvas-wrap。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-wrap{
   margin:0;
   /* 主题令牌：边框使用 --border，修改对应令牌会影响此处取值。 */
@@ -646,6 +764,11 @@ header{
 
 /* .canvas-chrome：布局方式=grid；网格列分配=minmax(220px,1fr) auto；网格行分配=70px 48px；背景=#ffffff。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 画布及拓扑元素：.canvas-chrome。
+ * 网格轨道控制子项的可用空间；列配置 minmax(220px,1fr) auto；行配置 70px 48px。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-chrome{
   display:grid;
   grid-template-columns:minmax(220px,1fr) auto;
@@ -669,6 +792,12 @@ header{
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 画布及拓扑元素：.canvas-sim-dock .simbar。
+ * 弹性主轴为 row；主轴分配 flex-start、交叉轴对齐 center 共同约束子项位置。
+ * 相对定位保留原布局位置，同时为绝对定位后代提供定位参照。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ */
 .canvas-sim-dock .simbar{
   position:relative;
   inset:auto;
@@ -696,6 +825,10 @@ header{
 }
 
 /* .simbar-title__kicker：文字颜色=var(--textm)；字号=11px；字重=400。 */
+/*
+ * 工作台界面：.simbar-title__kicker。
+ * 依赖令牌 --textm；令牌取自当前元素及祖先的级联结果。
+ */
 .simbar-title__kicker{
   /* 主题令牌：文字颜色使用 --textm，修改对应令牌会影响此处取值。 */
   color:var(--textm);
@@ -714,6 +847,10 @@ header{
 
 /* .simbar-title__name-input：宽度=100%；最小宽度=0；内边距=0；边框=0。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 工作台界面：.simbar-title__name-input。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .simbar-title__name-input{
   width:100%;
   min-width:0;
@@ -734,6 +871,11 @@ header{
 
 /* .simbar-params：弹性空间分配=1；最小宽度=0；主轴对齐=flex-start；内边距=0。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 工作台界面：.simbar-params。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .simbar-params{
   flex:1;
   min-width:0;
@@ -756,6 +898,10 @@ header{
 }
 
 /* .sim-field：最小高度=52px；元素间距=8px；外边距=0；内边距=0 12px。 */
+/*
+ * 工作台界面：.sim-field。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .sim-field{
   min-height:52px;
   gap:8px;
@@ -766,6 +912,10 @@ header{
 }
 
 /* .canvas-sim-dock .sim-field：弹性空间分配=0 0 auto；最小宽度=112px；内边距=0 10px；主轴对齐=flex-start。 */
+/*
+ * 画布及拓扑元素：.canvas-sim-dock .sim-field。
+ * 尺寸约束 min-width=112px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .canvas-sim-dock .sim-field{
   flex:0 0 auto;
   min-width:112px;
@@ -807,6 +957,10 @@ header{
 }
 
 /* .sim-field-lbl, .simbar-rt-lbl：弹性空间分配=0 0 auto；文字颜色=var(--text2)；字号=12px；字重=400。 */
+/*
+ * 工作台界面：.sim-field-lbl, .simbar-rt-lbl。
+ * 依赖令牌 --text2；令牌取自当前元素及祖先的级联结果。
+ */
 .sim-field-lbl,
 .simbar-rt-lbl{
   flex:0 0 auto;
@@ -817,6 +971,10 @@ header{
 }
 
 /* .sim-field-inp：弹性空间分配=0 0 auto；高度=32px；边框=0；圆角=0。 */
+/*
+ * 工作台界面：.sim-field-inp。
+ * 依赖令牌 --border-dark、--text、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .sim-field-inp{
   flex:0 0 auto;
   height:32px;
@@ -869,6 +1027,10 @@ header{
 }
 
 /* .toggle-thumb：宽度=16px；高度=16px；顶部偏移=3px；左侧偏移=3px。 */
+/*
+ * 工作台界面：.toggle-thumb。
+ * 尺寸约束 width=16px，height=16px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .toggle-thumb{
   width:16px;
   height:16px;
@@ -888,6 +1050,10 @@ header{
 }
 
 /* .simbar-btns：高度=52px；弹性空间分配=none；交叉轴对齐=stretch。 */
+/*
+ * 工作台界面：.simbar-btns。
+ * 尺寸约束 height=52px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .simbar-btns{
   height:52px;
   flex:none;
@@ -896,6 +1062,10 @@ header{
 }
 
 /* .sim-btn：最小宽度=64px；内边距=0 12px；边框=0；圆角=0。 */
+/*
+ * 工作台界面：.sim-btn。
+ * 依赖令牌 --border、--text；令牌取自当前元素及祖先的级联结果。
+ */
 .sim-btn{
   min-width:64px;
   padding:0 12px;
@@ -964,6 +1134,10 @@ header{
 }
 
 /* .canvas-tabs：网格列范围=1；网格行范围=2；高度=48px；交叉轴对齐=flex-end。 */
+/*
+ * 画布及拓扑元素：.canvas-tabs。
+ * 尺寸约束 height=48px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .canvas-tabs{
   grid-column:1;
   grid-row:2;
@@ -975,6 +1149,10 @@ header{
 }
 
 /* .canvas-tab：高度=48px；最小宽度=104px；内边距=0 16px；边框=0。 */
+/*
+ * 画布及拓扑元素：.canvas-tab。
+ * 依赖令牌 --text2；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-tab{
   height:48px;
   min-width:104px;
@@ -1006,6 +1184,10 @@ header{
 }
 
 /* .canvas-tools：网格列范围=2；网格行范围=2；高度=48px；元素间距=2px。 */
+/*
+ * 画布及拓扑元素：.canvas-tools。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-tools{
   grid-column:2;
   grid-row:2;
@@ -1017,6 +1199,10 @@ header{
 }
 
 /* .canvas-tool, .canvas-tools__zoom button：宽度=32px；高度=32px；边框=1px solid transparent；圆角=0。 */
+/*
+ * 画布及拓扑元素：.canvas-tool, .canvas-tools__zoom button。
+ * 依赖令牌 --text2；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-tool,
 .canvas-tools__zoom button{
   width:32px;
@@ -1052,6 +1238,10 @@ header{
 }
 
 /* .canvas-tools__zoom：高度=32px；边框=1px solid var(--border)；圆角=0；背景=#ffffff。 */
+/*
+ * 画布及拓扑元素：.canvas-tools__zoom。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-tools__zoom{
   height:32px;
   /* 主题令牌：边框使用 --border，修改对应令牌会影响此处取值。 */
@@ -1076,6 +1266,10 @@ header{
 }
 
 /* .canvas-breadcrumbs：顶部偏移=130px；左侧偏移=16px；最小高度=36px；边框=1px solid var(--border)。 */
+/*
+ * 画布及拓扑元素：.canvas-breadcrumbs。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-breadcrumbs{
   top:130px;
   left:16px;
@@ -1108,6 +1302,10 @@ header{
 }
 
 /* .empty-icon：宽度=72px；高度=72px；边框=1px solid var(--border-mid)；圆角=0。 */
+/*
+ * 工作台界面：.empty-icon。
+ * 依赖令牌 --border-mid、--blue；令牌取自当前元素及祖先的级联结果。
+ */
 .empty-icon{
   width:72px;
   height:72px;
@@ -1137,6 +1335,10 @@ header{
 }
 
 /* .diagram-placeholder-card：宽度=min(460px,100%)；内边距=28px 32px；边框=1px dashed var(--border-dark)；圆角=0。 */
+/*
+ * 工作台界面：.diagram-placeholder-card。
+ * 依赖令牌 --border-dark；令牌取自当前元素及祖先的级联结果。
+ */
 .diagram-placeholder-card{
   width:min(460px,100%);
   padding:28px 32px;
@@ -1178,6 +1380,10 @@ header{
 }
 
 /* .canvas-group-actions, .canvas-mode, .canvas-zoom：边框=1px solid var(--border)；圆角=0；背景=#ffffff；阴影=none。 */
+/*
+ * 画布及拓扑元素：.canvas-group-actions, .canvas-mode, .canvas-zoom。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-group-actions,
 .canvas-mode,
 .canvas-zoom{
@@ -1195,6 +1401,10 @@ header{
 }
 
 /* .canvas-wrap__button, .canvas-arrange__button, .canvas-line-view__button, .canvas-check__button：最小宽度=auto；高度=34px；内边距=0 12px；边框=1px solid var(--border)。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap__button, .canvas-arrange__button, .canvas-line-view__button, .canvas-check__button。
+ * 依赖令牌 --border、--blue；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-wrap__button,
 .canvas-arrange__button,
 .canvas-line-view__button,
@@ -1214,6 +1424,11 @@ header{
 }
 
 /* .canvas-wrap__button:hover:not(:disabled), .canvas-arrange__button:hover, .canvas-line-view__button:hover, .canvas-check__button:hover：几何变换=none；背景=#edf5ff；阴影=none。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap__button:hover:not(:disabled), .canvas-arrange__button:hover, .canvas-line-view__button:hover, .canvas-check__button:hover。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .canvas-wrap__button:hover:not(:disabled),
 .canvas-arrange__button:hover,
 .canvas-line-view__button:hover,
@@ -1237,6 +1452,10 @@ header{
 }
 
 /* .canvas-mode__label：文字颜色=var(--textm)；字号=11px；字重=400。 */
+/*
+ * 画布及拓扑元素：.canvas-mode__label。
+ * 依赖令牌 --textm；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-mode__label{
   /* 主题令牌：文字颜色使用 --textm，修改对应令牌会影响此处取值。 */
   color:var(--textm);
@@ -1246,6 +1465,10 @@ header{
 }
 
 /* .canvas-mode__chip：边框=1px solid #a6c8ff；圆角=0；背景=#edf5ff；文字颜色=#0043ce。 */
+/*
+ * 画布及拓扑元素：.canvas-mode__chip。
+ * 文字排版 font-size=12px 共同决定文本占用空间和换行结果。
+ */
 .canvas-mode__chip{
   border:1px solid #a6c8ff;
   border-radius:0;
@@ -1275,6 +1498,10 @@ header{
 }
 
 /* .canvas-zoom__button, .canvas-zoom__reset：边框=1px solid var(--border)；圆角=0；背景=#ffffff；文字颜色=var(--text)。 */
+/*
+ * 画布及拓扑元素：.canvas-zoom__button, .canvas-zoom__reset。
+ * 依赖令牌 --border、--text；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-zoom__button,
 .canvas-zoom__reset{
   /* 主题令牌：边框使用 --border，修改对应令牌会影响此处取值。 */
@@ -1507,6 +1734,10 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .blk：溢出处理=visible；边框=0；圆角=0；背景=transparent。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .blk。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ */
 .canvas-wrap[data-view="canvas"] .blk{
   --node-accent:#60738d;
   --node-fill:#ffffff;
@@ -1523,6 +1754,12 @@ header{
 /* .canvas-wrap[data-view="canvas"] .blk::before：定位方式=absolute；叠放顺序=0；背景=linear-gradient(180deg,var(--node-fill) 0%,var(--node-tint) 100%)；阴影=inset 0 0 0 1.5px color-mix(in srgb,var(--node-accent) 68%,#aebdce), 0。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 0；比较范围受所在层叠上下文限制。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .blk::before。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 层级 0 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ * 依赖令牌 --node-fill、--node-tint、--node-accent；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-wrap[data-view="canvas"] .blk::before{
   content:"";
   position:absolute;
@@ -1563,6 +1800,11 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .blk-lbl：最大宽度=calc(100% - 30px)；文字颜色=#172033；字号=12px；字重=760。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .blk-lbl。
+ * 尺寸约束 max-width=calc(100% - 30px)；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=12px，line-height=1.22 共同决定文本占用空间和换行结果。
+ */
 .canvas-wrap[data-view="canvas"] .blk-lbl{
   max-width:calc(100% - 30px);
   color:#172033;
@@ -1574,6 +1816,11 @@ header{
 
 /* .canvas-wrap[data-view="canvas"] .blk-sub：最大宽度=calc(100% - 30px)；文字颜色=#697891；字号=10px；行高=1.35。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .blk-sub。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ * 依赖令牌 --font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-wrap[data-view="canvas"] .blk-sub{
   max-width:calc(100% - 30px);
   color:#697891;
@@ -1588,6 +1835,10 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .blk-kicker：最大宽度=calc(100% - 32px)；内边距=2px 7px；圆角=999px；背景=color-mix(in srgb,var(--node-accent) 10%,#ffffff)。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .blk-kicker。
+ * 依赖令牌 --node-accent；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-wrap[data-view="canvas"] .blk-kicker{
   max-width:calc(100% - 32px);
   margin-bottom:2px;
@@ -1618,6 +1869,11 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .node-port__inner：宽度=6px；高度=6px；背景=#ffffff；字号=0。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .node-port__inner。
+ * 尺寸约束 width=6px，height=6px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=0，line-height=0 共同决定文本占用空间和换行结果。
+ */
 .canvas-wrap[data-view="canvas"] .node-port__inner{
   width:6px;
   height:6px;
@@ -1635,6 +1891,10 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .node-port--input:not(.node-port--power) .node-port__inner：宽度=9px；高度=9px；边框=2px solid currentColor；圆角=2px。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .node-port--input:not(.node-port--power) .node-port__inner。
+ * 尺寸约束 width=9px，height=9px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .canvas-wrap[data-view="canvas"] .node-port--input:not(.node-port--power) .node-port__inner{
   width:9px;
   height:9px;
@@ -1650,6 +1910,10 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .node-port--output:not(.node-port--power) .node-port__inner：宽度=8px；高度=8px；边框=2px solid currentColor；圆角=1px。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .node-port--output:not(.node-port--power) .node-port__inner。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ */
 .canvas-wrap[data-view="canvas"] .node-port--output:not(.node-port--power) .node-port__inner{
   width:8px;
   height:8px;
@@ -1673,6 +1937,12 @@ header{
 /* .canvas-wrap[data-view="canvas"] .node-port__label：定位方式=absolute；顶部偏移=50%；左侧偏移=18px；宽度=max-content。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 此区域不作为指针事件的命中目标；启用命中的子元素仍可接收事件。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .node-port__label。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 当前元素不参与指针命中，点击目标由其下方或显式恢复指针事件的后代决定。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ */
 .canvas-wrap[data-view="canvas"] .node-port__label{
   position:absolute;
   top:50%;
@@ -1694,6 +1964,10 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .node-port--input .node-port__label：右侧偏移=18px；左侧偏移=auto；背景=#eff6fc；文字颜色=#2f6093。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .node-port--input .node-port__label。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ */
 .canvas-wrap[data-view="canvas"] .node-port--input .node-port__label{
   right:18px;
   left:auto;
@@ -1725,6 +1999,10 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .node-port--top .node-port__label：顶部偏移=-20px；左侧偏移=50%；右侧偏移=auto；几何变换=translateX(-50%) translateY(4px)。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .node-port--top .node-port__label。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ */
 .canvas-wrap[data-view="canvas"] .node-port--top .node-port__label{
   top:-20px;
   left:50%;
@@ -1733,6 +2011,10 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .node-port--bottom .node-port__label：顶部偏移=20px；左侧偏移=50%；右侧偏移=auto；几何变换=translateX(-50%) translateY(-4px)。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .node-port--bottom .node-port__label。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ */
 .canvas-wrap[data-view="canvas"] .node-port--bottom .node-port__label{
   top:20px;
   left:50%;
@@ -1743,6 +2025,11 @@ header{
 /* Position labels by the terminal's actual side, not its input/output role.
    This keeps a left-side output aligned with left-side inputs, and the
    mirrored combination aligned on the right. */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .node-port--input:not(.node-port--right):not(.node-port--top) .node-port__label, .canvas-wrap[data-view="canvas"] .node-port--output.node-port--left .no。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ */
 .canvas-wrap[data-view="canvas"] .node-port--input:not(.node-port--right):not(.node-port--top) .node-port__label,
 .canvas-wrap[data-view="canvas"] .node-port--output.node-port--left .node-port__label{
   right:20px;
@@ -1753,6 +2040,11 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .node-port--input.node-port--right .node-port__label, .canvas-wrap[data-view="canvas"] .node-port--output:not(.node-port--left)：右侧偏移=auto；左侧偏移=20px；几何变换=translateY(-50%)。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .node-port--input.node-port--right .node-port__label, .canvas-wrap[data-view="canvas"] .node-port--output:not(.node-port--left):not(.node-port--top):not。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ */
 .canvas-wrap[data-view="canvas"] .node-port--input.node-port--right .node-port__label,
 .canvas-wrap[data-view="canvas"] .node-port--output:not(.node-port--left):not(.node-port--top):not(.node-port--bottom) .node-port__label{
   right:auto;
@@ -1788,6 +2080,12 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .blk:hover .node-port--input:not(.node-port--right):not(.node-port--top) .node-port__label, .canvas-wrap[data-view="canvas"] .b：右侧偏移=20px；左侧偏移=auto；几何变换=translateY(-50%)。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .blk:hover .node-port--input:not(.node-port--right):not(.node-port--top) .node-port__label, .canvas-wrap[data-view="canvas"] .blk.sel .node-port--input:。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .canvas-wrap[data-view="canvas"] .blk:hover .node-port--input:not(.node-port--right):not(.node-port--top) .node-port__label,
 .canvas-wrap[data-view="canvas"] .blk.sel .node-port--input:not(.node-port--right):not(.node-port--top) .node-port__label,
 .canvas-wrap[data-view="canvas"] .blk.sel-multi .node-port--input:not(.node-port--right):not(.node-port--top) .node-port__label,
@@ -1802,6 +2100,12 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .blk:hover .node-port--input.node-port--right .node-port__label, .canvas-wrap[data-view="canvas"] .blk.sel .node-port--input.no：右侧偏移=auto；左侧偏移=20px；几何变换=translateY(-50%)。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .blk:hover .node-port--input.node-port--right .node-port__label, .canvas-wrap[data-view="canvas"] .blk.sel .node-port--input.node-port--right .node-port。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .canvas-wrap[data-view="canvas"] .blk:hover .node-port--input.node-port--right .node-port__label,
 .canvas-wrap[data-view="canvas"] .blk.sel .node-port--input.node-port--right .node-port__label,
 .canvas-wrap[data-view="canvas"] .blk.sel-multi .node-port--input.node-port--right .node-port__label,
@@ -1843,6 +2147,12 @@ header{
 /* .canvas-wrap[data-view="canvas"] .canvas-node--source::after：定位方式=absolute；左侧偏移=10px；顶部偏移=50%；宽度=6px。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 1；比较范围受所在层叠上下文限制。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .canvas-node--source::after。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 层级 1 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ */
 .canvas-wrap[data-view="canvas"] .canvas-node--source::after{
   content:"";
   position:absolute;
@@ -1980,6 +2290,10 @@ header{
 }
 
 /* 子系统以“可展开容器”呈现：端口仍在边界，卡片本身展示层级与接口摘要。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .b-subsystem.subsystem-card。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ */
 .canvas-wrap[data-view="canvas"] .b-subsystem.subsystem-card{
   --node-accent:#4f46a5;
   --node-fill:#ffffff;
@@ -2003,6 +2317,12 @@ header{
 /* .canvas-wrap[data-view="canvas"] .b-subsystem.subsystem-card::after：定位方式=absolute；叠放顺序=-1；顶部偏移=5px；右侧偏移=-5px。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 -1；比较范围受所在层叠上下文限制。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .b-subsystem.subsystem-card::after。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 层级 -1 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ * 伪元素不增加真实 DOM 节点，其内容、尺寸和可见性受本规则及 content 属性共同控制。
+ */
 .canvas-wrap[data-view="canvas"] .b-subsystem.subsystem-card::after{
   content:"";
   position:absolute;
@@ -2026,6 +2346,12 @@ header{
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 /* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap[data-view="canvas"] .b-subsystem.subsystem-card .blk-sub。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ * 省略号需要与受限宽度和溢出裁剪配合；单独设置 text-overflow 不会截断文本。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ */
 .canvas-wrap[data-view="canvas"] .b-subsystem.subsystem-card .blk-sub{
   color:#59647f;
   display:block;
@@ -2068,6 +2394,11 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .b-fault::before：圆角=6px；背景=linear-gradient(180deg,#fffafa 0%,#fff2f2 100%)。 */
+/*
+ * 故障配置界面：.canvas-wrap[data-view="canvas"] .b-fault::before。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ * 伪元素不增加真实 DOM 节点，其内容、尺寸和可见性受本规则及 content 属性共同控制。
+ */
 .canvas-wrap[data-view="canvas"] .b-fault::before{
   clip-path:none!important;
   inset:0!important;
@@ -2076,6 +2407,10 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .b-fault .blk-lbl, .canvas-wrap[data-view="canvas"] .b-fault .blk-sub：最大宽度=calc(100% - 24px)；空白与换行规则=normal；溢出处理=visible；文本截断=clip。 */
+/*
+ * 故障配置界面：.canvas-wrap[data-view="canvas"] .b-fault .blk-lbl, .canvas-wrap[data-view="canvas"] .b-fault .blk-sub。
+ * 尺寸约束 max-width=calc(100% - 24px)；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .canvas-wrap[data-view="canvas"] .b-fault .blk-lbl,
 .canvas-wrap[data-view="canvas"] .b-fault .blk-sub{
   max-width:calc(100% - 24px);
@@ -2092,6 +2427,10 @@ header{
 }
 
 /* .canvas-wrap[data-view="canvas"] .b-fault .blk-sub：布局方式=block；字号=10px；行高=1.38；文字颜色=#7f1d1d。 */
+/*
+ * 故障配置界面：.canvas-wrap[data-view="canvas"] .b-fault .blk-sub。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-wrap[data-view="canvas"] .b-fault .blk-sub{
   display:block;
   -webkit-line-clamp:unset;
@@ -2161,6 +2500,10 @@ header{
 }
 
 /* .ph：内边距=14px 16px 12px；背景=#f4f4f4；文字颜色=var(--text)。 */
+/*
+ * 工作台界面：.ph。
+ * 依赖令牌 --border、--text；令牌取自当前元素及祖先的级联结果。
+ */
 .ph{
   padding:14px 16px 12px;
   /* 主题令牌：border-bottom使用 --border，修改对应令牌会影响此处取值。 */
@@ -2197,6 +2540,10 @@ header{
 }
 
 /* .props-tab：高度=40px；边框=0；圆角=0；背景=#ffffff。 */
+/*
+ * 工作台界面：.props-tab。
+ * 依赖令牌 --border、--text2；令牌取自当前元素及祖先的级联结果。
+ */
 .props-tab{
   height:40px;
   border:0;
@@ -2237,6 +2584,10 @@ header{
 }
 
 /* .property-panel-overview-delete .props-danger：宽度=100%；最小高度=38px；外边距=0；圆角=0。 */
+/*
+ * 工作台界面：.property-panel-overview-delete .props-danger。
+ * 尺寸约束 width=100%，min-height=38px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .property-panel-overview-delete .props-danger{
   width:100%;
   min-height:38px;
@@ -2273,6 +2624,10 @@ header{
 }
 
 /* .pglbl, .props-field label, .sim-intf-title：文字颜色=var(--textm)；字号=11px；字重=600。 */
+/*
+ * 工作台界面：.pglbl, .props-field label, .sim-intf-title。
+ * 依赖令牌 --textm；令牌取自当前元素及祖先的级联结果。
+ */
 .pglbl,
 .props-field label,
 .sim-intf-title{
@@ -2305,6 +2660,10 @@ header{
 }
 
 /* .props-field input, .props-field select, .props-field textarea：边框=0；圆角=0；背景=#f4f4f4；文字颜色=var(--text)。 */
+/*
+ * 工作台界面：.props-field input, .props-field select, .props-field textarea。
+ * 依赖令牌 --border-dark、--text；令牌取自当前元素及祖先的级联结果。
+ */
 .props-field input,
 .props-field select,
 .props-field textarea{
@@ -2376,6 +2735,10 @@ header{
 }
 
 /* .props-fault-panel .props-target-card：交叉轴对齐=flex-start；外边距=0；内边距=16px；边框=1px solid var(--border)。 */
+/*
+ * 故障配置界面：.props-fault-panel .props-target-card。
+ * 依赖令牌 --border、--blue；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-panel .props-target-card{
   align-items:flex-start;
   margin:0;
@@ -2398,6 +2761,10 @@ header{
 }
 
 /* .props-fault-panel .props-title：文字颜色=var(--text)；字号=15px；字重=600；行高=1.35。 */
+/*
+ * 故障配置界面：.props-fault-panel .props-title。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-panel .props-title{
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
   color:var(--text);
@@ -2407,6 +2774,10 @@ header{
 }
 
 /* .props-fault-panel .props-sub：文字颜色=var(--text2)；字号=12px。 */
+/*
+ * 故障配置界面：.props-fault-panel .props-sub。
+ * 依赖令牌 --text2；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-panel .props-sub{
   margin-top:4px;
   /* 主题令牌：文字颜色使用 --text2，修改对应令牌会影响此处取值。 */
@@ -2416,6 +2787,10 @@ header{
 }
 
 /* .props-fault-panel .props-state-pill：内边距=3px 8px；边框=1px solid transparent；圆角=2px；字号=11px。 */
+/*
+ * 故障配置界面：.props-fault-panel .props-state-pill。
+ * 文字排版 font-size=11px 共同决定文本占用空间和换行结果。
+ */
 .props-fault-panel .props-state-pill{
   padding:3px 8px;
   border:1px solid transparent;
@@ -2439,6 +2814,10 @@ header{
 }
 
 /* .props-fault-section：外边距=0；边框=1px solid var(--border)；圆角=0；背景=#ffffff。 */
+/*
+ * 故障配置界面：.props-fault-section。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-section{
   margin:0;
   /* 主题令牌：边框使用 --border，修改对应令牌会影响此处取值。 */
@@ -2449,6 +2828,11 @@ header{
 
 /* .props-section-head：布局方式=flex；交叉轴对齐=flex-start；主轴对齐=space-between；元素间距=12px。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 工作台界面：.props-section-head。
+ * 弹性主轴为 row；主轴分配 space-between、交叉轴对齐 flex-start 共同约束子项位置。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-section-head{
   display:flex;
   align-items:flex-start;
@@ -2461,6 +2845,10 @@ header{
 }
 
 /* .props-section-head .pglbl：外边距=0；文字颜色=var(--text)；字号=13px；字重=600。 */
+/*
+ * 工作台界面：.props-section-head .pglbl。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .props-section-head .pglbl{
   margin:0;
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
@@ -2473,6 +2861,10 @@ header{
 }
 
 /* .props-section-head p：外边距=4px 0 0；文字颜色=var(--text2)；字号=12px；行高=1.45。 */
+/*
+ * 工作台界面：.props-section-head p。
+ * 依赖令牌 --text2；令牌取自当前元素及祖先的级联结果。
+ */
 .props-section-head p{
   margin:4px 0 0;
   /* 主题令牌：文字颜色使用 --text2，修改对应令牌会影响此处取值。 */
@@ -2483,6 +2875,11 @@ header{
 
 /* .props-section-count：弹性空间分配=0 0 auto；最小宽度=54px；内边距=4px 10px；边框=1px solid var(--border)。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 工作台界面：.props-section-count。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ * 依赖令牌 --border、--blue、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .props-section-count{
   flex:0 0 auto;
   min-width:54px;
@@ -2518,6 +2915,11 @@ header{
 }
 
 /* .props-fault-slot-head：布局方式=none；内边距=10px 16px；文字颜色=var(--text2)；字号=11px。 */
+/*
+ * 故障配置界面：.props-fault-slot-head。
+ * 不生成布局盒；隐藏期间元素不占据普通流空间。
+ * 依赖令牌 --border、--text2；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-slot-head{
   display:none;
   padding:10px 16px;
@@ -2555,6 +2957,10 @@ header{
 }
 
 /* .props-fault-variable strong：布局方式=block；文字颜色=var(--text)；字号=14px；字重=600。 */
+/*
+ * 故障配置界面：.props-fault-variable strong。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-variable strong{
   display:block;
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
@@ -2568,6 +2974,11 @@ header{
 /* .props-fault-variable span：布局方式=grid；网格列分配=max-content minmax(0,1fr)；交叉轴对齐=center；元素间距=8px。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 故障配置界面：.props-fault-variable span。
+ * 网格轨道控制子项的可用空间；列配置 max-content minmax(0,1fr)；未指定的轨道按网格自动布局规则计算。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .props-fault-variable span{
   display:grid;
   grid-template-columns:max-content minmax(0,1fr);
@@ -2579,6 +2990,12 @@ header{
 
 /* .props-fault-variable b：布局方式=inline-flex；交叉轴对齐=center；最小高度=20px；内边距=0 6px。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 故障配置界面：.props-fault-variable b。
+ * 弹性主轴为 row；主轴分配 normal、交叉轴对齐 center 共同约束子项位置。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ * 依赖令牌 --border、--text2；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-variable b{
   display:inline-flex;
   align-items:center;
@@ -2598,6 +3015,12 @@ header{
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 /* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 故障配置界面：.props-fault-variable code。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ * 省略号需要与受限宽度和溢出裁剪配合；单独设置 text-overflow 不会截断文本。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ */
 .props-fault-variable code{
   /* 主题令牌：文字颜色使用 --text2，修改对应令牌会影响此处取值。 */
   color:var(--text2);
@@ -2620,6 +3043,12 @@ header{
 
 /* .props-layer-toggle：定位方式=relative；布局方式=flex；交叉轴对齐=center；主轴对齐=center。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 工作台界面：.props-layer-toggle。
+ * 弹性主轴为 row；主轴分配 center、交叉轴对齐 center 共同约束子项位置。
+ * 相对定位保留原布局位置，同时为绝对定位后代提供定位参照。
+ * 依赖令牌 --border、--text2；令牌取自当前元素及祖先的级联结果。
+ */
 .props-layer-toggle{
   position:relative;
   display:flex;
@@ -2654,6 +3083,11 @@ header{
 /* .props-layer-toggle input：定位方式=absolute；宽度=1px；高度=1px；外边距=0。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 此区域不作为指针事件的命中目标；启用命中的子元素仍可接收事件。 */
+/*
+ * 工作台界面：.props-layer-toggle input。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 当前元素不参与指针命中，点击目标由其下方或显式恢复指针事件的后代决定。
+ */
 .props-layer-toggle input{
   position:absolute;
   width:1px;
@@ -2665,6 +3099,11 @@ header{
 
 /* .props-layer-toggle span：布局方式=inline-flex；交叉轴对齐=center；主轴对齐=center；元素间距=6px。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 工作台界面：.props-layer-toggle span。
+ * 弹性主轴为 row；主轴分配 center、交叉轴对齐 center 共同约束子项位置。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ */
 .props-layer-toggle span{
   display:inline-flex;
   align-items:center;
@@ -2674,6 +3113,11 @@ header{
 }
 
 /* .props-layer-toggle span::before：宽度=10px；高度=10px；弹性空间分配=0 0 auto；边框=1px solid var(--border-dark)。 */
+/*
+ * 工作台界面：.props-layer-toggle span::before。
+ * 依赖令牌 --border-dark；令牌取自当前元素及祖先的级联结果。
+ * 伪元素不增加真实 DOM 节点，其内容、尺寸和可见性受本规则及 content 属性共同控制。
+ */
 .props-layer-toggle span::before{
   content:"";
   width:10px;
@@ -2686,6 +3130,12 @@ header{
 
 /* .props-layer-toggle:has(input:checked)：背景=#edf5ff；文字颜色=#0043ce；叠放顺序=1。 */
 /* 叠放层级设为 1；比较范围受所在层叠上下文限制。 */
+/*
+ * 工作台界面：.props-layer-toggle:has(input:checked)。
+ * 层级 1 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ * 依赖令牌 --blue；令牌取自当前元素及祖先的级联结果。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .props-layer-toggle:has(input:checked){
   /* 主题令牌：border-color使用 --blue，修改对应令牌会影响此处取值。 */
   border-color:var(--blue);
@@ -2712,6 +3162,11 @@ header{
 
 /* .edge-testpoint-card：布局方式=grid；元素间距=10px；内边距=12px；边框=1px solid var(--border)。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 画布及拓扑元素：.edge-testpoint-card。
+ * 网格轨道控制子项的可用空间；未指定的轨道按网格自动布局规则计算。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .edge-testpoint-card{
   display:grid;
   gap:10px;
@@ -2724,6 +3179,11 @@ header{
 
 /* .edge-testpoint-card-head：布局方式=flex；交叉轴对齐=center；主轴对齐=space-between；文字颜色=var(--text2)。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 画布及拓扑元素：.edge-testpoint-card-head。
+ * 弹性主轴为 row；主轴分配 space-between、交叉轴对齐 center 共同约束子项位置。
+ * 依赖令牌 --text2、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .edge-testpoint-card-head{
   display:flex;
   align-items:center;
@@ -2763,6 +3223,12 @@ header{
 /* .edge-testpoint-fault-component：宽度=100%；最小宽度=0；边框=1px solid var(--border)；圆角=6px。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/*
+ * 故障配置界面：.edge-testpoint-fault-component。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .edge-testpoint-fault-component{
   width:100%;
   min-width:0;
@@ -2774,6 +3240,10 @@ header{
 }
 
 /* .edge-testpoint-fault-component summary：指针样式=pointer；内边距=8px 10px；文字颜色=var(--text)；字号=12px。 */
+/*
+ * 故障配置界面：.edge-testpoint-fault-component summary。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .edge-testpoint-fault-component summary{
   cursor:pointer;
   padding:8px 10px;
@@ -2786,6 +3256,10 @@ header{
 
 /* .edge-testpoint-fault-component__list：布局方式=grid；网格列分配=minmax(0,1fr)；元素间距=6px；内边距=0 8px 8px。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 故障配置界面：.edge-testpoint-fault-component__list。
+ * 网格轨道控制子项的可用空间；列配置 minmax(0,1fr)；未指定的轨道按网格自动布局规则计算。
+ */
 .edge-testpoint-fault-component__list{
   display:grid;
   grid-template-columns:minmax(0,1fr);
@@ -2795,6 +3269,10 @@ header{
 
 /* .edge-testpoint-fault-option：宽度=100%；最小宽度=0；主轴对齐=flex-start；内边距=8px。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 故障配置界面：.edge-testpoint-fault-option。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .edge-testpoint-fault-option{
   width:100%;
   min-width:0;
@@ -2805,6 +3283,10 @@ header{
 
 /* .edge-testpoint-fault-option span：主轴对齐=flex-start；最小宽度=0；空白与换行规则=normal。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 故障配置界面：.edge-testpoint-fault-option span。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .edge-testpoint-fault-option span{
   justify-content:flex-start;
   min-width:0;
@@ -2820,6 +3302,10 @@ header{
 }
 
 /* .props-fault-section > .props-help：内边距=12px 16px 14px；文字颜色=var(--text2)；字号=12px；行高=1.55。 */
+/*
+ * 故障配置界面：.props-fault-section > .props-help。
+ * 依赖令牌 --border、--text2；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-section > .props-help{
   padding:12px 16px 14px;
   /* 主题令牌：border-top使用 --border，修改对应令牌会影响此处取值。 */
@@ -2841,6 +3327,10 @@ header{
 }
 
 /* .props-empty-state：圆角=0；背景=#ffffff；文字颜色=var(--text2)。 */
+/*
+ * 工作台界面：.props-empty-state。
+ * 依赖令牌 --border、--text2；令牌取自当前元素及祖先的级联结果。
+ */
 .props-empty-state{
   border-radius:0;
   /* 主题令牌：border-color使用 --border，修改对应令牌会影响此处取值。 */
@@ -2851,6 +3341,10 @@ header{
 }
 
 /* .props-empty-state--compact：外边距=0；内边距=10px；字号=11px。 */
+/*
+ * 工作台界面：.props-empty-state--compact。
+ * 文字排版 font-size=11px 共同决定文本占用空间和换行结果。
+ */
 .props-empty-state--compact{
   margin:0;
   padding:10px;
@@ -2859,6 +3353,10 @@ header{
 }
 
 /* .props-fault-card：内边距=0；边框=0；圆角=0；背景=#ffffff。 */
+/*
+ * 故障配置界面：.props-fault-card。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-card{
   padding:0;
   border:0;
@@ -2895,6 +3393,10 @@ header{
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 .edge-testpoint-condition-rules{display:grid;gap:7px;margin-top:8px}
 /* .edge-testpoint-condition-scenario：内边距=6px；边框=1px solid var(--border)；圆角=5px；背景=var(--bg-card)。 */
+/*
+ * 画布及拓扑元素：.edge-testpoint-condition-scenario。
+ * 依赖令牌 --border、--bg-card；令牌取自当前元素及祖先的级联结果。
+ */
 .edge-testpoint-condition-scenario{padding:6px;border:1px solid var(--border);border-radius:5px;background:var(--bg-card)}
 /* .edge-testpoint-condition-scenario summary：指针样式=pointer；文字颜色=var(--text)；字号=12px。 */
 .edge-testpoint-condition-scenario summary{cursor:pointer;color:var(--text);font-size:12px}
@@ -2903,6 +3405,11 @@ header{
 
 /* .props-fault-card--name-only：布局方式=flex；交叉轴对齐=center；最小高度=52px；内边距=0 16px。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 故障配置界面：.props-fault-card--name-only。
+ * 弹性主轴为 row；主轴分配 normal、交叉轴对齐 center 共同约束子项位置。
+ * 依赖令牌 --red；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-card--name-only{
   display:flex;
   align-items:center;
@@ -2914,6 +3421,10 @@ header{
 }
 
 /* .props-fault-card--name-only strong：文字颜色=#9f2020；字号=14px；字重=700；行高=1.4。 */
+/*
+ * 故障配置界面：.props-fault-card--name-only strong。
+ * 文字排版 font-size=14px，line-height=1.4 共同决定文本占用空间和换行结果。
+ */
 .props-fault-card--name-only strong{
   color:#9f2020;
   font-size:14px;
@@ -2942,6 +3453,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .props-panel-hero：内边距=14px 16px；边框=1px solid var(--border)；圆角=0；背景=#ffffff。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .props-panel-hero。
+ * 依赖令牌 --border、--red；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .props-panel-hero{
   padding:14px 16px;
   /* 主题令牌：边框使用 --border，修改对应令牌会影响此处取值。 */
@@ -2954,6 +3469,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .props-panel-hero__eyebrow：文字颜色=#a2191f；字号=11px；字重=600。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .props-panel-hero__eyebrow。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .props-panel-hero__eyebrow{
   color:#a2191f;
   /* 主题令牌：font-family使用 --font-ui，修改对应令牌会影响此处取值。 */
@@ -2965,6 +3484,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .props-panel-hero__title：文字颜色=var(--text)；字号=15px；字重=600；行高=1.35。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .props-panel-hero__title。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .props-panel-hero__title{
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
   color:var(--text);
@@ -2974,6 +3497,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .props-panel-hero__meta：网格列分配=repeat(3,minmax(0,1fr))；元素间距=0；边框=1px solid var(--border)。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .props-panel-hero__meta。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .props-panel-hero__meta{
   grid-template-columns:repeat(3,minmax(0,1fr));
   gap:0;
@@ -2983,6 +3510,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .props-panel-hero__pill：内边距=8px 10px；边框=0；圆角=0；背景=#f8fbff。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .props-panel-hero__pill。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .props-panel-hero__pill{
   padding:8px 10px;
   border:0;
@@ -2998,6 +3529,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .props-panel-hero__pill span, .props-panel-shell--fault-tag .fault-tag-binding-card span, .props-panel-shell--fault-tag .fault-tag：文字颜色=var(--text2)；字号=11px；字重=500；行高=1.35。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .props-panel-hero__pill span, .props-panel-shell--fault-tag .fault-tag-binding-card span, .props-panel-shell--fault-tag .fault-tag-param-preview__row span。
+ * 依赖令牌 --text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .props-panel-hero__pill span,
 .props-panel-shell--fault-tag .fault-tag-binding-card span,
 .props-panel-shell--fault-tag .fault-tag-param-preview__row span{
@@ -3011,6 +3546,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .props-panel-hero__pill strong, .props-panel-shell--fault-tag .fault-tag-binding-card strong, .props-panel-shell--fault-tag .fault：外边距=0；文字颜色=var(--text)；字号=12px；字重=600。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .props-panel-hero__pill strong, .props-panel-shell--fault-tag .fault-tag-binding-card strong, .props-panel-shell--fault-tag .fault-tag-param-preview__row s。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .props-panel-hero__pill strong,
 .props-panel-shell--fault-tag .fault-tag-binding-card strong,
 .props-panel-shell--fault-tag .fault-tag-param-preview__row strong{
@@ -3025,6 +3564,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .props-fault-card：边框=1px solid var(--border)；圆角=0；背景=#ffffff。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .props-fault-card。
+ * 依赖令牌 --border、--red；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .props-fault-card{
   /* 主题令牌：边框使用 --border，修改对应令牌会影响此处取值。 */
   border:1px solid var(--border);
@@ -3058,6 +3601,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .props-state-pill.is-faulted：边框=1px solid #ffb3b8；圆角=2px；背景=#fff1f1；文字颜色=#a2191f。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .props-state-pill.is-faulted。
+ * 文字排版 font-size=11px 共同决定文本占用空间和换行结果。
+ */
 .props-panel-shell--fault-tag .props-state-pill.is-faulted{
   border:1px solid #ffb3b8;
   border-radius:2px;
@@ -3069,6 +3616,11 @@ header{
 
 /* .props-panel-shell--fault-tag .pglbl：外边距=0 0 8px；文字颜色=var(--text)；字号=13px；字重=600。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .pglbl。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .pglbl{
   margin:0 0 8px;
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
@@ -3089,6 +3641,11 @@ header{
 
 /* .props-panel-shell--fault-tag .fault-tag-binding-card, .props-panel-shell--fault-tag .fault-tag-param-preview：布局方式=grid；元素间距=0；边框=1px solid var(--border)；背景=#ffffff。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-binding-card, .props-panel-shell--fault-tag .fault-tag-param-preview。
+ * 网格轨道控制子项的可用空间；未指定的轨道按网格自动布局规则计算。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .fault-tag-binding-card,
 .props-panel-shell--fault-tag .fault-tag-param-preview{
   display:grid;
@@ -3101,6 +3658,12 @@ header{
 /* .props-panel-shell--fault-tag .fault-tag-binding-card div, .props-panel-shell--fault-tag .fault-tag-param-preview__row：布局方式=grid；网格列分配=minmax(76px,.45fr) minmax(0,1fr)；交叉轴对齐=center；元素间距=12px。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-binding-card div, .props-panel-shell--fault-tag .fault-tag-param-preview__row。
+ * 网格轨道控制子项的可用空间；列配置 minmax(76px,.45fr) minmax(0,1fr)；未指定的轨道按网格自动布局规则计算。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .fault-tag-binding-card div,
 .props-panel-shell--fault-tag .fault-tag-param-preview__row{
   display:grid;
@@ -3126,6 +3689,12 @@ header{
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-param-preview__head。
+ * 弹性主轴为 row；主轴分配 space-between、交叉轴对齐 center 共同约束子项位置。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ */
 .props-panel-shell--fault-tag .fault-tag-param-preview__head{
   display:flex;
   align-items:center;
@@ -3150,6 +3719,11 @@ header{
 
 /* .props-panel-shell--fault-tag .fault-tag-param-edit：弹性空间分配=0 0 auto；宽度=auto；最大宽度=118px；最小高度=30px。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-param-edit。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ * 依赖令牌 --border、--blue；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .fault-tag-param-edit{
   flex:0 0 auto;
   width:auto;
@@ -3179,6 +3753,11 @@ header{
 
 /* .props-panel-shell--fault-tag .fault-tag-param-panel：布局方式=flex；主轴方向=column；元素间距=0；内边距=0。 */
 /* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-param-panel。
+ * 弹性主轴为 column；主轴分配 normal、交叉轴对齐 normal 共同约束子项位置。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .fault-tag-param-panel{
   display:flex;
   flex-direction:column;
@@ -3190,6 +3769,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .fault-tag-param-panel > .pglbl：最小高度=42px；外边距=0；内边距=12px；背景=#f8fbff。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-param-panel > .pglbl。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .fault-tag-param-panel > .pglbl{
   min-height:42px;
   margin:0;
@@ -3202,6 +3785,12 @@ header{
 /* .props-panel-shell--fault-tag .fault-tag-param-row：布局方式=grid；网格列分配=minmax(92px,.42fr) minmax(0,1fr)；交叉轴对齐=center；元素间距=12px。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-param-row。
+ * 网格轨道控制子项的可用空间；列配置 minmax(92px,.42fr) minmax(0,1fr)；未指定的轨道按网格自动布局规则计算。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .fault-tag-param-row{
   display:grid;
   grid-template-columns:minmax(92px,.42fr) minmax(0,1fr);
@@ -3215,6 +3804,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .fault-tag-param-row span：文字颜色=var(--text2)；字号=12px；字重=500。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-param-row span。
+ * 依赖令牌 --text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .fault-tag-param-row span{
   /* 主题令牌：文字颜色使用 --text2，修改对应令牌会影响此处取值。 */
   color:var(--text2);
@@ -3226,6 +3819,11 @@ header{
 
 /* .props-panel-shell--fault-tag .fault-tag-param-row input：宽度=100%；最小宽度=0；高度=34px；边框=1px solid var(--border)。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-param-row input。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 依赖令牌 --border、--text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .fault-tag-param-row input{
   width:100%;
   min-width:0;
@@ -3243,6 +3841,11 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .fault-tag-param-row input:focus：背景=#f8fbff。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-param-row input:focus。
+ * 依赖令牌 --blue；令牌取自当前元素及祖先的级联结果。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .props-panel-shell--fault-tag .fault-tag-param-row input:focus{
   /* 主题令牌：outline使用 --blue，修改对应令牌会影响此处取值。 */
   outline:2px solid var(--blue);
@@ -3261,6 +3864,10 @@ header{
 }
 
 /* .props-panel-shell--fault-tag .fault-tag-param-actions span：文字颜色=var(--text2)；字号=12px；字重=500。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-param-actions span。
+ * 依赖令牌 --text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .fault-tag-param-actions span{
   /* 主题令牌：文字颜色使用 --text2，修改对应令牌会影响此处取值。 */
   color:var(--text2);
@@ -3272,6 +3879,11 @@ header{
 
 /* .props-panel-shell--fault-tag .fault-tag-param-actions button：宽度=auto；最小宽度=76px；高度=32px；圆角=0。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 故障配置界面：.props-panel-shell--fault-tag .fault-tag-param-actions button。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--fault-tag .fault-tag-param-actions button{
   width:auto;
   min-width:76px;
@@ -3318,6 +3930,10 @@ header{
 }
 
 /* .props-panel-shell--scope .props-panel-hero, .props-panel-shell--instrument .props-panel-hero：内边距=14px 16px；边框=1px solid var(--border)；圆角=0；背景=#ffffff。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .props-panel-hero, .props-panel-shell--instrument .props-panel-hero。
+ * 依赖令牌 --border、--green；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .props-panel-hero,
 .props-panel-shell--instrument .props-panel-hero{
   padding:14px 16px;
@@ -3331,6 +3947,10 @@ header{
 }
 
 /* .props-panel-shell--scope .props-target-card, .props-panel-shell--instrument .props-target-card：交叉轴对齐=flex-start；外边距=0；内边距=14px 16px；边框=1px solid var(--border)。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .props-target-card, .props-panel-shell--instrument .props-target-card。
+ * 依赖令牌 --border、--green；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .props-target-card,
 .props-panel-shell--instrument .props-target-card{
   align-items:flex-start;
@@ -3352,6 +3972,10 @@ header{
 }
 
 /* .props-panel-shell--scope .props-target-card strong, .props-panel-shell--instrument .props-target-card strong：文字颜色=var(--text)；字号=14px；字重=600；行高=1.35。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .props-target-card strong, .props-panel-shell--instrument .props-target-card strong。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .props-target-card strong,
 .props-panel-shell--instrument .props-target-card strong{
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
@@ -3364,6 +3988,10 @@ header{
 }
 
 /* .props-panel-shell--scope .props-target-card span, .props-panel-shell--instrument .props-target-card span：文字颜色=var(--text2)；字号=12px；字重=400。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .props-target-card span, .props-panel-shell--instrument .props-target-card span。
+ * 依赖令牌 --text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .props-target-card span,
 .props-panel-shell--instrument .props-target-card span{
   /* 主题令牌：文字颜色使用 --text2，修改对应令牌会影响此处取值。 */
@@ -3375,6 +4003,10 @@ header{
 }
 
 /* .props-panel-shell--scope .props-state-pill.is-normal, .props-panel-shell--instrument .props-state-pill.is-normal：边框=1px solid #a7f0ba；圆角=2px；背景=#defbe6；文字颜色=#0e6027。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .props-state-pill.is-normal, .props-panel-shell--instrument .props-state-pill.is-normal。
+ * 文字排版 font-size=11px 共同决定文本占用空间和换行结果。
+ */
 .props-panel-shell--scope .props-state-pill.is-normal,
 .props-panel-shell--instrument .props-state-pill.is-normal{
   border:1px solid #a7f0ba;
@@ -3398,6 +4030,10 @@ header{
 }
 
 /* .props-panel-shell--scope .props-panel-hero__eyebrow, .props-panel-shell--instrument .props-panel-hero__eyebrow：字号=11px；字重=600。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .props-panel-hero__eyebrow, .props-panel-shell--instrument .props-panel-hero__eyebrow。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .props-panel-hero__eyebrow,
 .props-panel-shell--instrument .props-panel-hero__eyebrow{
   /* 主题令牌：font-family使用 --font-ui，修改对应令牌会影响此处取值。 */
@@ -3419,6 +4055,10 @@ header{
 }
 
 /* .props-panel-shell--scope .props-panel-hero__title, .props-panel-shell--instrument .props-panel-hero__title：文字颜色=var(--text)；字号=15px；字重=600；行高=1.35。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .props-panel-hero__title, .props-panel-shell--instrument .props-panel-hero__title。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .props-panel-hero__title,
 .props-panel-shell--instrument .props-panel-hero__title{
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
@@ -3448,6 +4088,10 @@ header{
 }
 
 /* .props-panel-shell--scope .props-panel-hero__pill, .props-panel-shell--instrument .props-panel-hero__pill：内边距=8px 10px；边框=0；圆角=0；背景=#f8fbff。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .props-panel-hero__pill, .props-panel-shell--instrument .props-panel-hero__pill。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .props-panel-hero__pill,
 .props-panel-shell--instrument .props-panel-hero__pill{
   padding:8px 10px;
@@ -3465,6 +4109,10 @@ header{
 }
 
 /* .props-panel-shell--scope .props-panel-hero__pill span, .props-panel-shell--instrument .props-panel-hero__pill span, .props-panel-shell--scope .scope-mini-chann：文字颜色=var(--text2)；字号=11px；字重=500；行高=1.35。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .props-panel-hero__pill span, .props-panel-shell--instrument .props-panel-hero__pill span, .props-panel-shell--scope .scope-mini-channel span, .props-panel-she。
+ * 依赖令牌 --text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .props-panel-hero__pill span,
 .props-panel-shell--instrument .props-panel-hero__pill span,
 .props-panel-shell--scope .scope-mini-channel span,
@@ -3486,6 +4134,10 @@ header{
 }
 
 /* .props-panel-shell--scope .props-panel-hero__pill strong, .props-panel-shell--instrument .props-panel-hero__pill strong, .props-panel-shell--scope .scope-mini-c：外边距=0；文字颜色=var(--text)；字号=12px；字重=600。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .props-panel-hero__pill strong, .props-panel-shell--instrument .props-panel-hero__pill strong, .props-panel-shell--scope .scope-mini-channel strong, .props-pan。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .props-panel-hero__pill strong,
 .props-panel-shell--instrument .props-panel-hero__pill strong,
 .props-panel-shell--scope .scope-mini-channel strong,
@@ -3507,6 +4159,10 @@ header{
 }
 
 /* .props-panel-shell--scope .scope-overview-open, .props-panel-shell--instrument .instrument-primary, .props-panel-shell--instrument .instrument-secondary：最小高度=34px；圆角=0；阴影=none；字号=12px。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .scope-overview-open, .props-panel-shell--instrument .instrument-primary, .props-panel-shell--instrument .instrument-secondary。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .scope-overview-open,
 .props-panel-shell--instrument .instrument-primary,
 .props-panel-shell--instrument .instrument-secondary{
@@ -3543,6 +4199,12 @@ header{
 /* .props-panel-shell--scope .scope-mini-channel：布局方式=grid；网格列分配=44px minmax(0,1fr)；交叉轴对齐=center；元素间距=10px。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .scope-mini-channel。
+ * 网格轨道控制子项的可用空间；列配置 44px minmax(0,1fr)；未指定的轨道按网格自动布局规则计算。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 依赖令牌 --border-dark、--border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .scope-mini-channel{
   display:grid;
   grid-template-columns:44px minmax(0,1fr);
@@ -3591,6 +4253,10 @@ header{
 }
 
 /* .props-panel-shell--scope .scope-export-summary, .props-panel-shell--scope .scope-export-option, .props-panel-shell--scope .scope-export-chip, .props-panel-shel：边框=1px solid var(--border)；圆角=0；背景=#ffffff；阴影=none。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .scope-export-summary, .props-panel-shell--scope .scope-export-option, .props-panel-shell--scope .scope-export-chip, .props-panel-shell--instrument .instrument。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .scope-export-summary,
 .props-panel-shell--scope .scope-export-option,
 .props-panel-shell--scope .scope-export-chip,
@@ -3613,6 +4279,10 @@ header{
 }
 
 /* .props-panel-shell--scope .scope-export-kicker：文字颜色=#0e6027；字号=11px；字重=600。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .scope-export-kicker。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .scope-export-kicker{
   color:#0e6027;
   /* 主题令牌：font-family使用 --font-ui，修改对应令牌会影响此处取值。 */
@@ -3623,6 +4293,10 @@ header{
 }
 
 /* .props-panel-shell--scope .scope-export-summary strong：文字颜色=var(--text)；字号=15px；字重=600。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .scope-export-summary strong。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .scope-export-summary strong{
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
   color:var(--text);
@@ -3633,6 +4307,10 @@ header{
 }
 
 /* .props-panel-shell--scope .scope-export-summary span, .props-panel-shell--scope .scope-export-option strong：文字颜色=var(--text)；字号=12px；字重=600。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .scope-export-summary span, .props-panel-shell--scope .scope-export-option strong。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .scope-export-summary span,
 .props-panel-shell--scope .scope-export-option strong{
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
@@ -3664,6 +4342,10 @@ header{
 }
 
 /* .props-panel-shell--scope .scope-export-actions .props-secondary, .props-panel-shell--scope .scope-export-actions .props-save：宽度=auto；最小高度=34px；圆角=0；字号=12px。 */
+/*
+ * 仪表及波形视图：.props-panel-shell--scope .scope-export-actions .props-secondary, .props-panel-shell--scope .scope-export-actions .props-save。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--scope .scope-export-actions .props-secondary,
 .props-panel-shell--scope .scope-export-actions .props-save{
   width:auto;
@@ -3698,6 +4380,10 @@ header{
 }
 
 /* .props-panel-shell--instrument .instrument-kicker：文字颜色=#00697a；字号=11px；字重=600。 */
+/*
+ * 工作台界面：.props-panel-shell--instrument .instrument-kicker。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--instrument .instrument-kicker{
   color:#00697a;
   /* 主题令牌：font-family使用 --font-ui，修改对应令牌会影响此处取值。 */
@@ -3720,6 +4406,10 @@ header{
 }
 
 /* .props-panel-shell--instrument .instrument-count strong, .props-panel-shell--instrument .instrument-metrics b, .props-panel-shell--instrument .instrument-table-：文字颜色=var(--text)；字重=600。 */
+/*
+ * 工作台界面：.props-panel-shell--instrument .instrument-count strong, .props-panel-shell--instrument .instrument-metrics b, .props-panel-shell--instrument .instrument-table-row。
+ * 依赖令牌 --text、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--instrument .instrument-count strong,
 .props-panel-shell--instrument .instrument-metrics b,
 .props-panel-shell--instrument .instrument-table-row{
@@ -3860,6 +4550,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-panel-hero, .props-panel-shell--edge .props-panel-hero, .props-panel-shell--fault-injector .props-panel-hero：内边距=14px 16px；边框=1px solid var(--border)；圆角=0；背景=#ffffff。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-panel-hero, .props-panel-shell--edge .props-panel-hero, .props-panel-shell--fault-injector .props-panel-hero。
+ * 依赖令牌 --border、--blue；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-panel-hero,
 .props-panel-shell--edge .props-panel-hero,
 .props-panel-shell--fault-injector .props-panel-hero{
@@ -3886,6 +4580,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-panel-hero__eyebrow, .props-panel-shell--edge .props-panel-hero__eyebrow, .props-panel-shell--fault-injector .props-panel-h：字号=11px；字重=600。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-panel-hero__eyebrow, .props-panel-shell--edge .props-panel-hero__eyebrow, .props-panel-shell--fault-injector .props-panel-hero__eyebrow。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-panel-hero__eyebrow,
 .props-panel-shell--edge .props-panel-hero__eyebrow,
 .props-panel-shell--fault-injector .props-panel-hero__eyebrow{
@@ -3913,6 +4611,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-panel-hero__title, .props-panel-shell--edge .props-panel-hero__title, .props-panel-shell--fault-injector .props-panel-hero_：文字颜色=var(--text)；字号=15px；字重=600；行高=1.35。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-panel-hero__title, .props-panel-shell--edge .props-panel-hero__title, .props-panel-shell--fault-injector .props-panel-hero__title。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-panel-hero__title,
 .props-panel-shell--edge .props-panel-hero__title,
 .props-panel-shell--fault-injector .props-panel-hero__title{
@@ -3924,6 +4626,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-panel-hero__meta, .props-panel-shell--edge .props-panel-hero__meta, .props-panel-shell--fault-injector .props-panel-hero__m：网格列分配=repeat(3,minmax(0,1fr))；元素间距=0；边框=1px solid var(--border)。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-panel-hero__meta, .props-panel-shell--edge .props-panel-hero__meta, .props-panel-shell--fault-injector .props-panel-hero__meta。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-panel-hero__meta,
 .props-panel-shell--edge .props-panel-hero__meta,
 .props-panel-shell--fault-injector .props-panel-hero__meta{
@@ -3935,6 +4641,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-panel-hero__pill, .props-panel-shell--edge .props-panel-hero__pill, .props-panel-shell--fault-injector .props-panel-hero__p：内边距=8px 10px；边框=0；圆角=0；背景=#f8fbff。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-panel-hero__pill, .props-panel-shell--edge .props-panel-hero__pill, .props-panel-shell--fault-injector .props-panel-hero__pill。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-panel-hero__pill,
 .props-panel-shell--edge .props-panel-hero__pill,
 .props-panel-shell--fault-injector .props-panel-hero__pill{
@@ -3954,6 +4664,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-panel-hero__pill span, .props-panel-shell--edge .props-panel-hero__pill span, .props-panel-shell--fault-injector .props-pan：文字颜色=var(--text2)；字号=11px；字重=500；行高=1.35。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-panel-hero__pill span, .props-panel-shell--edge .props-panel-hero__pill span, .props-panel-shell--fault-injector .props-panel-hero__pill span, .prop。
+ * 依赖令牌 --text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-panel-hero__pill span,
 .props-panel-shell--edge .props-panel-hero__pill span,
 .props-panel-shell--fault-injector .props-panel-hero__pill span,
@@ -3980,6 +4694,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-panel-hero__pill strong, .props-panel-shell--edge .props-panel-hero__pill strong, .props-panel-shell--fault-injector .props：外边距=0；文字颜色=var(--text)；字号=12px；字重=600。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-panel-hero__pill strong, .props-panel-shell--edge .props-panel-hero__pill strong, .props-panel-shell--fault-injector .props-panel-hero__pill strong。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-panel-hero__pill strong,
 .props-panel-shell--edge .props-panel-hero__pill strong,
 .props-panel-shell--fault-injector .props-panel-hero__pill strong{
@@ -4001,6 +4719,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-target-card, .props-panel-shell--edge .props-target-card, .props-panel-shell--fault-injector .props-target-card：交叉轴对齐=flex-start；外边距=0；内边距=14px 16px；边框=1px solid var(--border)。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-target-card, .props-panel-shell--edge .props-target-card, .props-panel-shell--fault-injector .props-target-card。
+ * 依赖令牌 --border、--blue；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-target-card,
 .props-panel-shell--edge .props-target-card,
 .props-panel-shell--fault-injector .props-target-card{
@@ -4040,6 +4762,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-title, .props-panel-shell--edge .props-title, .props-panel-shell--fault-injector .props-title：文字颜色=var(--text)；字号=14px；字重=600；行高=1.35。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-title, .props-panel-shell--edge .props-title, .props-panel-shell--fault-injector .props-title。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-title,
 .props-panel-shell--edge .props-title,
 .props-panel-shell--fault-injector .props-title{
@@ -4053,6 +4779,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-sub, .props-panel-shell--edge .props-sub, .props-panel-shell--fault-injector .props-sub：文字颜色=var(--text2)；字号=12px；字重=400；行高=1.4。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-sub, .props-panel-shell--edge .props-sub, .props-panel-shell--fault-injector .props-sub。
+ * 依赖令牌 --text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-sub,
 .props-panel-shell--edge .props-sub,
 .props-panel-shell--fault-injector .props-sub{
@@ -4067,6 +4797,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-state-pill, .props-panel-shell--edge .props-state-pill, .props-panel-shell--fault-injector .props-state-pill：内边距=3px 8px；边框=1px solid transparent；圆角=2px；字号=11px。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-state-pill, .props-panel-shell--edge .props-state-pill, .props-panel-shell--fault-injector .props-state-pill。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-state-pill,
 .props-panel-shell--edge .props-state-pill,
 .props-panel-shell--fault-injector .props-state-pill{
@@ -4098,6 +4832,10 @@ header{
 }
 
 /* .props-panel-shell--component .pgroup, .props-panel-shell--edge .pgroup, .props-panel-shell--fault-injector .pgroup：外边距=0；内边距=0；边框=1px solid var(--border)；圆角=0。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .pgroup, .props-panel-shell--edge .pgroup, .props-panel-shell--fault-injector .pgroup。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .pgroup,
 .props-panel-shell--edge .pgroup,
 .props-panel-shell--fault-injector .pgroup{
@@ -4118,6 +4856,10 @@ header{
 }
 
 /* .display-console-vector-map__title：内边距=10px 12px；背景=#f8fbff；文字颜色=var(--text2)；字号=11px。 */
+/*
+ * 显控台界面：.display-console-vector-map__title。
+ * 依赖令牌 --text2；令牌取自当前元素及祖先的级联结果。
+ */
 .display-console-vector-map__title{
   padding:10px 12px;
   background:#f8fbff;
@@ -4129,6 +4871,10 @@ header{
 }
 
 /* .props-panel-shell--component .pglbl, .props-panel-shell--edge .pglbl, .props-panel-shell--fault-injector .pglbl：外边距=0；内边距=10px 12px；背景=#f8fbff；文字颜色=var(--text)。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .pglbl, .props-panel-shell--edge .pglbl, .props-panel-shell--fault-injector .pglbl。
+ * 依赖令牌 --border、--text；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .pglbl,
 .props-panel-shell--edge .pglbl,
 .props-panel-shell--fault-injector .pglbl{
@@ -4145,6 +4891,11 @@ header{
 
 /* .props-panel-shell--component .prow, .props-panel-shell--edge .prow, .props-panel-shell--fault-injector .prow：布局方式=grid；网格列分配=minmax(92px,.46fr) minmax(0,1fr)；交叉轴对齐=center；元素间距=10px。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .prow, .props-panel-shell--edge .prow, .props-panel-shell--fault-injector .prow。
+ * 网格轨道控制子项的可用空间；列配置 minmax(92px,.46fr) minmax(0,1fr)；未指定的轨道按网格自动布局规则计算。
+ * 依赖令牌 --border、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .prow,
 .props-panel-shell--edge .prow,
 .props-panel-shell--fault-injector .prow{
@@ -4181,6 +4932,11 @@ header{
 
 /* .props-panel-shell--component .pv, .props-panel-shell--edge .pv, .props-panel-shell--fault-injector .pv：最小宽度=0；文字颜色=var(--text)；字重=600。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .pv, .props-panel-shell--edge .pv, .props-panel-shell--fault-injector .pv。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .pv,
 .props-panel-shell--edge .pv,
 .props-panel-shell--fault-injector .pv{
@@ -4219,6 +4975,11 @@ header{
 
 /* .props-panel-shell--component .props-field input, .props-panel-shell--component .props-field select, .props-panel-shell--component .props-field textarea, .props：宽度=100%；最小宽度=0；最小高度=34px；内边距=0 10px。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-field input, .props-panel-shell--component .props-field select, .props-panel-shell--component .props-field textarea, .props-panel-shell--edge .props。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 依赖令牌 --border、--text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-field input,
 .props-panel-shell--component .props-field select,
 .props-panel-shell--component .props-field textarea,
@@ -4255,6 +5016,11 @@ header{
 }
 
 /* .props-panel-shell--component .props-field input:focus, .props-panel-shell--component .props-field select:focus, .props-panel-shell--component .props-field text：背景=#f8fbff；阴影=none。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-field input:focus, .props-panel-shell--component .props-field select:focus, .props-panel-shell--component .props-field textarea:focus, .props-panel-。
+ * 依赖令牌 --blue；令牌取自当前元素及祖先的级联结果。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .props-panel-shell--component .props-field input:focus,
 .props-panel-shell--component .props-field select:focus,
 .props-panel-shell--component .props-field textarea:focus,
@@ -4282,6 +5048,11 @@ header{
 
 /* .props-panel-shell--component .rf-vector-config > input：宽度=100%；最小宽度=0；最小高度=34px；内边距=0 10px。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 工作台界面：.props-panel-shell--component .rf-vector-config > input。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 依赖令牌 --border、--text、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .rf-vector-config > input{
   width:100%;
   min-width:0;
@@ -4323,6 +5094,11 @@ header{
 
 /* .props-panel-shell--component .rf-vector-item input：宽度=100%；最小宽度=0；最小高度=32px；内边距=0 8px。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 工作台界面：.props-panel-shell--component .rf-vector-item input。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 依赖令牌 --border、--text、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .rf-vector-item input{
   width:100%;
   min-width:0;
@@ -4340,6 +5116,10 @@ header{
 
 /* .props-panel-shell--component .props-actions, .props-panel-shell--edge .props-actions, .props-panel-shell--fault-injector .props-actions：布局方式=grid；网格列分配=1fr；元素间距=8px。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-actions, .props-panel-shell--edge .props-actions, .props-panel-shell--fault-injector .props-actions。
+ * 网格轨道控制子项的可用空间；列配置 1fr；未指定的轨道按网格自动布局规则计算。
+ */
 .props-panel-shell--component .props-actions,
 .props-panel-shell--edge .props-actions,
 .props-panel-shell--fault-injector .props-actions{
@@ -4350,6 +5130,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-save, .props-panel-shell--component .props-secondary, .props-panel-shell--component .props-danger, .props-panel-shell--edge：宽度=100%；最小高度=38px；圆角=0；阴影=none。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-save, .props-panel-shell--component .props-secondary, .props-panel-shell--component .props-danger, .props-panel-shell--edge .props-save, .props-pane。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-save,
 .props-panel-shell--component .props-secondary,
 .props-panel-shell--component .props-danger,
@@ -4426,6 +5210,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-port-card, .props-panel-shell--component .sim-intf-group, .props-panel-shell--component .subsystem-boundary-note, .props-pa：边框=1px solid var(--border)；圆角=0；背景=#ffffff；阴影=none。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-port-card, .props-panel-shell--component .sim-intf-group, .props-panel-shell--component .subsystem-boundary-note, .props-panel-shell--edge .props-ed。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-port-card,
 .props-panel-shell--component .sim-intf-group,
 .props-panel-shell--component .subsystem-boundary-note,
@@ -4455,6 +5243,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-port-card__name, .props-panel-shell--component .sim-intf-title, .props-panel-shell--fault-injector .sim-intf-title, .props-：文字颜色=var(--text)；字号=12px；字重=600。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-port-card__name, .props-panel-shell--component .sim-intf-title, .props-panel-shell--fault-injector .sim-intf-title, .props-panel-shell--edge .props-。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-port-card__name,
 .props-panel-shell--component .sim-intf-title,
 .props-panel-shell--fault-injector .sim-intf-title,
@@ -4469,6 +5261,10 @@ header{
 }
 
 /* .props-panel-shell--component .props-port-card__var, .props-panel-shell--component .props-port-card__meta, .props-panel-shell--component .sim-intf-note, .props-：文字颜色=var(--text2)；字号=11px；字重=400。 */
+/*
+ * 故障配置界面：.props-panel-shell--component .props-port-card__var, .props-panel-shell--component .props-port-card__meta, .props-panel-shell--component .sim-intf-note, .props-panel-shell--fault-inject。
+ * 依赖令牌 --text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--component .props-port-card__var,
 .props-panel-shell--component .props-port-card__meta,
 .props-panel-shell--component .sim-intf-note,
@@ -4531,6 +5327,10 @@ header{
 
 /* .props-panel-shell--edge .props-chip-row：布局方式=flex；换行规则=wrap；元素间距=6px。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 画布及拓扑元素：.props-panel-shell--edge .props-chip-row。
+ * 弹性主轴为 row；主轴分配 normal、交叉轴对齐 normal 共同约束子项位置。
+ */
 .props-panel-shell--edge .props-chip-row{
   display:flex;
   flex-wrap:wrap;
@@ -4539,6 +5339,11 @@ header{
 }
 
 /* .props-panel-shell--edge .props-chip：布局方式=inline-flex；交叉轴对齐=center；最小高度=26px；内边距=0 8px。 */
+/*
+ * 画布及拓扑元素：.props-panel-shell--edge .props-chip。
+ * 弹性主轴为 row；主轴分配 normal、交叉轴对齐 center 共同约束子项位置。
+ * 依赖令牌 --text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .props-panel-shell--edge .props-chip{
   display:inline-flex;
   align-items:center;
@@ -4561,6 +5366,10 @@ header{
 }
 
 /* .props-fault-remove：宽度=auto；最小宽度=52px；最小高度=30px；内边距=0 10px。 */
+/*
+ * 故障配置界面：.props-fault-remove。
+ * 依赖令牌 --border、--blue；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-remove{
   width:auto;
   min-width:52px;
@@ -4575,6 +5384,10 @@ header{
 
 /* .props-fault-param-grid：布局方式=grid；网格列分配=1fr；元素间距=8px；内边距=0 16px 14px。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 故障配置界面：.props-fault-param-grid。
+ * 网格轨道控制子项的可用空间；列配置 1fr；未指定的轨道按网格自动布局规则计算。
+ */
 .props-fault-param-grid{
   display:grid;
   grid-template-columns:1fr;
@@ -4584,6 +5397,11 @@ header{
 
 /* .props-fault-card .props-fault-param：布局方式=grid；网格列分配=minmax(82px,0.8fr) minmax(0,1.2fr)；元素间距=8px；交叉轴对齐=center。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 故障配置界面：.props-fault-card .props-fault-param。
+ * 网格轨道控制子项的可用空间；列配置 minmax(82px,0.8fr) minmax(0,1.2fr)；未指定的轨道按网格自动布局规则计算。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-card .props-fault-param{
   display:grid;
   grid-template-columns:minmax(82px,0.8fr) minmax(0,1.2fr);
@@ -4597,6 +5415,10 @@ header{
 }
 
 /* .props-fault-param em：文字颜色=var(--text2)；字号=11px。 */
+/*
+ * 故障配置界面：.props-fault-param em。
+ * 依赖令牌 --text2；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-param em{
   /* 主题令牌：文字颜色使用 --text2，修改对应令牌会影响此处取值。 */
   color:var(--text2);
@@ -4606,6 +5428,10 @@ header{
 }
 
 /* .props-fault-param b：文字颜色=var(--text)；字号=11px；字重=600。 */
+/*
+ * 故障配置界面：.props-fault-param b。
+ * 依赖令牌 --text、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .props-fault-param b{
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
   color:var(--text);
@@ -4623,6 +5449,11 @@ header{
 }
 
 /* .props-fault-panel .props-save, .props-fault-panel .props-secondary, .props-fault-panel .props-danger：最小高度=44px；圆角=0；字号=14px；字重=600。 */
+/*
+ * 故障配置界面：.props-fault-panel .props-save, .props-fault-panel .props-secondary, .props-fault-panel .props-danger。
+ * 尺寸约束 min-height=44px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=14px 共同决定文本占用空间和换行结果。
+ */
 .props-fault-panel .props-save,
 .props-fault-panel .props-secondary,
 .props-fault-panel .props-danger{
@@ -4683,6 +5514,10 @@ header{
 }
 
 /* Status area */
+/*
+ * 工作台界面：.sbar。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .sbar{
   height:100%;
   padding:8px;
@@ -4693,6 +5528,10 @@ header{
 }
 
 /* .sbar-log, .sbar-card：边框=1px solid var(--border)；圆角=0；背景=#ffffff；阴影=none。 */
+/*
+ * 工作台界面：.sbar-log, .sbar-card。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .sbar-log,
 .sbar-card{
   /* 主题令牌：边框使用 --border，修改对应令牌会影响此处取值。 */
@@ -4711,6 +5550,10 @@ header{
 }
 
 /* .sbar-tab, .sbar-action：圆角=0；背景=#ffffff；文字颜色=var(--text2)；字号=12px。 */
+/*
+ * 工作台界面：.sbar-tab, .sbar-action。
+ * 依赖令牌 --text2；令牌取自当前元素及祖先的级联结果。
+ */
 .sbar-tab,
 .sbar-action{
   border-radius:0;
@@ -4736,6 +5579,10 @@ header{
 }
 
 /* .sbar-row：网格列分配=72px 62px 72px minmax(0,1fr)；最小高度=28px；内边距=0 10px；文字颜色=var(--text2)。 */
+/*
+ * 工作台界面：.sbar-row。
+ * 依赖令牌 --text2；令牌取自当前元素及祖先的级联结果。
+ */
 .sbar-row{
   grid-template-columns:72px 62px 72px minmax(0,1fr);
   min-height:28px;
@@ -4836,6 +5683,10 @@ header{
 }
 
 /* .modal：边框=1px solid var(--border-mid)；圆角=0；背景=#ffffff；阴影=0 18px 48px rgba(22,22,22,0.22)。 */
+/*
+ * 对话框界面：.modal。
+ * 依赖令牌 --border-mid；令牌取自当前元素及祖先的级联结果。
+ */
 .modal{
   /* 主题令牌：边框使用 --border-mid，修改对应令牌会影响此处取值。 */
   border:1px solid var(--border-mid);
@@ -4853,6 +5704,11 @@ header{
 }
 
 /* .mtitle：文字颜色=var(--text)；字号=16px；字重=600。 */
+/*
+ * 工作台界面：.mtitle。
+ * 依赖令牌 --text、--font-ui；令牌取自当前元素及祖先的级联结果。
+ * 带 !important 的声明优先于同层同来源普通声明，后续主题覆盖需同时考虑优先级。
+ */
 .mtitle{
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
   color:var(--text)!important;
@@ -5027,6 +5883,11 @@ header{
 /* #ov-ifm .fault-param-editor .props-field：最小宽度=0；布局方式=flex；主轴方向=column；元素间距=7px。 */
 /* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 故障配置界面：#ov-ifm .fault-param-editor .props-field。
+ * 弹性主轴为 column；主轴分配 normal、交叉轴对齐 normal 共同约束子项位置。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 #ov-ifm .fault-param-editor .props-field{
   min-width:0;
   display:flex;
@@ -5040,6 +5901,10 @@ header{
 }
 
 /* #ov-ifm .fault-param-editor .props-field span：文字颜色=#41556f；字号=11px；字重=700；行高=1.2。 */
+/*
+ * 故障配置界面：#ov-ifm .fault-param-editor .props-field span。
+ * 文字排版 font-size=11px，line-height=1.2 共同决定文本占用空间和换行结果。
+ */
 #ov-ifm .fault-param-editor .props-field span{
   color:#41556f;
   font-size:11px;
@@ -5048,6 +5913,10 @@ header{
 }
 
 /* #ov-ifm .fault-param-editor .props-field input：宽度=100%；高度=34px；边框=1px solid #c7d5e8；圆角=6px。 */
+/*
+ * 故障配置界面：#ov-ifm .fault-param-editor .props-field input。
+ * 依赖令牌 --font-data；令牌取自当前元素及祖先的级联结果。
+ */
 #ov-ifm .fault-param-editor .props-field input{
   width:100%;
   height:34px;
@@ -5071,6 +5940,10 @@ header{
 }
 
 /* #ov-ifm .fault-param-editor .props-help：文字颜色=#697891；字号=11px；行高=1.55。 */
+/*
+ * 故障配置界面：#ov-ifm .fault-param-editor .props-help。
+ * 文字排版 font-size=11px，line-height=1.55 共同决定文本占用空间和换行结果。
+ */
 #ov-ifm .fault-param-editor .props-help{
   margin-top:10px;
   color:#697891;
@@ -5119,6 +5992,11 @@ header{
 
     /* .gz-app：布局方式=flex；主轴方向=column；高度=auto；最小高度=100%。 */
   /* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+  /*
+   * 工作台界面：.gz-app。
+   * 弹性主轴为 column；主轴分配 normal、交叉轴对齐 normal 共同约束子项位置。
+   * 生效条件：@media (max-width:980px)。
+   */
   .gz-app{
     display:flex;
     flex-direction:column;
@@ -5139,6 +6017,11 @@ header{
   }
 
     /* .logo, .stepbar, .toolbar：宽度=100%；外边距=0。 */
+  /*
+   * 工作流导航：.logo, .stepbar, .toolbar。
+   * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+   * 生效条件：@media (max-width:980px)。
+   */
   .logo,
   .stepbar,
   .toolbar{
@@ -5205,6 +6088,12 @@ header{
 
     /* .canvas-tools：网格行范围=3；横向溢出=auto。 */
   /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
+  /*
+   * 画布及拓扑元素：.canvas-tools。
+   * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+   * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+   * 生效条件：@media (max-width:980px)。
+   */
   .canvas-tools{
     grid-row:3;
     border-left:0;
@@ -5313,6 +6202,11 @@ header .toolbar .tbtn:first-child{
 
     /* header .stepbar：网格列范围=2；高度=56px；主轴对齐=center；溢出处理=hidden。 */
   /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+  /*
+   * 工作流导航：header .stepbar。
+   * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+   * 生效条件：@media (min-width:1281px) and (max-width:1900px)。
+   */
   header .stepbar{
     grid-column:2;
     height:56px;
@@ -5339,6 +6233,11 @@ header .toolbar .tbtn:first-child{
 
     /* header .toolbar：网格列范围=3；高度=56px；最大宽度=none；背景=#ffffff。 */
   /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
+  /*
+   * 工作流导航：header .toolbar。
+   * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+   * 生效条件：@media (min-width:1281px) and (max-width:1900px)。
+   */
   header .toolbar{
     grid-column:3;
     height:56px;
@@ -5350,6 +6249,10 @@ header .toolbar .tbtn:first-child{
   }
 
     /* header .toolbar .tbtn：高度=56px；最小高度=56px；最小宽度=80px；最大宽度=116px。 */
+  /*
+   * 工作流导航：header .toolbar .tbtn。
+   * 生效条件：@media (min-width:1281px) and (max-width:1900px)。
+   */
   header .toolbar .tbtn{
     height:56px;
     min-height:56px;
@@ -5372,6 +6275,12 @@ header .toolbar .tbtn-imp-flt{
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 /* 采用固定定位并脱离普通文档流；没有建立新包含块的祖先时以视口为参照。 */
 /* 叠放层级设为 2200；比较范围受所在层叠上下文限制。 */
+/*
+ * 故障配置界面：.fault-task-loader。
+ * 弹性主轴为 row；主轴分配 center、交叉轴对齐 center 共同约束子项位置。
+ * 固定定位脱离普通流；通常以视口为参照，祖先的 transform 等属性可能改变包含块。
+ * 层级 2200 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ */
 .fault-task-loader{
   position:fixed;
   inset:0;
@@ -5385,6 +6294,10 @@ header .toolbar .tbtn-imp-flt{
 
 /* .fault-task-loader__panel：宽度=min(760px,calc(100vw - 48px))；最大高度=min(760px,calc(100vh - 48px))；布局方式=flex；主轴方向=column。 */
 /* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 故障配置界面：.fault-task-loader__panel。
+ * 弹性主轴为 column；主轴分配 normal、交叉轴对齐 normal 共同约束子项位置。
+ */
 .fault-task-loader__panel{
   width:min(760px,calc(100vw - 48px));
   max-height:min(760px,calc(100vh - 48px));
@@ -5397,6 +6310,10 @@ header .toolbar .tbtn-imp-flt{
 
 /* .fault-task-loader__head, .fault-task-loader__foot：布局方式=flex；交叉轴对齐=center；主轴对齐=space-between；元素间距=12px。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 故障配置界面：.fault-task-loader__head, .fault-task-loader__foot。
+ * 弹性主轴为 row；主轴分配 space-between、交叉轴对齐 center 共同约束子项位置。
+ */
 .fault-task-loader__head,
 .fault-task-loader__foot{
   display:flex;
@@ -5408,6 +6325,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .fault-task-loader__head span：布局方式=block；文字颜色=#1d6fbf；字号=12px；字重=700。 */
+/*
+ * 故障配置界面：.fault-task-loader__head span。
+ * 文字排版 font-size=12px 共同决定文本占用空间和换行结果。
+ */
 .fault-task-loader__head span{
   display:block;
   color:#1d6fbf;
@@ -5416,6 +6337,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .fault-task-loader__head strong：布局方式=block；文字颜色=#111827；字号=20px。 */
+/*
+ * 故障配置界面：.fault-task-loader__head strong。
+ * 文字排版 font-size=20px 共同决定文本占用空间和换行结果。
+ */
 .fault-task-loader__head strong{
   display:block;
   margin-top:4px;
@@ -5424,6 +6349,11 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .fault-task-loader__head button：宽度=36px；高度=36px；边框=1px solid #c9d7ea；背景=#fff。 */
+/*
+ * 故障配置界面：.fault-task-loader__head button。
+ * 尺寸约束 width=36px，height=36px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=24px，line-height=1 共同决定文本占用空间和换行结果。
+ */
 .fault-task-loader__head button{
   width:36px;
   height:36px;
@@ -5442,6 +6372,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .fault-task-loader__body p：外边距=0 0 16px；文字颜色=#52667a；字号=13px；行高=1.7。 */
+/*
+ * 故障配置界面：.fault-task-loader__body p。
+ * 文字排版 font-size=13px，line-height=1.7 共同决定文本占用空间和换行结果。
+ */
 .fault-task-loader__body p{
   margin:0 0 16px;
   color:#52667a;
@@ -5458,6 +6392,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .fault-task-card：最小高度=116px；内边距=16px；边框=1px solid #d6e3f3；背景=#f8fbff。 */
+/*
+ * 故障配置界面：.fault-task-card。
+ * 尺寸约束 min-height=116px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .fault-task-card{
   min-height:116px;
   padding:16px;
@@ -5475,6 +6413,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .fault-task-card b：布局方式=block；文字颜色=#111827；字号=15px。 */
+/*
+ * 故障配置界面：.fault-task-card b。
+ * 文字排版 font-size=15px 共同决定文本占用空间和换行结果。
+ */
 .fault-task-card b{
   display:block;
   margin-bottom:8px;
@@ -5483,6 +6425,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .fault-task-card span：布局方式=block；文字颜色=#52667a；字号=12px；行高=1.6。 */
+/*
+ * 故障配置界面：.fault-task-card span。
+ * 文字排版 font-size=12px，line-height=1.6 共同决定文本占用空间和换行结果。
+ */
 .fault-task-card span{
   display:block;
   color:#52667a;
@@ -5498,6 +6444,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .fault-task-loader__foot button：最小宽度=112px；高度=36px；边框=1px solid #c9d7ea；背景=#fff。 */
+/*
+ * 故障配置界面：.fault-task-loader__foot button。
+ * 尺寸约束 height=36px，min-width=112px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .fault-task-loader__foot button{
   min-width:112px;
   height:36px;
@@ -5541,6 +6491,12 @@ header .toolbar .tbtn-imp-flt{
 
     /* header：高度=104px；网格列分配=minmax(168px,var(--workbench-left-w,220px)) minmax(0,1fr)；网格行分配=52px 52px；溢出处理=hidden。 */
   /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+  /*
+   * 工作流导航：header。
+   * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+   * 依赖令牌 --workbench-left-w；令牌取自当前元素及祖先的级联结果。
+   * 生效条件：@media (min-width:1121px) and (max-width:1280px)。
+   */
   header{
     height:104px;
     /* 主题令牌：网格列分配使用 --workbench-left-w，修改对应令牌会影响此处取值。 */
@@ -5558,6 +6514,11 @@ header .toolbar .tbtn-imp-flt{
 
     /* header .stepbar：网格列范围=2；网格行范围=1；高度=52px；主轴对齐=flex-end。 */
   /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
+  /*
+   * 工作流导航：header .stepbar。
+   * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+   * 生效条件：@media (min-width:1121px) and (max-width:1280px)。
+   */
   header .stepbar{
     grid-column:2;
     grid-row:1;
@@ -5580,6 +6541,11 @@ header .toolbar .tbtn-imp-flt{
 
     /* header .toolbar：网格列范围=1 / -1；网格行范围=2；高度=52px；最大宽度=none。 */
   /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
+  /*
+   * 工作流导航：header .toolbar。
+   * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+   * 生效条件：@media (min-width:1121px) and (max-width:1280px)。
+   */
   header .toolbar{
     grid-column:1 / -1;
     grid-row:2;
@@ -5599,6 +6565,10 @@ header .toolbar .tbtn-imp-flt{
   }
 
     /* header .toolbar .tbtn：高度=52px；最小高度=52px；最小宽度=92px；最大宽度=none。 */
+  /*
+   * 工作流导航：header .toolbar .tbtn。
+   * 生效条件：@media (min-width:1121px) and (max-width:1280px)。
+   */
   header .toolbar .tbtn{
     height:52px;
     min-height:52px;
@@ -5653,6 +6623,12 @@ header .toolbar .tbtn-imp-flt{
     /* header：高度=56px；最小高度=56px；网格列分配=minmax(168px,var(--workbench-left-w,192px)) minmax(0,1fr) auto；网格行分配=56px。 */
   /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
   /* 纵向溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+  /*
+   * 工作流导航：header。
+   * 溢出处理 auto/hidden 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+   * 依赖令牌 --workbench-left-w；令牌取自当前元素及祖先的级联结果。
+   * 生效条件：@media (max-width:1280px)。
+   */
   header{
     height:56px;
     min-height:56px;
@@ -5664,6 +6640,10 @@ header .toolbar .tbtn-imp-flt{
   }
 
     /* header .logo, header .stepbar, header .toolbar：宽度=auto；外边距=0；高度=56px；最小高度=56px。 */
+  /*
+   * 工作流导航：header .logo, header .stepbar, header .toolbar。
+   * 生效条件：@media (max-width:1280px)。
+   */
   header .logo,
   header .stepbar,
   header .toolbar{
@@ -5682,6 +6662,11 @@ header .toolbar .tbtn-imp-flt{
     /* header .stepbar：网格列范围=2；网格行范围=1；主轴对齐=flex-start；横向溢出=auto。 */
   /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
   /* 纵向溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+  /*
+   * 工作流导航：header .stepbar。
+   * 溢出处理 auto/hidden 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+   * 生效条件：@media (max-width:1280px)。
+   */
   header .stepbar{
     grid-column:2;
     grid-row:1;
@@ -5696,6 +6681,12 @@ header .toolbar .tbtn-imp-flt{
   /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
   /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
   /* 纵向溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+  /*
+   * 工作流导航：header .toolbar。
+   * 弹性主轴为 row；主轴分配 normal、交叉轴对齐 normal 共同约束子项位置。
+   * 溢出处理 auto/hidden 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+   * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+   */
   header .toolbar{
     display:flex;
     grid-column:3;
@@ -5718,6 +6709,10 @@ header .toolbar .tbtn-imp-flt{
 
 /* .fault-tag-param-actions：布局方式=flex；交叉轴对齐=center；主轴对齐=space-between；元素间距=10px。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 故障配置界面：.fault-tag-param-actions。
+ * 弹性主轴为 row；主轴分配 space-between、交叉轴对齐 center 共同约束子项位置。
+ */
 .fault-tag-param-actions{
   display:flex;
   align-items:center;
@@ -5738,6 +6733,11 @@ header .toolbar .tbtn-imp-flt{
 /* .fault-tag-param-actions div：布局方式=flex；交叉轴对齐=center；换行规则=nowrap；元素间距=8px。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 故障配置界面：.fault-tag-param-actions div。
+ * 弹性主轴为 row；主轴分配 normal、交叉轴对齐 center 共同约束子项位置。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ */
 .fault-tag-param-actions div{
   display:flex;
   align-items:center;
@@ -5748,6 +6748,10 @@ header .toolbar .tbtn-imp-flt{
 
 /* .fault-tag-param-actions button：高度=32px；最小宽度=72px；内边距=0 12px；圆角=0。 */
 /* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
+/*
+ * 故障配置界面：.fault-tag-param-actions button。
+ * 文本保持单行，长标签的处理依赖可用宽度和 overflow 配置。
+ */
 .fault-tag-param-actions button{
   height:32px;
   min-width:72px;
@@ -5760,6 +6764,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .fault-tag-param-actions button:disabled：背景=#f4f7fb；文字颜色=#94a3b8；指针样式=not-allowed。 */
+/*
+ * 故障配置界面：.fault-tag-param-actions button:disabled。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .fault-tag-param-actions button:disabled{
   border-color:#d8e1ed;
   background:#f4f7fb;
@@ -5780,6 +6788,12 @@ header .toolbar .tbtn-imp-flt{
 /* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
 /* 采用固定定位并脱离普通文档流；没有建立新包含块的祖先时以视口为参照。 */
 /* 叠放层级设为 90；比较范围受所在层叠上下文限制。 */
+/*
+ * 故障配置界面：.target-fault-dialog。
+ * 弹性主轴为 column；主轴分配 normal、交叉轴对齐 normal 共同约束子项位置。
+ * 固定定位脱离普通流；通常以视口为参照，祖先的 transform 等属性可能改变包含块。
+ * 层级 90 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ */
 .target-fault-dialog{
   position:fixed;
   /* 主题令牌：右侧偏移使用 --workbench-right-w，修改对应令牌会影响此处取值。 */
@@ -5799,6 +6813,11 @@ header .toolbar .tbtn-imp-flt{
 
 /* .target-fault-dialog__head：布局方式=flex；交叉轴对齐=flex-start；主轴对齐=space-between；元素间距=16px。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 故障配置界面：.target-fault-dialog__head。
+ * 弹性主轴为 row；主轴分配 space-between、交叉轴对齐 flex-start 共同约束子项位置。
+ * 依赖令牌 --line；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-dialog__head{
   display:flex;
   align-items:flex-start;
@@ -5810,6 +6829,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-dialog__head small：布局方式=block；文字颜色=var(--blue)；字号=12px；字重=700。 */
+/*
+ * 故障配置界面：.target-fault-dialog__head small。
+ * 依赖令牌 --blue；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-dialog__head small{
   display:block;
   margin-bottom:4px;
@@ -5820,6 +6843,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-dialog__head strong：布局方式=block；文字颜色=var(--text)；字号=18px；行高=1.3。 */
+/*
+ * 故障配置界面：.target-fault-dialog__head strong。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-dialog__head strong{
   display:block;
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
@@ -5829,6 +6856,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-dialog__head p：外边距=6px 0 0；文字颜色=var(--muted)；字号=12px；行高=1.5。 */
+/*
+ * 故障配置界面：.target-fault-dialog__head p。
+ * 依赖令牌 --muted；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-dialog__head p{
   margin:6px 0 0;
   /* 主题令牌：文字颜色使用 --muted，修改对应令牌会影响此处取值。 */
@@ -5838,6 +6869,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-dialog__head button：宽度=34px；高度=34px；弹性空间分配=0 0 auto；边框=1px solid var(--line-strong)。 */
+/*
+ * 故障配置界面：.target-fault-dialog__head button。
+ * 依赖令牌 --line-strong、--text；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-dialog__head button{
   width:34px;
   height:34px;
@@ -5854,6 +6889,11 @@ header .toolbar .tbtn-imp-flt{
 /* .target-fault-dialog__body：布局方式=grid；元素间距=10px；溢出处理=auto；内边距=14px 20px 20px。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 /* 内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
+/*
+ * 故障配置界面：.target-fault-dialog__body。
+ * 网格轨道控制子项的可用空间；未指定的轨道按网格自动布局规则计算。
+ * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+ */
 .target-fault-dialog__body{
   display:grid;
   gap:10px;
@@ -5863,6 +6903,11 @@ header .toolbar .tbtn-imp-flt{
 
 /* .target-fault-choice：布局方式=grid；元素间距=5px；内边距=14px；边框=1px solid var(--line-strong)。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 故障配置界面：.target-fault-choice。
+ * 网格轨道控制子项的可用空间；未指定的轨道按网格自动布局规则计算。
+ * 依赖令牌 --line-strong、--text；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-choice{
   display:grid;
   gap:5px;
@@ -5893,6 +6938,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-choice.is-injected, .target-fault-choice:disabled：背景=#fff7f7；文字颜色=#7f1d1d；指针样式=not-allowed。 */
+/*
+ * 故障配置界面：.target-fault-choice.is-injected, .target-fault-choice:disabled。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .target-fault-choice.is-injected,
 .target-fault-choice:disabled{
   border-color:#f1c7c7;
@@ -5902,6 +6951,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-choice span：布局方式=block；文字颜色=var(--text)；字号=15px；字重=700。 */
+/*
+ * 故障配置界面：.target-fault-choice span。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-choice span{
   display:block;
   /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
@@ -5928,6 +6981,11 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-choice em：宽度=max-content；内边距=2px 8px；圆角=999px；背景=#ffe5e5。 */
+/*
+ * 故障配置界面：.target-fault-choice em。
+ * 尺寸约束 width=max-content；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=11px 共同决定文本占用空间和换行结果。
+ */
 .target-fault-choice em{
   justify-self:start;
   width:max-content;
@@ -5941,6 +6999,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-empty：内边距=22px；边框=1px dashed var(--line-strong)；背景=#f8fafc；文字颜色=var(--muted)。 */
+/*
+ * 故障配置界面：.target-fault-empty。
+ * 依赖令牌 --line-strong、--muted；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-empty{
   padding:22px;
   /* 主题令牌：边框使用 --line-strong，修改对应令牌会影响此处取值。 */
@@ -5953,6 +7015,11 @@ header .toolbar .tbtn-imp-flt{
 
 /* .target-fault-parameters：布局方式=grid；元素间距=12px；内边距=14px；边框=1px solid var(--blue)。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 故障配置界面：.target-fault-parameters。
+ * 网格轨道控制子项的可用空间；未指定的轨道按网格自动布局规则计算。
+ * 依赖令牌 --blue；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-parameters{
   display:grid;
   gap:12px;
@@ -6003,6 +7070,11 @@ header .toolbar .tbtn-imp-flt{
 
 /* .target-fault-param-row：布局方式=grid；元素间距=6px；文字颜色=var(--text)；字号=12px。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/*
+ * 故障配置界面：.target-fault-param-row。
+ * 网格轨道控制子项的可用空间；未指定的轨道按网格自动布局规则计算。
+ * 依赖令牌 --text；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-param-row{
   display:grid;
   gap:6px;
@@ -6013,6 +7085,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-param-row input：最小高度=36px；内边距=0 10px；边框=1px solid var(--line-strong)；背景=#f8fafc。 */
+/*
+ * 故障配置界面：.target-fault-param-row input。
+ * 依赖令牌 --line-strong、--text、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-param-row input{
   min-height:36px;
   padding:0 10px;
@@ -6035,6 +7111,11 @@ header .toolbar .tbtn-imp-flt{
 
 /* .target-fault-vector-items label：布局方式=flex；交叉轴对齐=center；元素间距=4px；内边距=5px 7px。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 故障配置界面：.target-fault-vector-items label。
+ * 弹性主轴为 row；主轴分配 normal、交叉轴对齐 center 共同约束子项位置。
+ * 依赖令牌 --line-strong、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-vector-items label{
   display:flex;
   align-items:center;
@@ -6066,6 +7147,12 @@ header .toolbar .tbtn-imp-flt{
 /* .target-fault-param-row .fault-param-dropdown summary：布局方式=flex；交叉轴对齐=center；主轴对齐=space-between；元素间距=10px。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 /* 尺寸计算包含内边距和边框，使声明的宽高对应元素边框盒。 */
+/*
+ * 故障配置界面：.target-fault-param-row .fault-param-dropdown summary。
+ * 弹性主轴为 row；主轴分配 space-between、交叉轴对齐 center 共同约束子项位置。
+ * 声明宽高包含内边距与边框；调整边框厚度时不会额外扩大声明的外框尺寸。
+ * 依赖令牌 --line-strong、--text、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-param-row .fault-param-dropdown summary{
   box-sizing:border-box;
   display:flex;
@@ -6095,6 +7182,12 @@ header .toolbar .tbtn-imp-flt{
 /* 内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 90；比较范围受所在层叠上下文限制。 */
+/*
+ * 故障配置界面：.target-fault-param-row .fault-param-dropdown__menu。
+ * 网格轨道控制子项的可用空间；未指定的轨道按网格自动布局规则计算。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+ */
 .target-fault-param-row .fault-param-dropdown__menu{
   position:absolute;
   left:0;
@@ -6111,6 +7204,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-param-row .fault-param-dropdown__menu button：最小高度=34px；边框=0；背景=#fff；文字颜色=var(--text)。 */
+/*
+ * 故障配置界面：.target-fault-param-row .fault-param-dropdown__menu button。
+ * 依赖令牌 --text、--font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-param-row .fault-param-dropdown__menu button{
   min-height:34px;
   border:0;
@@ -6134,6 +7231,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-param-empty：网格列范围=1/-1；内边距=12px；边框=1px dashed var(--line-strong)；文字颜色=var(--muted)。 */
+/*
+ * 故障配置界面：.target-fault-param-empty。
+ * 依赖令牌 --line-strong、--muted；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-param-empty{
   grid-column:1/-1;
   padding:12px;
@@ -6154,6 +7255,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .target-fault-parameters__actions button：最小高度=36px；内边距=0 14px；边框=1px solid var(--line-strong)；背景=#fff。 */
+/*
+ * 故障配置界面：.target-fault-parameters__actions button。
+ * 依赖令牌 --line-strong、--text；令牌取自当前元素及祖先的级联结果。
+ */
 .target-fault-parameters__actions button{
   min-height:36px;
   padding:0 14px;
@@ -6246,6 +7351,11 @@ header .toolbar .tbtn-imp-flt{
 /* .left-panel-control：定位方式=absolute；顶部偏移=280px；右侧偏移=-26px；叠放顺序=80。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 80；比较范围受所在层叠上下文限制。 */
+/*
+ * 工作台界面：.left-panel-control。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 层级 80 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ */
 .left-panel-control{
   position:absolute;
   top:280px;
@@ -6254,6 +7364,11 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .left-panel-toggle：布局方式=inline-flex；交叉轴对齐=center；主轴对齐=center；宽度=18px。 */
+/*
+ * 工作台界面：.left-panel-toggle。
+ * 弹性主轴为 row；主轴分配 center、交叉轴对齐 center 共同约束子项位置。
+ * 依赖令牌 --border-mid、--text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .left-panel-toggle{
   display:inline-flex;
   align-items:center;
@@ -6276,6 +7391,11 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .left-panel-toggle:hover：背景=var(--blue-bg)；文字颜色=var(--blue)；透明度=1。 */
+/*
+ * 工作台界面：.left-panel-toggle:hover。
+ * 依赖令牌 --blue、--blue-bg；令牌取自当前元素及祖先的级联结果。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .left-panel-toggle:hover{
   /* 主题令牌：border-color使用 --blue，修改对应令牌会影响此处取值。 */
   border-color:var(--blue);
@@ -6327,6 +7447,11 @@ header .toolbar .tbtn-imp-flt{
 /* .gz-app.is-left-panel-collapsed .workbench-main .lpanel：定位方式=absolute；叠放顺序=70；宽度=0；溢出处理=visible。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 70；比较范围受所在层叠上下文限制。 */
+/*
+ * 组件面板：.gz-app.is-left-panel-collapsed .workbench-main .lpanel。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 层级 70 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ */
 .gz-app.is-left-panel-collapsed .workbench-main .lpanel{
   position:absolute;
   inset:0 auto 0 0;
@@ -6386,6 +7511,11 @@ header .toolbar .tbtn-imp-flt{
 /* Right inspector uses the same edge control and leaves its space to the
    canvas and status area while collapsed. */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 属性面板：.workbench-main .right-inspector-shell。
+ * 相对定位保留原布局位置，同时为绝对定位后代提供定位参照。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .workbench-main .right-inspector-shell{
   position:relative;
   grid-column:5;
@@ -6404,6 +7534,11 @@ header .toolbar .tbtn-imp-flt{
 /* .right-panel-control：定位方式=absolute；顶部偏移=280px；左侧偏移=-26px；叠放顺序=80。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 80；比较范围受所在层叠上下文限制。 */
+/*
+ * 工作台界面：.right-panel-control。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 层级 80 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ */
 .right-panel-control{
   position:absolute;
   top:280px;
@@ -6412,6 +7547,11 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .right-panel-toggle：布局方式=inline-flex；交叉轴对齐=center；主轴对齐=center；宽度=18px。 */
+/*
+ * 工作台界面：.right-panel-toggle。
+ * 弹性主轴为 row；主轴分配 center、交叉轴对齐 center 共同约束子项位置。
+ * 依赖令牌 --border-mid、--text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .right-panel-toggle{
   display:inline-flex;
   align-items:center;
@@ -6434,6 +7574,11 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .right-panel-toggle:hover：背景=var(--blue-bg)；文字颜色=var(--blue)；透明度=1。 */
+/*
+ * 工作台界面：.right-panel-toggle:hover。
+ * 依赖令牌 --blue、--blue-bg；令牌取自当前元素及祖先的级联结果。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .right-panel-toggle:hover{
   /* 主题令牌：border-color使用 --blue，修改对应令牌会影响此处取值。 */
   border-color:var(--blue);
@@ -6473,6 +7618,11 @@ header .toolbar .tbtn-imp-flt{
 /* .gz-app.is-right-panel-collapsed .workbench-main .right-inspector-shell：定位方式=absolute；叠放顺序=70；宽度=0。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 70；比较范围受所在层叠上下文限制。 */
+/*
+ * 属性面板：.gz-app.is-right-panel-collapsed .workbench-main .right-inspector-shell。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 层级 70 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ */
 .gz-app.is-right-panel-collapsed .workbench-main .right-inspector-shell{
   position:absolute;
   inset:0 0 0 auto;
@@ -6518,6 +7668,11 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* Canvas chrome and status area controls mirror the side-panel behavior. */
+/*
+ * 画布及拓扑元素：.canvas-top-toggle, .status-bar-toggle。
+ * 弹性主轴为 row；主轴分配 center、交叉轴对齐 center 共同约束子项位置。
+ * 依赖令牌 --border-mid、--text2、--font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-top-toggle,
 .status-bar-toggle{
   display:inline-flex;
@@ -6541,6 +7696,11 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .canvas-top-toggle:hover, .status-bar-toggle:hover：背景=var(--blue-bg)；文字颜色=var(--blue)；透明度=1。 */
+/*
+ * 画布及拓扑元素：.canvas-top-toggle:hover, .status-bar-toggle:hover。
+ * 依赖令牌 --blue、--blue-bg；令牌取自当前元素及祖先的级联结果。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .canvas-top-toggle:hover,
 .status-bar-toggle:hover{
   /* 主题令牌：border-color使用 --blue，修改对应令牌会影响此处取值。 */
@@ -6564,6 +7724,12 @@ header .toolbar .tbtn-imp-flt{
 /* .canvas-top-toggle：定位方式=absolute；顶部偏移=126px；左侧偏移=50%；叠放顺序=30。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 30；比较范围受所在层叠上下文限制。 */
+/*
+ * 画布及拓扑元素：.canvas-top-toggle。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 层级 30 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ */
 .canvas-top-toggle{
   position:absolute;
   top:126px;
@@ -6573,6 +7739,11 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .canvas-top-toggle__icon, .status-bar-toggle__icon：布局方式=block；宽度=0；高度=0；字号=0。 */
+/*
+ * 画布及拓扑元素：.canvas-top-toggle__icon, .status-bar-toggle__icon。
+ * 尺寸约束 width=0，height=0；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=0 共同决定文本占用空间和换行结果。
+ */
 .canvas-top-toggle__icon,
 .status-bar-toggle__icon{
   display:block;
@@ -6621,6 +7792,11 @@ header .toolbar .tbtn-imp-flt{
 /* .workbench-main .status-bar-shell：定位方式=relative；网格列范围=3；网格行范围=3；最小宽度=0。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 /* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
+/*
+ * 状态及日志区域：.workbench-main .status-bar-shell。
+ * 相对定位保留原布局位置，同时为绝对定位后代提供定位参照。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .workbench-main .status-bar-shell{
   position:relative;
   grid-column:3;
@@ -6640,6 +7816,12 @@ header .toolbar .tbtn-imp-flt{
 /* .status-bar-control：定位方式=absolute；顶部偏移=-34px；左侧偏移=50%；叠放顺序=80。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 80；比较范围受所在层叠上下文限制。 */
+/*
+ * 状态及日志区域：.status-bar-control。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 层级 80 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ */
 .status-bar-control{
   position:absolute;
   top:-34px;
@@ -6691,6 +7873,11 @@ header .toolbar .tbtn-imp-flt{
 /* .gz-app.is-status-bar-collapsed .workbench-main .status-bar-shell：定位方式=absolute；叠放顺序=70；宽度=100%；高度=0。 */
 /* 采用绝对定位并脱离普通文档流；偏移量以最近的定位祖先为参照。 */
 /* 叠放层级设为 70；比较范围受所在层叠上下文限制。 */
+/*
+ * 状态及日志区域：.gz-app.is-status-bar-collapsed .workbench-main .status-bar-shell。
+ * 绝对定位脱离普通流；偏移参照其包含块，普通流中的相邻元素不会为它预留空间。
+ * 层级 70 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ */
 .gz-app.is-status-bar-collapsed .workbench-main .status-bar-shell{
   position:absolute;
   inset:auto 0 0 0;
@@ -6716,6 +7903,11 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .canvas-floating-toggle：布局方式=inline-flex；交叉轴对齐=center；主轴对齐=center；宽度=40px。 */
+/*
+ * 画布及拓扑元素：.canvas-floating-toggle。
+ * 弹性主轴为 row；主轴分配 center、交叉轴对齐 center 共同约束子项位置。
+ * 依赖令牌 --border-mid、--blue；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-floating-toggle{
   display:inline-flex;
   align-items:center;
@@ -6755,6 +7947,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .canvas-floating-content：布局方式=none；主轴方向=column；交叉轴对齐=flex-end；元素间距=8px。 */
+/*
+ * 画布及拓扑元素：.canvas-floating-content。
+ * 不生成布局盒；隐藏期间元素不占据普通流空间。
+ */
 .canvas-floating-content{
   display:none;
   flex-direction:column;
@@ -6779,6 +7975,11 @@ header .toolbar .tbtn-imp-flt{
 /* .sbar-log-scroll：弹性空间分配=1 1 auto；最小高度=0；溢出处理=auto。 */
 /* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
 /* 内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
+/*
+ * 状态及日志区域：.sbar-log-scroll。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+ */
 .sbar-log-scroll{
   flex:1 1 auto;
   min-height:0;
@@ -6808,6 +8009,10 @@ header .toolbar .tbtn-imp-flt{
 
 /* .sbar-card：高度=auto；最大高度=none；最小高度=0；内边距=4px 8px。 */
 /* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
+/*
+ * 工作台界面：.sbar-card。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .sbar-card{
   height:auto;
   max-height:none;
@@ -6819,6 +8024,11 @@ header .toolbar .tbtn-imp-flt{
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 /* 纵向溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/*
+ * 画布及拓扑元素：.canvas-tabs, .canvas-tools。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 溢出处理 auto/hidden 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+ */
 .canvas-tabs,
 .canvas-tools{
   min-width:0;
@@ -6851,6 +8061,10 @@ header .toolbar .tbtn-imp-flt{
 }
 
 /* .canvas-wrap.is-compact-toolbar:not([data-view="dmatrix"]) .canvas-tools：网格列范围=1；网格行范围=3。 */
+/*
+ * 诊断与知识图谱界面：.canvas-wrap.is-compact-toolbar:not([data-view="dmatrix"]) .canvas-tools。
+ * 依赖令牌 --border；令牌取自当前元素及祖先的级联结果。
+ */
 .canvas-wrap.is-compact-toolbar:not([data-view="dmatrix"]) .canvas-tools{
   grid-column:1;
   grid-row:3;
@@ -6861,6 +8075,10 @@ header .toolbar .tbtn-imp-flt{
 
 /* .canvas-wrap.is-compact-toolbar .canvas-sim-dock .simbar：高度=auto；最小高度=0；换行规则=wrap；溢出处理=visible。 */
 /* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap.is-compact-toolbar .canvas-sim-dock .simbar。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .canvas-wrap.is-compact-toolbar .canvas-sim-dock .simbar{
   height:auto;
   min-height:0;
@@ -6878,6 +8096,11 @@ header .toolbar .tbtn-imp-flt{
 /* .canvas-wrap.is-compact-toolbar .canvas-sim-dock .simbar-params：弹性空间分配=1 1 440px；最小宽度=0；高度=46px；横向溢出=auto。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap.is-compact-toolbar .canvas-sim-dock .simbar-params。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+ */
 .canvas-wrap.is-compact-toolbar .canvas-sim-dock .simbar-params{
   flex:1 1 440px;
   min-width:0;
@@ -6888,6 +8111,10 @@ header .toolbar .tbtn-imp-flt{
 
 /* .canvas-wrap.is-compact-toolbar .canvas-sim-dock .simbar-btns：弹性空间分配=1 1 100%；宽度=100%；高度=46px；横向溢出=auto。 */
 /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
+/*
+ * 画布及拓扑元素：.canvas-wrap.is-compact-toolbar .canvas-sim-dock .simbar-btns。
+ * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+ */
 .canvas-wrap.is-compact-toolbar .canvas-sim-dock .simbar-btns{
   flex:1 1 100%;
   width:100%;

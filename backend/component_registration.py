@@ -56,6 +56,12 @@ ALLOWED_AST_NODES = {
 # 返回路径：value。
 # 分支条件：not isinstance(value, str) or not IDENTIFIER_PATTERN.fullmatch(value)；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Validate identifier.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the value value.
+# Delegates to IDENTIFIER_PATTERN.fullmatch, SimulationBackendError.
+# Raises SimulationBackendError('INVALID_SCHEMA', field, 'must be a Python identifier').
 def _validate_identifier(value, field):
     if not isinstance(value, str) or not IDENTIFIER_PATTERN.fullmatch(value):
         raise SimulationBackendError("INVALID_SCHEMA", field, "must be a Python identifier")
@@ -69,6 +75,15 @@ def _validate_identifier(value, field):
 # 分支条件：not isinstance(value, list) or len(value) > MAX_COMPONENT_PORTS；满足时执行对应分支。
 # 分支条件：name in names；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Validate port names.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the names value.
+# Updates member state: names.
+# Delegates to SimulationBackendError, ensure_mapping, _validate_identifier.
+# Delegates to item.get, names.append.
+# Raises SimulationBackendError('INVALID_SCHEMA', field, f'must contain at most {MAX_COMPONENT_PORTS} ports').
+# Raises SimulationBackendError('INVALID_SCHEMA', f'{field}[{index}].varName', 'port variable names must be unique').
 def _validate_port_names(value, field):
     if not isinstance(value, list) or len(value) > MAX_COMPONENT_PORTS:
         raise SimulationBackendError("INVALID_SCHEMA", field, f"must contain at most {MAX_COMPONENT_PORTS} ports")
@@ -95,6 +110,14 @@ def _validate_port_names(value, field):
 # 分支条件：not isinstance(value, list) or len(value) > MAX_COMPONENT_PORTS；满足时执行对应分支。
 # 分支条件：name in result；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Validate parameters.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the result value.
+# Updates member state: spec[], result[].
+# Delegates to SimulationBackendError, ensure_mapping, _validate_identifier.
+# Delegates to item.get, ensure_number, spec.get.
+# Raises SimulationBackendError('INVALID_SCHEMA', 'parameters', f'must contain at most {MAX_COMPONENT_PORTS} parameters').
+# Raises SimulationBackendError('INVALID_SCHEMA', f'parameters[{index}].key', 'parameter names must be unique').
 def _validate_parameters(value):
     if not isinstance(value, list) or len(value) > MAX_COMPONENT_PORTS:
         raise SimulationBackendError("INVALID_SCHEMA", "parameters", f"must contain at most {MAX_COMPONENT_PORTS} parameters")
@@ -133,6 +156,14 @@ def _validate_parameters(value):
 # 分支条件：len(functions) != 1 or functions[0].name != entry_function or len(tree.body) != 1；满足时执行对应分支。
 # 分支条件：function.decorator_list or function.args.vararg or function.args.kwarg or function.args.kwonlyargs；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Validate safe source.
+# Input source: Source supplied by the caller.
+# Input entry_function: Entry function supplied by the caller.
+# Input allowed_arguments: Allowed arguments supplied by the caller.
+# Delegates to ast.parse, SimulationBackendError, ast.walk.
+# Delegates to type.
+# Raises SimulationBackendError('COMPONENT_SOURCE_INVALID', 'source', f'syntax error on line {exc.lineno}: {exc.msg}').
+# Raises SimulationBackendError('COMPONENT_SOURCE_NOT_ALLOWED', 'source', 'source must contain exactly one entry function and no .
 def _validate_safe_source(source, entry_function, allowed_arguments):
     try:
         tree = ast.parse(source, mode="exec")
@@ -172,6 +203,13 @@ class ComponentRegistrar:
     # 返回路径：cls(modules_dir=modules_dir, manifest_path=manifest_path, import_package=package_name)。
     # 分支条件：not init_path.exists()；满足时执行对应分支。
     # 分支条件：not manifest_path.exists()；满足时执行对应分支。
+    # Coordinate for persistent storage.
+    # Input data_dir: Data dir supplied by the caller. Defaults to None.
+    # Return case: the result of cls.
+    # Updates member state: sys.modules.
+    # Delegates to Path, os.environ.get, modules_dir.mkdir.
+    # Delegates to init_path.exists, init_path.write_text, manifest_path.exists.
+    # Delegates to cls._atomic_write, json.dumps, sys.path.insert.
     @classmethod
     def for_persistent_storage(cls, data_dir=None):
         """Create the registrar backed by data outside the deployed backend package.
@@ -211,6 +249,12 @@ class ComponentRegistrar:
     # 参数 manifest_path：manifest路径；默认 None。
     # 参数 import_package：导入包；默认 'backend.builtin_modules'。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate init.
+    # Input modules_dir: Modules dir supplied by the caller. Defaults to None.
+    # Input manifest_path: Manifest path supplied by the caller. Defaults to None.
+    # Input import_package: Import package supplied by the caller. Defaults to 'backend.builtin_modules'.
+    # Updates member state: self.modules_dir, self.manifest_path, self.import_package.
+    # Delegates to Path.
     def __init__(self, modules_dir=None, manifest_path=None, import_package="backend.builtin_modules"):
         default_dir = Path(__file__).parent / "builtin_modules"
         # 实例状态 self.modules_dir：模块集合dir。
@@ -227,6 +271,11 @@ class ComponentRegistrar:
     # 参数 path：路径。
     # 参数 text：文本。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate atomic write.
+    # Input path: Path supplied by the caller.
+    # Input text: Text supplied by the caller.
+    # Delegates to path.parent.mkdir, tempfile.mkstemp, os.fdopen.
+    # Delegates to handle.write, os.replace, os.unlink.
     @staticmethod
     def _atomic_write(path, text):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -248,6 +297,15 @@ class ComponentRegistrar:
     # 分支条件：not isinstance(module_id, str) or not MODULE_ID_PATTERN.fullmatch(module_id)；满足时执行对应分支。
     # 分支条件：not isinstance(source, str) or not source.strip()；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Register .
+    # Input payload: Incoming request data to validate and process.
+    # Return case: the module record value.
+    # Updates member state: data[].
+    # Delegates to ensure_mapping, payload.get, MODULE_ID_PATTERN.fullmatch.
+    # Delegates to SimulationBackendError, _validate_identifier, source.strip.
+    # Delegates to source.encode, _validate_port_names, _validate_parameters.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'moduleId', 'must match custom_[a-z][a-z0-9_]{2,63}').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'source', 'source is required').
     def register(self, payload):
         ensure_mapping(payload, "request")
         module_id = payload.get("moduleId")
@@ -316,6 +374,16 @@ class ComponentRegistrar:
     # 分支条件：not isinstance(module_id, str) or not MODULE_ID_PATTERN.fullmatch(module_id)；满足时执行对应分支。
     # 分支条件：payload.get('moduleId') != module_id；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Update .
+    # Input module_id: Stable identifier for module.
+    # Input payload: Incoming request data to validate and process.
+    # Return case: the module record value.
+    # Updates member state: modules[], sys.modules.
+    # Delegates to ensure_mapping, MODULE_ID_PATTERN.fullmatch, SimulationBackendError.
+    # Delegates to payload.get, _validate_identifier, source.strip.
+    # Delegates to source.encode, _validate_port_names, _validate_parameters.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'moduleId', 'must match custom_[a-z][a-z0-9_]{2,63}').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'moduleId', 'must match the component id in the request path').
     def update(self, module_id, payload):
         """Atomically replace an existing user component while preserving its id."""
         ensure_mapping(payload, "request")
@@ -394,6 +462,16 @@ class ComponentRegistrar:
     # 分支条件：not isinstance(legacy_modules, list)；满足时执行对应分支。
     # 分支条件：not isinstance(destination_modules, list)；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate migrate legacy components.
+    # Input legacy_modules_dir: Legacy modules dir supplied by the caller.
+    # Return case: the migrated value.
+    # Updates member state: record[], destination_modules, known_ids.
+    # Updates member state: migrated.
+    # Delegates to Path, json.loads, legacy_manifest_path.read_text.
+    # Delegates to legacy_data.get, SimulationBackendError, MODULE_ID_PATTERN.fullmatch.
+    # Delegates to item.get, self.manifest_path.read_text, destination_data.get.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'legacyManifest.modules', 'manifest modules must be an array').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'manifest.modules', 'manifest modules must be an array').
     def migrate_legacy_components(self, legacy_modules_dir):
         """Copy previously registered ``custom_*`` modules into persistent storage.
 
@@ -440,6 +518,15 @@ class ComponentRegistrar:
     # 分支条件：not isinstance(module_id, str) or not MODULE_ID_PATTERN.fullmatch(module_id)；满足时执行对应分支。
     # 分支条件：not isinstance(modules, list)；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate unregister.
+    # Input module_id: Stable identifier for module.
+    # Return case: matching[0].
+    # Updates member state: data[], sys.modules.
+    # Delegates to MODULE_ID_PATTERN.fullmatch, SimulationBackendError, self.manifest_path.read_text.
+    # Delegates to json.loads, data.get, item.get.
+    # Delegates to module_path.exists, module_path.read_text, self._atomic_write.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'moduleId', 'must match custom_[a-z][a-z0-9_]{2,63}').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'manifest', 'backend manifest modules must be an array').
     def unregister(self, module_id):
         if not isinstance(module_id, str) or not MODULE_ID_PATTERN.fullmatch(module_id):
             raise SimulationBackendError("INVALID_SCHEMA", "moduleId", "must match custom_[a-z][a-z0-9_]{2,63}")
@@ -474,6 +561,15 @@ class ComponentRegistrar:
     # 分支条件：not isinstance(module_ids, list) or not module_ids or len(module_ids) > MAX_COMPONENT_PORTS；满足时执行对应分支。
     # 分支条件：len(set(module_ids)) != len(module_ids)；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate unregister many.
+    # Input module_ids: Stable identifiers for module.
+    # Return case: the collection built from the matching entries.
+    # Updates member state: sources[], data[], sys.modules.
+    # Delegates to SimulationBackendError, MODULE_ID_PATTERN.fullmatch, self.manifest_path.read_text.
+    # Delegates to json.loads, data.get, item.get.
+    # Delegates to source_paths.items, path.exists, path.read_text.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'moduleIds', f'must contain from 1 to {MAX_COMPONENT_PORTS} module ids').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'moduleIds', 'module ids must be unique').
     def unregister_many(self, module_ids):
         if not isinstance(module_ids, list) or not module_ids or len(module_ids) > MAX_COMPONENT_PORTS:
             raise SimulationBackendError("INVALID_SCHEMA", "moduleIds", f"must contain from 1 to {MAX_COMPONENT_PORTS} module ids")
@@ -519,6 +615,9 @@ class ComponentRegistrar:
 
 # main（_main）。
 # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+# Coordinate main.
+# Delegates to argparse.ArgumentParser, parser.add_argument, parser.parse_args.
+# Delegates to ComponentRegistrar.for_persistent_storage, print, json.dumps.
 def _main():
     parser = argparse.ArgumentParser(description="Migrate legacy custom simulation components into persistent storage.")
     parser.add_argument("--legacy-modules-dir", required=True, help="legacy backend/builtin_modules directory")

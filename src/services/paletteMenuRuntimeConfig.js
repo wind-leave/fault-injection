@@ -15,6 +15,13 @@ export const PALETTE_MENU_CONFIG_URL = `${import.meta.env?.BASE_URL ?? './'}conf
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 function validatePaletteMenuConfiguration(document) {
+  /**
+   * Validate palette menu configuration.
+   * Return case: the document value.
+   * Delegates to sections.forEach.
+   * Throws new Error('配置必须是包含 simulation 或 electrical 的对象').
+   * Throws new Error(`${group}：只支持 simulation 和 electrical 菜单数组`).
+   */
   if (!document || typeof document !== 'object' || Array.isArray(document)) {
     throw new Error('配置必须是包含 simulation 或 electrical 的对象');
   }
@@ -26,6 +33,15 @@ function validatePaletteMenuConfiguration(document) {
 
     const ids = new Set();
     sections.forEach((section, index) => {
+      /**
+       * Callback for sections.forEach within validatePaletteMenuConfiguration.
+       * @param section Section supplied by the caller.
+       * @param index Zero-based position in the current sequence.
+       * Updates member state: ids.
+       * Delegates to section[].trim, ids.has, ids.add.
+       * Throws new Error(`${path}：菜单项只支持 id、label、icon 和 defaultOpen`).
+       * Throws new Error(`${path}.${key}：必须是非空字符串`).
+       */
       const path = `${group}[${index}]`;
       if (!section || typeof section !== 'object' || Array.isArray(section)
         || Object.keys(section).some((key) => !['id', 'label', 'icon', 'defaultOpen'].includes(key))) {
@@ -61,11 +77,24 @@ export async function loadPaletteMenuRuntimeConfig({
   url = PALETTE_MENU_CONFIG_URL,
   timeoutMs = 5000
 } = {}) {
+  /**
+   * Load palette menu runtime config.
+   * Return case: an object with sections, error.
+   * Delegates to Promise.race, clearTimeout.
+   */
   const controller = new AbortController();
   let timeout;
   try {
     const sections = await Promise.race([
       (async () => {
+        /**
+         * Callback within loadPaletteMenuRuntimeConfig for the enclosing operation.
+         * @returns an object with .
+         * @returns the result of validatePaletteMenuConfiguration.
+         * Early exit when response.status === 404: an object with .
+         * Delegates to fetchImpl, validatePaletteMenuConfiguration, response.json.
+         * Throws new Error(`HTTP ${response.status}`).
+         */
         const response = await fetchImpl(url, {
           cache: 'no-store',
           headers: { Accept: 'application/json' },
@@ -76,6 +105,12 @@ export async function loadPaletteMenuRuntimeConfig({
         return validatePaletteMenuConfiguration(await response.json());
       })(),
       new Promise((_, reject) => {
+        /**
+         * Callback for Promise.race within loadPaletteMenuRuntimeConfig.
+         * @param _ Unused element value; the callback relies on the accompanying index.
+         * @param reject Reject supplied by the caller.
+         * Delegates to setTimeout.
+         */
         timeout = setTimeout(() => {
           controller.abort();
           reject(new Error('读取配置超时'));

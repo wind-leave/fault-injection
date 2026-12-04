@@ -43,6 +43,10 @@ export const KNOWLEDGE_GRAPH_RELATION_LABELS = Object.freeze({
  * 返回路径：normalized || fallback。
  */
 function text(value, fallback = '') {
+  /**
+   * Coordinate text.
+   * Return case: normalized || fallback.
+   */
   const normalized = String(value ?? '').trim();
   return normalized || fallback;
 }
@@ -55,6 +59,13 @@ function text(value, fallback = '') {
  * 分支条件：!endpoint || typeof endpoint !== 'object'；满足时进入对应处理路径。
  */
 function endpointKey(endpoint) {
+  /**
+   * Coordinate endpoint key.
+   * Return case: "".
+   * Return case: formatted text assembled from the current values or "".
+   * Early exit when !endpoint || typeof endpoint !== 'object': "".
+   * Delegates to text.
+   */
   if (!endpoint || typeof endpoint !== 'object') return '';
   const kind = text(endpoint.kind);
   const id = text(endpoint.id);
@@ -67,10 +78,24 @@ function endpointKey(endpoint) {
  * 返回字段：nodes（节点集合）、relations（relations）、summary（summary）、source（源）。
  */
 export function normalizeKnowledgeGraph(graph) {
+  /**
+   * Normalize knowledge graph.
+   * Return case: an object with nodes, relations, summary, source.
+   * Delegates to nodesByKey.keys, relations.forEach, nodesByKey.values.
+   * Delegates to text.
+   */
   const source = graph && typeof graph === 'object' ? graph : {};
   const nodesByKey = new Map();
 
   (Array.isArray(source.nodes) ? source.nodes : []).forEach((node) => {
+    /**
+     * Callback within normalizeKnowledgeGraph for the enclosing operation.
+     * @param node Component or canvas-node record.
+     * @returns undefined.
+     * Early exit when !node || typeof node !== 'object': undefined.
+     * Updates member state: nodesByKey.
+     * Delegates to text, nodesByKey.set.
+     */
     if (!node || typeof node !== 'object') return;
     const kind = text(node.kind, 'unknown');
     const id = text(node.id);
@@ -87,6 +112,15 @@ export function normalizeKnowledgeGraph(graph) {
 
   const relations = (Array.isArray(source.relations) ? source.relations : [])
     .map((relation, index) => {
+      /**
+       * Callback within normalizeKnowledgeGraph for the enclosing operation.
+       * @param relation Relation supplied by the caller.
+       * @param index Zero-based position in the current sequence.
+       * @returns null.
+       * @returns an object with id, type, sourceKey, targetKey, detectable, label; spread fields preserve the supplied base record.
+       * Early exit when !relation || typeof relation !== 'object': null.
+       * Delegates to endpointKey, nodesByKey.has, text.
+       */
       if (!relation || typeof relation !== 'object') return null;
       const sourceKey = endpointKey(relation.source);
       const targetKey = endpointKey(relation.target);
@@ -128,6 +162,13 @@ export function normalizeKnowledgeGraph(graph) {
  * 返回字段：nodes（节点集合）、width（宽度）、height（高度）、kinds（kinds）。
  */
 export function createKnowledgeGraphLayout(graph, options = {}) {
+  /**
+   * Create knowledge graph layout.
+   * Return case: an object with nodes, width, height, kinds; spread fields preserve the supplied base record.
+   * Delegates to normalizeKnowledgeGraph, KNOWLEDGE_GRAPH_NODE_KINDS.map, order.filter.
+   * Delegates to normalized.nodes.map, presentKinds.map, normalized.nodes.forEach.
+   * Delegates to groups.forEach, groups.values, presentKinds.forEach.
+   */
   const normalized = normalizeKnowledgeGraph(graph);
   const width = Number.isFinite(options.width) ? Math.max(640, options.width) : 1200;
   const order = KNOWLEDGE_GRAPH_NODE_KINDS.map((item) => item.value);
@@ -146,8 +187,21 @@ export function createKnowledgeGraphLayout(graph, options = {}) {
   const positionedNodes = [];
 
   presentKinds.forEach((kind, columnIndex) => {
+    /**
+     * Callback for presentKinds.forEach within createKnowledgeGraphLayout.
+     * @param kind Kind supplied by the caller.
+     * @param columnIndex Zero-based column index.
+     * Delegates to groups.get, nodes.forEach.
+     */
     const nodes = groups.get(kind) || [];
     nodes.forEach((node, rowIndex) => {
+      /**
+       * Callback for nodes.forEach within createKnowledgeGraphLayout.
+       * @param node Component or canvas-node record.
+       * @param rowIndex Zero-based row index.
+       * Updates member state: positionedNodes.
+       * Delegates to positionedNodes.push.
+       */
       positionedNodes.push({
         ...node,
         x: (columnIndex * columnWidth) + (columnWidth / 2),
@@ -180,10 +234,24 @@ export function createKnowledgeGraphLayout(graph, options = {}) {
  * 后续分支条件：positions.at(-1) > height - margin；按函数中的先后顺序参与处理。
  */
 function alignRelatedColumn(nodes, parentIdForNode, parentY, height, compareSiblings) {
+  /**
+   * Coordinate align related column.
+   * Return case: new Map().
+   * Return case: new Map(ordered.map((item, index) => [item.key, positions[index]])).
+   * Early exit when !ordered.length: new Map().
+   * Delegates to nodes.forEach, grouped.entries, ordered.forEach.
+   * Delegates to positions.at, positions.forEach, ordered.map.
+   */
   const gap = 62;
   const margin = 46;
   const grouped = new Map();
   nodes.forEach((node) => {
+    /**
+     * Callback for nodes.forEach within alignRelatedColumn.
+     * @param node Component or canvas-node record.
+     * Updates member state: siblings, grouped.
+     * Delegates to parentIdForNode, grouped.get, siblings.push.
+     */
     const parentId = parentIdForNode(node);
     const siblings = grouped.get(parentId) || [];
     siblings.push(node);
@@ -221,6 +289,13 @@ function alignRelatedColumn(nodes, parentIdForNode, parentY, height, compareSibl
  * 返回字段：width（宽度）、height（高度）、nodes（节点集合）。
  */
 export function createMaintenanceKnowledgeGraphLayout(graph, options = {}) {
+  /**
+   * Create maintenance knowledge graph layout.
+   * Return case: an object with width, height, nodes; spread fields preserve the supplied base record.
+   * Delegates to createKnowledgeGraphLayout, layout.nodes.filter, faults.forEach.
+   * Delegates to points.forEach, layout.relations.forEach, alignRelatedColumn.
+   * Delegates to layout.nodes.map.
+   */
   const layout = createKnowledgeGraphLayout(graph, options);
   const width = Math.max(800, layout.width);
   const faults = layout.nodes.filter((node) => node.kind === 'fault')
@@ -233,18 +308,38 @@ export function createMaintenanceKnowledgeGraphLayout(graph, options = {}) {
   const yByKey = new Map();
   const faultY = new Map();
   faults.forEach((node, index) => {
+    /**
+     * Callback for faults.forEach within createMaintenanceKnowledgeGraphLayout.
+     * @param node Component or canvas-node record.
+     * @param index Zero-based position in the current sequence.
+     * Updates member state: yByKey, faultY.
+     * Delegates to yByKey.set, faultY.set.
+     */
     const y = ((index + 1) * height) / (faults.length + 1);
     yByKey.set(node.key, y);
     faultY.set(node.id, y);
   });
   const pointY = new Map();
   points.forEach((node, index) => {
+    /**
+     * Callback for points.forEach within createMaintenanceKnowledgeGraphLayout.
+     * @param node Component or canvas-node record.
+     * @param index Zero-based position in the current sequence.
+     * Updates member state: yByKey, pointY.
+     * Delegates to yByKey.set, pointY.set.
+     */
     const y = ((index + 1) * height) / (points.length + 1);
     yByKey.set(node.key, y);
     pointY.set(node.id, y);
   });
   const entityFault = new Map();
   layout.relations.forEach((relation) => {
+    /**
+     * Callback for layout.relations.forEach within createMaintenanceKnowledgeGraphLayout.
+     * @param relation Relation supplied by the caller.
+     * Updates member state: entityFault.
+     * Delegates to entityFault.get, faultY.get, entityFault.set.
+     */
     if ((relation.type === 'OCCURS_ON' || relation.type === 'RESOLVED_BY_REPLACING')
       && relation.source?.kind === 'fault'
       && (relation.target?.kind === 'component' || relation.target?.kind === 'signalEdge')) {
@@ -276,6 +371,12 @@ export function createMaintenanceKnowledgeGraphLayout(graph, options = {}) {
  * 返回字段：width（宽度）、height（高度）、nodes（节点集合）。
  */
 export function createSpecificationKnowledgeGraphLayout(graph, options = {}) {
+  /**
+   * Create specification knowledge graph layout.
+   * Return case: an object with width, height, nodes; spread fields preserve the supplied base record.
+   * Delegates to createKnowledgeGraphLayout, layout.nodes.filter, devices.forEach.
+   * Delegates to alignRelatedColumn, layout.nodes.map.
+   */
   const layout = createKnowledgeGraphLayout(graph, options);
   const width = Math.max(800, layout.width);
   const devices = layout.nodes.filter((node) => node.kind === 'component')
@@ -299,6 +400,14 @@ export function createSpecificationKnowledgeGraphLayout(graph, options = {}) {
     width,
     height,
     nodes: layout.nodes.map((node) => {
+      /**
+       * Callback for layout.nodes.map within createSpecificationKnowledgeGraphLayout.
+       * @param node Component or canvas-node record.
+       * @returns an object with x, y; spread fields preserve the supplied base record.
+       * @returns the node value.
+       * Early exit when node.kind === 'component': an object with x, y; spread fields preserve the supplied base record.
+       * Delegates to deviceY.get, requirementY.get, instrumentY.get.
+       */
       if (node.kind === 'component') return { ...node, x: width * 0.5, y: deviceY.get(node.id) };
       if (node.kind === 'operationRequirement') return { ...node, x: width * 0.18, y: requirementY.get(node.key) ?? node.y };
       if (node.kind === 'measurementInstrument') return { ...node, x: width * 0.82, y: instrumentY.get(node.key) ?? node.y };
@@ -313,5 +422,10 @@ export function createSpecificationKnowledgeGraphLayout(graph, options = {}) {
  * 返回路径：KNOWLEDGE_GRAPH_NODE_KINDS.find((item) => item.value === kind)?.label || kind || '未知'。
  */
 export function getKnowledgeGraphNodeKindLabel(kind) {
+  /**
+   * Resolve knowledge graph node kind label.
+   * Return case: KNOWLEDGE_GRAPH_NODE_KINDS.find((item) => item.value === kind)?.label || kind || '未知'.
+   * Delegates to KNOWLEDGE_GRAPH_NODE_KINDS.find.
+   */
   return KNOWLEDGE_GRAPH_NODE_KINDS.find((item) => item.value === kind)?.label || kind || '未知';
 }

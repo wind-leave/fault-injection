@@ -13,6 +13,10 @@ import {
  * 返回字段：title（标题）、tabs（tabs）、topActions（top动作集合）、palette（组件面板）。
  */
 export function createInitialWorkbenchState() {
+  /**
+   * Create initial workbench state.
+   * Return case: an object with title, tabs, topActions, palette.
+   */
   return {
     title: '故障注入平台',
     tabs: ['系统建模', '故障注入', '仿真分析'],

@@ -70,6 +70,10 @@ const form = reactive({
  * 返回路径：String(value || '') .trim() .toLowerCase() .replace(/[^a-z0-9]+/g, '_') .replace(/^_+|_+$/g, '')。
  */
 function slug(value) {
+  /**
+   * Coordinate slug.
+   * Return case: String(value || '') .trim() .toLowerCase() .replace(/[^a-z0-9]+/g, '_') .replace(/^_+|_+$/g, '').
+   */
   return String(value || '')
     .trim()
     .toLowerCase()
@@ -84,6 +88,13 @@ function slug(value) {
  * 成员写入：form.displayName、form.faultId、form.layer、form.faultClass、form.runtimeBehavior、form.parameters.bias、form.parameters.start、form.parameters.duration；调用时需考虑这些状态变更。
  */
 function resetForm(value) {
+  /**
+   * Reset form.
+   * Updates member state: form.displayName, form.faultId, form.layer.
+   * Updates member state: form.faultClass, form.runtimeBehavior, form.parameters.bias.
+   * Updates member state: form.parameters.start, form.parameters.duration.
+   * Delegates to slug.
+   */
   const targetName = value?.targetName || value?.targetId || '目标对象';
   form.displayName = `${targetName}自定义偏置`;
   form.faultId = slug(`${value?.targetId || 'target'}_${value?.slotId || 'slot'}_bias`) || 'custom_fault_bias';
@@ -101,6 +112,10 @@ function resetForm(value) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function handleOpenEvent(event) {
+  /**
+   * Handle open event.
+   * Delegates to openFaultAuthoringDialog.
+   */
   openFaultAuthoringDialog(event.detail ?? {});
 }
 
@@ -110,6 +125,10 @@ function handleOpenEvent(event) {
  * 分支条件：result.ok !== false；满足时进入对应处理路径。
  */
 function saveFault() {
+  /**
+   * Save fault.
+   * Delegates to addAuthoredFaultToRuntime, closeFaultAuthoringDialog.
+   */
   const result = addAuthoredFaultToRuntime({
     target: target.value,
     faultId: form.faultId,

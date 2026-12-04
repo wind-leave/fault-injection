@@ -81,6 +81,13 @@ const hasActiveScenarios = computed(() => activeScenarios.value.length > 0);
  * 初始化来源：computed；调用结果作为该变量的初始值。
  */
 const scenarioSelectionLabel = computed(() => {
+  /**
+   * Callback for computed.
+   * @returns "基础检测能力（默认）".
+   * @returns the result of scenarioLabel.
+   * Early exit when !hasActiveScenarios.value: "基础检测能力（默认）".
+   * Delegates to scenarioLabel.
+   */
   if (!hasActiveScenarios.value) return '基础检测能力（默认）';
   if (activeScenarios.value.length === 1) return scenarioLabel(activeScenarios.value[0]);
   return `已选择 ${activeScenarios.value.length} 个工况`;
@@ -100,6 +107,10 @@ const pointOptions = computed(() => points.value.map((point, index) => ({
  * 返回路径：JSON.parse(JSON.stringify(value))。
  */
 function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value));
 }
 
@@ -110,6 +121,11 @@ function clone(value) {
  * 返回字段：pointId（点标识）、id（标识）、shortName（short名称）、name（名称）、pointType（点类型）、detects（detects）、conditionKeys（condition键集合）、detectabilityRules（detectabilityRules）。
  */
 function normalizePointDraft(point = {}, index = 0) {
+  /**
+   * Normalize point draft.
+   * Return case: an object with pointId, id, shortName, name, pointType, detects, conditionKeys, detectabilityRules; spread fields preserve the supplied base record.
+   * Delegates to clone.
+   */
   const pointId = point.pointId || point.id || `draft-test-point-${index + 1}`;
   return {
     ...point,
@@ -130,6 +146,12 @@ function normalizePointDraft(point = {}, index = 0) {
  * 返回字段：edge（连线）、points（点集合）、faultGroups（故障Groups）、conditions（conditions）。
  */
 function getFallbackContext(edgeId) {
+  /**
+   * Resolve fallback context.
+   * Return case: an object with edge, points, faultGroups, conditions.
+   * Delegates to edges.find, pointSources.filter, nodeName.
+   * Delegates to window.__GZ_DIAGNOSTIC_CONDITIONS__.getConditions.
+   */
   const state = window.__GZ_STATE__ || {};
   const edges = [
     ...(Array.isArray(state.modelEdges) ? state.modelEdges : []),
@@ -180,6 +202,10 @@ function getFallbackContext(edgeId) {
  * 返回路径：JSON.stringify(scenario?.when || {})。
  */
 function scenarioKey(scenario) {
+  /**
+   * Coordinate scenario key.
+   * Return case: serialized JSON text.
+   */
   return JSON.stringify(scenario?.when || {});
 }
 
@@ -191,6 +217,11 @@ function scenarioKey(scenario) {
  * 返回路径：(point?.detectabilityRules || []).find((rule) => ( (rule.faultId || rule.faultTypeId) === faultId && JSON.stringify(rule。
  */
 function matchingRule(point, faultId, scenario) {
+  /**
+   * Coordinate matching rule.
+   * Return case: (point?.detectabilityRules || []).find((rule) => ( (rule.faultId || rule.faultTypeId) === faultId &&.
+   * Delegates to scenarioKey.
+   */
   const key = scenarioKey(scenario);
   return (point?.detectabilityRules || []).find((rule) => (
     (rule.faultId || rule.faultTypeId) === faultId
@@ -206,6 +237,11 @@ function matchingRule(point, faultId, scenario) {
  * 返回路径：rule ? Boolean(rule.detectable) : (point?.detects || []).includes(faultId)。
  */
 function ruleDetectable(point, faultId, scenario) {
+  /**
+   * Coordinate rule detectable.
+   * Return case: the result of Boolean or (point?.detects || []).includes(faultId).
+   * Delegates to matchingRule.
+   */
   const rule = matchingRule(point, faultId, scenario);
   return rule ? Boolean(rule.detectable) : (point?.detects || []).includes(faultId);
 }
@@ -222,6 +258,13 @@ function ruleDetectable(point, faultId, scenario) {
  * 成员写入：point.detectabilityRules；调用时需考虑这些状态变更。
  */
 function setRuleDetectability(point, faultId, scenario, detectable) {
+  /**
+   * Set rule detectability.
+   * Return case: undefined.
+   * Early exit when !point: undefined.
+   * Updates member state: point.detectabilityRules.
+   * Delegates to scenarioKey, clone, point.detectabilityRules.splice.
+   */
   if (!point) return;
   const key = scenarioKey(scenario);
   const index = (point.detectabilityRules || []).findIndex((rule) => (
@@ -244,6 +287,13 @@ function setRuleDetectability(point, faultId, scenario, detectable) {
  * 成员写入：point.detects；调用时需考虑这些状态变更。
  */
 function setBaseDetectability(point, faultId, detectable) {
+  /**
+   * Set base detectability.
+   * Return case: undefined.
+   * Early exit when !point: undefined.
+   * Updates member state: selected, point.detects.
+   * Delegates to selected.add, selected.delete.
+   */
   if (!point) return;
   const selected = new Set(point.detects || []);
   if (detectable) selected.add(faultId);
@@ -257,6 +307,10 @@ function setBaseDetectability(point, faultId, detectable) {
  * 返回路径：scenario.label || Object.entries(scenario.when || {}).map(([key, value]) => `${key}=${value}`).join('，') || '默认工况'。
  */
 function scenarioLabel(scenario) {
+  /**
+   * Coordinate scenario label.
+   * Return case: scenario.label || Object.entries(scenario.when || {}).map(([key, value]) => `${key}=${value}`).join(.
+   */
   return scenario.label || Object.entries(scenario.when || {}).map(([key, value]) => `${key}=${value}`).join('，') || '默认工况';
 }
 
@@ -266,6 +320,10 @@ function scenarioLabel(scenario) {
  * 成员写入：activeScenarioKeys.value、notice.value；调用时需考虑这些状态变更。
  */
 function switchPoint() {
+  /**
+   * Coordinate switch point.
+   * Updates member state: activeScenarioKeys.value, notice.value.
+   */
   activeScenarioKeys.value = [];
   notice.value = '';
 }
@@ -277,6 +335,13 @@ function switchPoint() {
  * 成员写入：point.detectabilityRules、activeScenarioKeys.value；调用时需考虑这些状态变更。
  */
 function changeConditions() {
+  /**
+   * Coordinate change conditions.
+   * Return case: undefined.
+   * Early exit when !point: undefined.
+   * Updates member state: point.detectabilityRules, activeScenarioKeys.value.
+   * Delegates to scenarios.value.map, activeScenarioKeys.value.filter.
+   */
   const point = selectedPoint.value;
   if (!point) return;
   const allowed = new Set(scenarios.value.map(scenarioKey));
@@ -291,6 +356,11 @@ function changeConditions() {
  * 返回路径：activeScenarios.value.every((scenario) => ruleDetectable(point, faultId, scenario))。
  */
 function scenarioFaultDetectable(point, faultId) {
+  /**
+   * Coordinate scenario fault detectable.
+   * Return case: the boolean match result.
+   * Delegates to activeScenarios.value.every.
+   */
   return activeScenarios.value.every((scenario) => ruleDetectable(point, faultId, scenario));
 }
 
@@ -303,6 +373,12 @@ function scenarioFaultDetectable(point, faultId) {
  * 分支条件：!point；满足时进入对应处理路径。
  */
 function setScenarioFaultDetectability(point, faultId, detectable) {
+  /**
+   * Set scenario fault detectability.
+   * Return case: undefined.
+   * Early exit when !point: undefined.
+   * Delegates to activeScenarios.value.forEach.
+   */
   if (!point) return;
   activeScenarios.value.forEach((scenario) => {
     setRuleDetectability(point, faultId, scenario, detectable);
@@ -317,6 +393,13 @@ function setScenarioFaultDetectability(point, faultId, detectable) {
  * 成员写入：context.value、points.value、selectedPointId.value、activeScenarioKeys.value、notice.value、isOpen.value；调用时需考虑这些状态变更。
  */
 function openPage(event) {
+  /**
+   * Open page.
+   * Updates member state: context.value, points.value, selectedPointId.value.
+   * Updates member state: activeScenarioKeys.value, notice.value, isOpen.value.
+   * Delegates to window.__GZ_TEST_POINT_AUTHORING__.getContext, getFallbackContext, points.value.some.
+   * Delegates to switchPoint, nextTick.
+   */
   const edgeId = event?.detail?.edgeId || window.__GZ_STATE__?.selEdge || '';
   const nextContext = window.__GZ_TEST_POINT_AUTHORING__?.getContext?.(edgeId) || getFallbackContext(edgeId);
   context.value = nextContext;
@@ -341,6 +424,11 @@ function openPage(event) {
  * 成员写入：isOpen.value、context.value、points.value、notice.value；调用时需考虑这些状态变更。
  */
 function closePage() {
+  /**
+   * Close page.
+   * Updates member state: isOpen.value, context.value, points.value.
+   * Updates member state: notice.value.
+   */
   isOpen.value = false;
   context.value = null;
   points.value = [];
@@ -355,6 +443,16 @@ function closePage() {
  * 成员写入：selectedPointId.value、activeScenarioKeys.value、notice.value；调用时需考虑这些状态变更。
  */
 function addPoint() {
+  /**
+   * Add point.
+   * Return case: undefined.
+   * Early exit when !edgeId: undefined.
+   * Early exit when !draft: undefined.
+   * Updates member state: points.value, selectedPointId.value, activeScenarioKeys.value.
+   * Updates member state: notice.value.
+   * Delegates to window.__GZ_TEST_POINT_AUTHORING__.createDraft, points.value.map, normalizePointDraft.
+   * Delegates to points.value.push.
+   */
   const edgeId = context.value?.edge?.id;
   if (!edgeId) return;
   const draft = window.__GZ_TEST_POINT_AUTHORING__?.createDraft?.(edgeId, points.value.map((point) => point.pointId || point.id));
@@ -374,6 +472,15 @@ function addPoint() {
  * 成员写入：notice.value、context.value、points.value、selectedPointId.value；调用时需考虑这些状态变更。
  */
 function savePoint() {
+  /**
+   * Save point.
+   * Return case: undefined.
+   * Early exit when !point || !context.value?.edge?.id: undefined.
+   * Updates member state: notice.value, context.value, points.value.
+   * Updates member state: selectedPointId.value.
+   * Delegates to window.__GZ_TEST_POINT_AUTHORING__.save, clone, window.__GZ_TEST_POINT_AUTHORING__.getContext.
+   * Delegates to switchPoint.
+   */
   const point = selectedPoint.value;
   if (!point || !context.value?.edge?.id) return;
   const result = window.__GZ_TEST_POINT_AUTHORING__?.save?.(context.value.edge.id, clone(point));
@@ -399,6 +506,16 @@ function savePoint() {
  * 成员写入：points.value、selectedPointId.value、notice.value、context.value；调用时需考虑这些状态变更。
  */
 function deletePoint() {
+  /**
+   * Delete point.
+   * Return case: undefined.
+   * Early exit when !point || !context.value?.edge?.id: undefined.
+   * Early exit when !window.confirm(`确定删除测点“${point.name || point.shortName || pointId}”吗？`): undefined.
+   * Updates member state: points.value, selectedPointId.value, notice.value.
+   * Updates member state: window.__GZ_TEST_POINT_AUTHORING__, context.value.
+   * Delegates to points.value.filter, switchPoint, window.confirm.
+   * Delegates to window.__GZ_TEST_POINT_AUTHORING__.delete, window.__GZ_TEST_POINT_AUTHORING__.getContext.
+   */
   const point = selectedPoint.value;
   if (!point || !context.value?.edge?.id) return;
   const pointId = point.pointId || point.id;
@@ -431,6 +548,10 @@ function deletePoint() {
  * 分支条件：isOpen.value && event.key === 'Escape'；满足时进入对应处理路径。
  */
 function handleKeydown(event) {
+  /**
+   * Handle keydown.
+   * Delegates to closePage.
+   */
   if (isOpen.value && event.key === 'Escape') closePage();
 }
 

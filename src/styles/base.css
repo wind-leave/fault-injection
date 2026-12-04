@@ -1,6 +1,11 @@
 /* 样式入口：src/styles/base.css；具体生效结果由选择器优先级、加载顺序和主题令牌共同决定。 */
 /* body：背景=linear-gradient(180deg,#f8fbff 0%,var(--bg-base) 100%)；文字颜色=var(--text)；高度=100vh；溢出处理=hidden。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/*
+ * 工作台界面：body。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ * 依赖令牌 --font-ui、--bg-base、--text；令牌取自当前元素及祖先的级联结果。
+ */
 body{font-family:var(--font-ui);background:linear-gradient(180deg,#f8fbff 0%,var(--bg-base) 100%);color:var(--text);height:100vh;overflow:hidden;}
 /* html,body,#app：高度=100%。 */
 html,body,#app{height:100%;}
@@ -9,6 +14,12 @@ body{margin:0;}
 /* .gz-app：高度=100%；布局方式=grid；网格行分配=auto var(--workbench-taskbar-h) minmax(0,1fr)；溢出处理=hidden。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/*
+ * 工作台界面：.gz-app。
+ * 网格轨道控制子项的可用空间；行配置 auto var(--workbench-taskbar-h) minmax(0,1fr)。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ * 依赖令牌 --workbench-taskbar-h；令牌取自当前元素及祖先的级联结果。
+ */
 .gz-app{
   --workbench-left-w:192px;
   --workbench-right-w:320px;
@@ -25,6 +36,12 @@ body{margin:0;}
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 /* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/*
+ * 工作台界面：.gz-app > main。
+ * 网格轨道控制子项的可用空间；列配置 var(--workbench-left-w) var(--layout-resizer-size) minmax(560px,1fr) var(--layout-resizer-size) var(--workbench-right-w)；行配置 minmax(0,1fr) var(--layout-resizer-size) var(--workbench-status-h)。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ */
 .gz-app > main{
   min-height:0;
   display:grid;
@@ -46,6 +63,12 @@ body{margin:0;}
     /* .gz-app > main：布局方式=flex；主轴方向=column；最小高度=0；溢出处理=visible。 */
   /* 使用弹性布局；子项沿 column 排列，剩余空间由 flex 属性分配。 */
   /* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
+  /*
+   * 工作台界面：.gz-app > main。
+   * 弹性主轴为 column；主轴分配 normal、交叉轴对齐 normal 共同约束子项位置。
+   * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+   * 生效条件：@media (max-width:980px)。
+   */
   .gz-app > main{
     display:flex;
     flex-direction:column;

@@ -5,6 +5,10 @@
  * 返回字段：scale（缩放）、panX（panX）、panY（panY）。
  */
 export function createCanvasViewport() {
+  /**
+   * Create canvas viewport.
+   * Return case: an object with scale, panX, panY.
+   */
   return {
     scale: 1,
     panX: 0,

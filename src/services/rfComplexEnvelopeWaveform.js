@@ -7,6 +7,13 @@
  * the physical real signal is Re{z(t) exp(j 2 pi f_ref t)}.
  */
 export function reconstructRealRfSample(value, timeSeconds = 0) {
+  /**
+   * Coordinate reconstruct real rf sample.
+   * Return case: the value value.
+   * Return case: i * Math.cos(phase) - q * Math.sin(phase).
+   * Early exit when !value || typeof value !== 'object' || Array.isArray(value): the value value.
+   * Early exit when !Number.isFinite(i) || !Number.isFinite(q) || !Number.isFinite(referenceFrequencyHz) || !Number.isFi: the value value.
+   */
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return value;
   }

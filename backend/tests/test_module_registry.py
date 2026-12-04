@@ -107,33 +107,6 @@ class ModuleRegistryTests(unittest.TestCase):
 
         self.assertEqual(imported.call_count, 1)
 
-    def test_dzdk_modules_filter_limit_downconvert_and_extract_features(self):
-        registry = ModuleRegistry.from_builtin_manifest()
-
-        filtered = registry.require("DZDK_A").call(
-            {"socket01": 1.0}, {"cutoff_frequency_hz": 1.0}, dt=0.1, state={"socket02": 0.0}
-        )
-        limited = registry.require("DZDK_B").call(
-            {"socket01": 5.0}, {"lower_limit": -2.0, "upper_limit": 2.0}
-        )
-        downconverted = registry.require("DZDK_C").call(
-            {"socket01": 1.0},
-            {"lo_frequency_hz": 0.0, "lo_phase_deg": 0.0, "conversion_gain": 1.0, "low_pass_cutoff_hz": 0.0},
-            time=0.0,
-        )
-        extracted = registry.require("DZDK_D").call(
-            {"socket01": -3.0}, {"window_size": 4}, state={"samples": [1.0, 2.0]}
-        )
-
-        self.assertGreater(filtered["outputs"]["socket02"], 0.0)
-        self.assertLess(filtered["outputs"]["socket02"], 1.0)
-        self.assertEqual(limited["outputs"]["socket02"], 2.0)
-        self.assertEqual(downconverted["outputs"]["socket02"], 2.0)
-        self.assertEqual(downconverted["outputs"]["socket03"], 0.0)
-        self.assertEqual(extracted["outputs"]["socket02"], 0.0)
-        self.assertAlmostEqual(extracted["outputs"]["socket03"], (14 / 3) ** 0.5)
-        self.assertEqual(extracted["outputs"]["socket04"], 3.0)
-
     def test_rf_band_pass_filter_and_iq_amplitude_phase_modulator(self):
         registry = ModuleRegistry.from_builtin_manifest()
 

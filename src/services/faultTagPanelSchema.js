@@ -120,6 +120,10 @@ const COPY = {
  * 返回路径：String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"', '&quot;') .re。
  */
 function escapeHtml(value = '') {
+  /**
+   * Coordinate escape html.
+   * Return case: String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAl.
+   */
   return String(value)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -134,6 +138,10 @@ function escapeHtml(value = '') {
  * 返回路径：Object.entries(parameters || {})。
  */
 function getEntries(parameters = {}) {
+  /**
+   * Resolve entries.
+   * Return case: the result of Object.entries.
+   */
   return Object.entries(parameters || {});
 }
 
@@ -143,6 +151,10 @@ function getEntries(parameters = {}) {
  * 返回路径：LAYER_LABELS[layer] || layer || COPY.fallbackLayer。
  */
 export function getFaultTagLayerLabel(layer) {
+  /**
+   * Resolve fault tag layer label.
+   * Return case: LAYER_LABELS[layer] || layer || COPY.fallbackLayer.
+   */
   return LAYER_LABELS[layer] || layer || COPY.fallbackLayer;
 }
 
@@ -152,6 +164,10 @@ export function getFaultTagLayerLabel(layer) {
  * 返回路径：RUNTIME_LABELS[String(value)] || value || COPY.fallbackRuntime。
  */
 export function getFaultTagRuntimeLabel(value) {
+  /**
+   * Resolve fault tag runtime label.
+   * Return case: RUNTIME_LABELS[String(value)] || value || COPY.fallbackRuntime.
+   */
   return RUNTIME_LABELS[String(value)] || value || COPY.fallbackRuntime;
 }
 
@@ -161,6 +177,10 @@ export function getFaultTagRuntimeLabel(value) {
  * 返回路径：PARAMETER_LABELS[key] || key。
  */
 export function getFaultTagParameterLabel(key) {
+  /**
+   * Resolve fault tag parameter label.
+   * Return case: PARAMETER_LABELS[key] || key.
+   */
   return PARAMETER_LABELS[key] || key;
 }
 
@@ -170,6 +190,11 @@ export function getFaultTagParameterLabel(key) {
  * 返回路径：value === undefined ? '' : String(value)。
  */
 function firstText(...values) {
+  /**
+   * Coordinate first text.
+   * Return case: "" or the result of String.
+   * Delegates to values.find.
+   */
   const value = values.find((item) => item !== undefined && item !== null && String(item).trim() !== '');
   return value === undefined ? '' : String(value);
 }
@@ -180,6 +205,11 @@ function firstText(...values) {
  * 返回路径：firstText( tag.bindingObject, tag.targetVariable, tag.targetField, tag.injectedFault?.bindingObject, tag.injectedFault?.。
  */
 export function getFaultTagTargetParameter(tag = {}) {
+  /**
+   * Resolve fault tag target parameter.
+   * Return case: the result of firstText.
+   * Delegates to firstText.
+   */
   return firstText(
     tag.bindingObject,
     tag.targetVariable,
@@ -204,6 +234,18 @@ export function getFaultTagTargetParameter(tag = {}) {
  * 后续分支条件：!selected.length；按函数中的先后顺序参与处理。
  */
 export function getFaultTagInjectedChannels(tag = {}) {
+  /**
+   * Resolve fault tag injected channels.
+   * Return case: "全部路".
+   * Return case: the result of labelForIndex or "".
+   * Return case: "".
+   * Return case: selected.map(labelForIndex).join('\u3001') or formatted text assembled from the current values.
+   * Early exit when scope === 'all': "全部路".
+   * Early exit when scope !== 'items' || !Array.isArray(indices): "".
+   * Early exit when !selected.length: "".
+   * Delegates to vectorElementNames.some, labelForIndex, indices.map.
+   * Delegates to selected.map.
+   */
   const source = tag.injectedFault ?? tag;
   const scope = String(tag.vectorInjectionScope ?? source.vectorInjectionScope ?? '').toLowerCase();
   const vectorElementNames = tag.vectorElementNames ?? source.vectorElementNames;
@@ -237,6 +279,13 @@ export function getFaultTagInjectedChannels(tag = {}) {
  * 分支条件：!params.length；满足时进入对应处理路径。
  */
 function renderParameterPreviewRows(parameters = {}) {
+  /**
+   * Render parameter preview rows.
+   * Return case: formatted text assembled from the current values.
+   * Return case: params.map(([key, value]) => ` <div class="fault-tag-param-preview__row"> <span>${escapeHtml(getFaul.
+   * Early exit when !params.length: formatted text assembled from the current values.
+   * Delegates to getEntries, escapeHtml, params.map.
+   */
   const params = getEntries(parameters);
 
   if (!params.length) {
@@ -259,6 +308,13 @@ function renderParameterPreviewRows(parameters = {}) {
  * 分支条件：!params.length；满足时进入对应处理路径。
  */
 function renderParameterEditorRows(parameters = {}) {
+  /**
+   * Render parameter editor rows.
+   * Return case: formatted text assembled from the current values.
+   * Return case: params.map(([key, value]) => ` <label class="fault-tag-param-row"> <span>${escapeHtml(getFaultTagPar.
+   * Early exit when !params.length: formatted text assembled from the current values.
+   * Delegates to getEntries, escapeHtml, params.map.
+   */
   const params = getEntries(parameters);
 
   if (!params.length) {
@@ -279,6 +335,12 @@ function renderParameterEditorRows(parameters = {}) {
  * 返回路径：` <div class="pgroup fault-tag-inspector fault-tag-overview-panel" data-fault-tag-inspector="${escapeHtml(tag.id)}"> <di。
  */
 export function renderFaultTagOverviewPanel(options = {}) {
+  /**
+   * Render fault tag overview panel.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to getFaultTagLayerLabel, getFaultTagRuntimeLabel, getFaultTagTargetParameter.
+   * Delegates to getFaultTagInjectedChannels, escapeHtml.
+   */
   const tag = options.tag || {};
   const parameters = options.parameters || tag.parameters || {};
   const layerLabel = options.layerLabel || getFaultTagLayerLabel(tag.layer);
@@ -322,6 +384,11 @@ export function renderFaultTagOverviewPanel(options = {}) {
  * 返回路径：` <div class="pgroup fault-tag-param-panel" data-fault-tag-param-panel="${escapeHtml(tag.id)}"> <div class="pglbl">${esc。
  */
 export function renderFaultTagParameterPanel(options = {}) {
+  /**
+   * Render fault tag parameter panel.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to getEntries, escapeHtml, renderParameterEditorRows.
+   */
   const tag = options.tag || {};
   const parameters = options.parameters || tag.parameters || {};
   const params = getEntries(parameters);
@@ -357,8 +424,19 @@ export function renderFaultTagParameterPanel(options = {}) {
  * 返回路径：draft。
  */
 export function readFaultTagParameterDraftFromPanel(host) {
+  /**
+   * Read fault tag parameter draft from panel.
+   * Return case: the draft value.
+   * Delegates to host.querySelectorAll.
+   */
   const draft = {};
   host?.querySelectorAll?.('[data-fault-tag-param]')?.forEach((input) => {
+    /**
+     * Callback within readFaultTagParameterDraftFromPanel for the enclosing operation.
+     * @param input Input supplied by the caller.
+     * Updates member state: draft[].
+     * Delegates to input.getAttribute.
+     */
     const key = input.getAttribute('data-fault-tag-param');
     if (key) {
       draft[key] = input.value;

@@ -15,6 +15,11 @@ import math
 # 返回字段：i（i）、q（q）、referenceFrequencyHz（reference频率Hz）、impedanceOhm（impedanceOhm）、unit（单位）。
 # 分支条件：not isinstance(value, dict)；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate coerce envelope.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: a dictionary with i, q, referenceFrequencyHz, impedanceOhm, unit.
+# Delegates to ValueError, value.get.
+# Raises ValueError('RF complex-envelope input must be a mapping').
 def coerce_envelope(value):
     """规范化一个 I/Q 复数包络。
 
@@ -49,6 +54,9 @@ def coerce_envelope(value):
 # 判断输入是否为多路包络列表；是列表返回 True，否则返回 False。
 # 参数 value：值。
 # 返回路径：isinstance(value, list)。
+# Determine envelope collection.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the result of isinstance.
 def is_envelope_collection(value):
     """判断输入是否为多路包络列表；是列表返回 True，否则返回 False。"""
     return isinstance(value, list)
@@ -61,6 +69,12 @@ def is_envelope_collection(value):
 # 分支条件：is_envelope_collection(value)；满足时执行对应分支。
 # 分支条件：not value；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate coerce envelope collection.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the collection built from the matching entries.
+# Return case: the result of coerce_envelope.
+# Delegates to is_envelope_collection, ValueError, coerce_envelope.
+# Raises ValueError('RF complex-envelope collection must not be empty').
 def coerce_envelope_collection(value):
     """规范化单路或多路 I/Q 包络，并保持输入结构。
 
@@ -88,6 +102,13 @@ def coerce_envelope_collection(value):
 # 分支条件：expected_length < 1；满足时执行对应分支。
 # 分支条件：not is_envelope_collection(value)；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate coerce envelope vector.
+# Input value: Input value to normalize, inspect or transform.
+# Input length: Length supplied by the caller. Defaults to 4.
+# Return case: the envelopes value.
+# Delegates to ValueError, is_envelope_collection, coerce_envelope_collection.
+# Raises ValueError('RF complex-envelope vector length must be positive').
+# Raises ValueError(f'RF complex-envelope input must be a {expected_length}-route vector').
 def coerce_envelope_vector(value, length=4):
     """规范化指定长度的复数包络向量。
 
@@ -120,6 +141,13 @@ def coerce_envelope_vector(value, length=4):
 # 返回路径：[transform(envelope, index) for index, envelope in enumerate(envelopes)]。
 # 返回路径：transform(envelopes, 0)。
 # 分支条件：isinstance(envelopes, list)；满足时执行对应分支。
+# Coordinate map envelopes.
+# Input value: Input value to normalize, inspect or transform.
+# Input transform: Transform supplied by the caller.
+# Return case: the collection built from the matching entries.
+# Return case: the result of transform.
+# Early exit when isinstance(envelopes, list): the collection built from the matching entries.
+# Delegates to coerce_envelope_collection, transform.
 def map_envelopes(value, transform):
     """对单路或任意路数的包络逐路执行变换，并保持输入结构。
 
@@ -142,6 +170,12 @@ def map_envelopes(value, transform):
 # 参数 transform：transform。
 # 参数 length：长度；默认 4。
 # 返回路径：[transform(envelope, index) for index, envelope in enumerate(coerce_envelope_vector(value, length))]。
+# Coordinate map envelope vector.
+# Input value: Input value to normalize, inspect or transform.
+# Input transform: Transform supplied by the caller.
+# Input length: Length supplied by the caller. Defaults to 4.
+# Return case: the collection built from the matching entries.
+# Delegates to transform, coerce_envelope_vector.
 def map_envelope_vector(value, transform, length=4):
     """对指定长度的复数包络向量逐路执行变换。
 
@@ -164,6 +198,13 @@ def map_envelope_vector(value, transform, length=4):
 # 参数 i_value：i值。
 # 参数 q_value：q值。
 # 返回路径：normalized。
+# Coordinate with iq.
+# Input envelope: Envelope supplied by the caller.
+# Input i_value: I value supplied by the caller.
+# Input q_value: Q value supplied by the caller.
+# Return case: the normalized value.
+# Updates member state: normalized[].
+# Delegates to coerce_envelope.
 def with_iq(envelope, i_value, q_value):
     """复制并规范化一个包络，仅替换其 I、Q 分量。
 
@@ -185,6 +226,11 @@ def with_iq(envelope, i_value, q_value):
 # 参数 input_envelope：输入包络。
 # 参数 gain_db：增益db；默认 0.0。
 # 返回路径：map_envelopes(input_envelope, lambda envelope, _index: with_iq(envelope, envelope['i'] * scale, envelope['q'] * scale))。
+# Apply envelope gain.
+# Input input_envelope: Input envelope supplied by the caller.
+# Input gain_db: Gain db supplied by the caller. Defaults to 0.0.
+# Return case: the result of map_envelopes.
+# Delegates to math.pow, map_envelopes.
 def apply_envelope_gain(input_envelope, gain_db=0.0):
     """对单路或任意路数的复数包络施加统一的电压增益。
 
@@ -212,6 +258,12 @@ def apply_envelope_gain(input_envelope, gain_db=0.0):
 # 参数 amplitude_scale：幅度缩放；默认 1.0。
 # 参数 phase_shift_deg：相位shiftdeg；默认 0.0。
 # 返回路径：map_envelopes(input_envelope, modulate_one)。
+# Apply envelope amplitude phase modulation.
+# Input input_envelope: Input envelope supplied by the caller.
+# Input amplitude_scale: Amplitude scale supplied by the caller. Defaults to 1.0.
+# Input phase_shift_deg: Phase shift deg supplied by the caller. Defaults to 0.0.
+# Return case: the result of map_envelopes.
+# Delegates to math.radians, map_envelopes.
 def apply_envelope_amplitude_phase_modulation(
     input_envelope,
     amplitude_scale=1.0,
@@ -235,6 +287,11 @@ def apply_envelope_amplitude_phase_modulation(
     # 参数 envelope：包络。
     # 参数 _index：索引。
     # 返回路径：with_iq(envelope, scale * output_i, scale * output_q)。
+    # Coordinate modulate one.
+    # Input envelope: Envelope supplied by the caller.
+    # Input _index: index supplied by the caller.
+    # Return case: the result of with_iq.
+    # Delegates to rotate_iq, with_iq.
     def modulate_one(envelope, _index):
         output_i, output_q = rotate_iq(envelope["i"], envelope["q"], phase)
         return with_iq(envelope, scale * output_i, scale * output_q)
@@ -248,6 +305,13 @@ def apply_envelope_amplitude_phase_modulation(
 # 参数 lo_phase_deg：lo相位deg；默认 0.0。
 # 参数 conversion_gain：conversion增益；默认 1.0。
 # 返回路径：map_envelopes(input_envelope, convert_one)。
+# Apply envelope upconversion.
+# Input input_envelope: Input envelope supplied by the caller.
+# Input lo_frequency_hz: Lo frequency hz supplied by the caller. Defaults to 0.0.
+# Input lo_phase_deg: Lo phase deg supplied by the caller. Defaults to 0.0.
+# Input conversion_gain: Conversion gain supplied by the caller. Defaults to 1.0.
+# Return case: the result of map_envelopes.
+# Delegates to math.radians, map_envelopes.
 def apply_envelope_upconversion(
     input_envelope,
     lo_frequency_hz=0.0,
@@ -274,6 +338,12 @@ def apply_envelope_upconversion(
     # 参数 envelope：包络。
     # 参数 _index：索引。
     # 返回路径：output。
+    # Coordinate convert one.
+    # Input envelope: Envelope supplied by the caller.
+    # Input _index: index supplied by the caller.
+    # Return case: the output value.
+    # Updates member state: output[].
+    # Delegates to rotate_iq, with_iq.
     def convert_one(envelope, _index):
         output_i, output_q = rotate_iq(envelope["i"], envelope["q"], phase)
         output = with_iq(envelope, gain * output_i, gain * output_q)
@@ -291,6 +361,13 @@ def apply_envelope_upconversion(
 # 参数 lo_phase_deg：lo相位deg；默认 0.0。
 # 参数 conversion_gain：conversion增益；默认 1.0。
 # 返回路径：map_envelopes(input_envelope, convert_one)。
+# Apply envelope downconversion.
+# Input input_envelope: Input envelope supplied by the caller.
+# Input lo_frequency_hz: Lo frequency hz supplied by the caller. Defaults to 0.0.
+# Input lo_phase_deg: Lo phase deg supplied by the caller. Defaults to 0.0.
+# Input conversion_gain: Conversion gain supplied by the caller. Defaults to 1.0.
+# Return case: the result of map_envelopes.
+# Delegates to math.radians, map_envelopes.
 def apply_envelope_downconversion(
     input_envelope,
     lo_frequency_hz=0.0,
@@ -319,6 +396,12 @@ def apply_envelope_downconversion(
     # 参数 _index：索引。
     # 返回路径：output。
     # 分支条件：frequency_difference >= 0.0；满足时执行对应分支。
+    # Coordinate convert one.
+    # Input envelope: Envelope supplied by the caller.
+    # Input _index: index supplied by the caller.
+    # Return case: the output value.
+    # Updates member state: output[].
+    # Delegates to rotate_iq, with_iq.
     def convert_one(envelope, _index):
         frequency_difference = envelope["referenceFrequencyHz"] - lo_frequency
         if frequency_difference >= 0.0:
@@ -341,6 +424,14 @@ def apply_envelope_downconversion(
 # 参数 state：状态；默认 None。
 # 返回字段：outputs（输出集合）、state（状态）。
 # 分支条件：not isinstance(envelopes, list)；满足时执行对应分支。
+# Apply envelope low pass filter.
+# Input input_envelope: Input envelope supplied by the caller.
+# Input cutoff_frequency_hz: Cutoff frequency hz supplied by the caller. Defaults to 100000.0.
+# Input dt: Simulation interval in seconds for this sample. Defaults to 0.0.
+# Input state: Mutable state owned by the current session or component. Defaults to None.
+# Return case: a dictionary with outputs, state.
+# Delegates to math.exp, coerce_envelope_collection, previous.get.
+# Delegates to filter_one.
 def apply_envelope_low_pass_filter(
     input_envelope,
     cutoff_frequency_hz=100_000.0,
@@ -380,6 +471,11 @@ def apply_envelope_low_pass_filter(
     # 参数 envelope：包络。
     # 参数 lane_state：lane状态。
     # 返回路径：(with_iq(envelope, output_i, output_q), {'output_i': output_i, 'output_q': output_q, 'referenceFrequencyHz': envelope['referenceFrequencyHz']})。
+    # Filter one.
+    # Input envelope: Envelope supplied by the caller.
+    # Input lane_state: Lane state supplied by the caller.
+    # Return case: a tuple containing the result of with_iq, a dictionary with output_i, output_q, referenceFrequencyHz.
+    # Delegates to lane_state.get, with_iq.
     def filter_one(envelope, lane_state):
         same_reference = (
             "referenceFrequencyHz" not in lane_state
@@ -424,6 +520,15 @@ def apply_envelope_low_pass_filter(
 # 参数 state：状态；默认 None。
 # 返回字段：outputs（输出集合）、state（状态）。
 # 分支条件：not isinstance(envelopes, list)；满足时执行对应分支。
+# Apply envelope band pass filter.
+# Input input_envelope: Input envelope supplied by the caller.
+# Input center_frequency_hz: Center frequency hz supplied by the caller. Defaults to 1000000.0.
+# Input bandwidth_hz: Bandwidth hz supplied by the caller. Defaults to 100000.0.
+# Input dt: Simulation interval in seconds for this sample. Defaults to 0.0.
+# Input state: Mutable state owned by the current session or component. Defaults to None.
+# Return case: a dictionary with outputs, state.
+# Delegates to math.exp, coerce_envelope_collection, previous.get.
+# Delegates to filter_one.
 def apply_envelope_band_pass_filter(
     input_envelope,
     center_frequency_hz=1_000_000.0,
@@ -467,6 +572,11 @@ def apply_envelope_band_pass_filter(
     # 参数 envelope：包络。
     # 参数 lane_state：lane状态。
     # 返回路径：(with_iq(envelope, output_i, output_q), {'output_i': output_i, 'output_q': output_q})。
+    # Filter one.
+    # Input envelope: Envelope supplied by the caller.
+    # Input lane_state: Lane state supplied by the caller.
+    # Return case: a tuple containing the result of with_iq, a dictionary with output_i, output_q.
+    # Delegates to abs, lane_state.get, with_iq.
     def filter_one(envelope, lane_state):
         in_band = (
             bandwidth > 0.0
@@ -512,6 +622,15 @@ def apply_envelope_band_pass_filter(
 # 参数 state：状态；默认 None。
 # 返回字段：outputs（输出集合）、state（状态）。
 # 分支条件：not isinstance(envelopes, list)；满足时执行对应分支。
+# Apply envelope band stop filter.
+# Input input_envelope: Input envelope supplied by the caller.
+# Input center_frequency_hz: Center frequency hz supplied by the caller. Defaults to 1000000.0.
+# Input bandwidth_hz: Bandwidth hz supplied by the caller. Defaults to 100000.0.
+# Input dt: Simulation interval in seconds for this sample. Defaults to 0.0.
+# Input state: Mutable state owned by the current session or component. Defaults to None.
+# Return case: a dictionary with outputs, state.
+# Delegates to math.exp, coerce_envelope_collection, previous.get.
+# Delegates to filter_one.
 def apply_envelope_band_stop_filter(
     input_envelope,
     center_frequency_hz=1_000_000.0,
@@ -556,6 +675,11 @@ def apply_envelope_band_stop_filter(
     # 参数 envelope：包络。
     # 参数 lane_state：lane状态。
     # 返回路径：(with_iq(envelope, output_i, output_q), {'output_i': output_i, 'output_q': output_q})。
+    # Filter one.
+    # Input envelope: Envelope supplied by the caller.
+    # Input lane_state: Lane state supplied by the caller.
+    # Return case: a tuple containing the result of with_iq, a dictionary with output_i, output_q.
+    # Delegates to abs, lane_state.get, with_iq.
     def filter_one(envelope, lane_state):
         in_stop_band = (
             bandwidth > 0.0
@@ -600,6 +724,14 @@ def apply_envelope_band_stop_filter(
 # 分支条件：not count_number.is_integer()；满足时执行对应分支。
 # 分支条件：count < 1；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate power divide.
+# Input input_envelope: Input envelope supplied by the caller.
+# Input output_count: Output count supplied by the caller.
+# Return case: the collection built from the matching entries.
+# Delegates to count_number.is_integer, ValueError, coerce_envelope.
+# Delegates to math.sqrt, with_iq.
+# Raises ValueError('RF complex-envelope power-divider output count must be an integer').
+# Raises ValueError('RF complex-envelope power-divider output count must be positive').
 def power_divide(input_envelope, output_count):
     """将一个复数包络等功率分配为指定路数。
 
@@ -640,6 +772,13 @@ def power_divide(input_envelope, output_count):
 # 分支条件：not is_envelope_collection(input_envelopes)；满足时执行对应分支。
 # 分支条件：route_count < 2 or route_count % 2 != 0；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate power combine.
+# Input input_envelopes: Input envelopes supplied by the caller.
+# Return case: the result of with_iq.
+# Delegates to is_envelope_collection, ValueError, coerce_envelope_collection.
+# Delegates to math.isclose, math.sqrt, with_iq.
+# Raises ValueError('RF complex-envelope power-combiner input must be a route vector').
+# Raises ValueError('RF complex-envelope power-combiner route count must be a positive even number').
 def power_combine(input_envelopes):
     """将任意正偶数路复数包络相干合成为一路。
 
@@ -702,6 +841,10 @@ def power_combine(input_envelopes):
 # 计算单路 I/Q 复数包络的幅值。
 # 参数 envelope：包络。
 # 返回路径：math.hypot(normalized['i'], normalized['q'])。
+# Coordinate magnitude.
+# Input envelope: Envelope supplied by the caller.
+# Return case: the result of math.hypot.
+# Delegates to coerce_envelope, math.hypot.
 def magnitude(envelope):
     """计算单路 I/Q 复数包络的幅值。
 
@@ -719,6 +862,11 @@ def magnitude(envelope):
 # 参数 input_envelope：输入包络。
 # 参数 limit_amplitude：限制幅度。
 # 返回路径：map_envelopes(input_envelope, limit_one)。
+# Coordinate limit envelope amplitude.
+# Input input_envelope: Input envelope supplied by the caller.
+# Input limit_amplitude: Limit amplitude supplied by the caller.
+# Return case: the result of map_envelopes.
+# Delegates to map_envelopes.
 def limit_envelope_amplitude(input_envelope, limit_amplitude):
     """限制单路或任意路数复数包络的最大幅值。
 
@@ -737,6 +885,11 @@ def limit_envelope_amplitude(input_envelope, limit_amplitude):
     # 参数 envelope：包络。
     # 参数 _index：索引。
     # 返回路径：with_iq(envelope, envelope['i'] * scale, envelope['q'] * scale)。
+    # Coordinate limit one.
+    # Input envelope: Envelope supplied by the caller.
+    # Input _index: index supplied by the caller.
+    # Return case: the result of with_iq.
+    # Delegates to magnitude, with_iq.
     def limit_one(envelope, _index):
         input_magnitude = magnitude(envelope)
         scale = min(1.0, limit / input_magnitude) if input_magnitude > 0.0 else 1.0
@@ -754,6 +907,12 @@ def limit_envelope_amplitude(input_envelope, limit_amplitude):
 # 参数 q_value：q值。
 # 参数 phase_rad：相位rad。
 # 返回路径：(float(i_value) * cosine - float(q_value) * sine, float(i_value) * sine + float(q_value) * cosine)。
+# Coordinate rotate iq.
+# Input i_value: I value supplied by the caller.
+# Input q_value: Q value supplied by the caller.
+# Input phase_rad: Phase rad supplied by the caller.
+# Return case: a tuple containing float(i_value) * cosine - float(q_value) * sine, float(i_value) * sine + float(q_value) * cosine.
+# Delegates to math.cos, math.sin.
 def rotate_iq(i_value, q_value, phase_rad):
     """将一个 I/Q 向量逆时针旋转。
 
@@ -778,6 +937,12 @@ def rotate_iq(i_value, q_value, phase_rad):
 # 参数 default：默认；默认 0.0。
 # 返回路径：default if default is None else float(default)。
 # 返回路径：numeric if math.isfinite(numeric) else default if default is None else float(default)。
+# Coordinate as float.
+# Input value: Input value to normalize, inspect or transform.
+# Input default: Default supplied by the caller. Defaults to 0.0.
+# Return case: the default value or the result of float.
+# Return case: the numeric value or the default value or the result of float.
+# Delegates to math.isfinite.
 def as_float(value, default=0.0):
     """将输入安全转换为有限浮点数。
 
@@ -801,6 +966,12 @@ def as_float(value, default=0.0):
 # 参数 maximum：maximum。
 # 返回路径：min(upper, max(lower, as_float(value, lower)))。
 # 分支条件：lower > upper；满足时执行对应分支。
+# Coordinate clamp.
+# Input value: Input value to normalize, inspect or transform.
+# Input minimum: Minimum supplied by the caller.
+# Input maximum: Maximum supplied by the caller.
+# Return case: the result of min.
+# Delegates to as_float.
 def clamp(value, minimum, maximum):
     """将数值限制在闭区间内。
 
@@ -822,6 +993,10 @@ def clamp(value, minimum, maximum):
 # 返回不大于输入值的最大 2 的整数次幂。
 # 参数 value：值。
 # 返回路径：size。
+# Coordinate floor power of two.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the size value.
+# Delegates to as_float.
 def floor_power_of_two(value):
     """返回不大于输入值的最大 2 的整数次幂。
 
@@ -845,6 +1020,13 @@ def floor_power_of_two(value):
 # 分支条件：count <= 0 or count & count - 1；满足时执行对应分支。
 # 分支条件：index < bit_reversed；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate fft radix2.
+# Input values: Values supplied by the caller.
+# Return case: the result value.
+# Updates member state: result[].
+# Delegates to ValueError, complex, math.cos.
+# Delegates to math.sin.
+# Raises ValueError('FFT 输入长度必须是 2 的整数次幂').
 def fft_radix2(values):
     """计算基 2 的离散傅里叶变换（FFT）。
 
@@ -895,6 +1077,13 @@ def fft_radix2(values):
 # 返回路径：0.0。
 # 返回路径：signed_bin / (count * step)。
 # 分支条件：count < 4 or step <= 0.0 or count & count - 1；满足时执行对应分支。
+# Coordinate estimate envelope baseband frequency.
+# Input samples: Samples supplied by the caller.
+# Input sample_period: Sample period supplied by the caller.
+# Return case: 0.0.
+# Return case: signed_bin / (count * step).
+# Early exit when count < 4 or step <= 0.0 or count & count - 1: 0.0.
+# Delegates to complex, math.cos, fft_radix2.
 def _estimate_envelope_baseband_frequency(samples, sample_period):
     """估计复数包络样本中最强的带符号基带频率。"""
     count = len(samples)
@@ -924,6 +1113,20 @@ def _estimate_envelope_baseband_frequency(samples, sample_period):
 # 返回字段：outputs（输出集合）、state（状态）。
 # 分支条件：not isinstance(envelopes, list)；满足时执行对应分支。
 # 分支条件：len(samples) < size；满足时执行对应分支。
+# Coordinate extract complex envelope pulse features.
+# Input input_envelope: Input envelope supplied by the caller.
+# Input fft_size: Fft size supplied by the caller. Defaults to 1024.0.
+# Input adc_full_scale: Adc full scale supplied by the caller. Defaults to 0.3.
+# Input envelope_threshold_adc: Envelope threshold adc supplied by the caller. Defaults to 6.0.
+# Input envelope_smoothing: Envelope smoothing supplied by the caller. Defaults to 1.0.
+# Input time: Current simulation time in seconds. Defaults to 0.0.
+# Input dt: Simulation interval in seconds for this sample. Defaults to 0.0.
+# Input state: Mutable state owned by the current session or component. Defaults to None.
+# Return case: a dictionary with outputs, state.
+# Updates member state: samples, samples[].
+# Delegates to coerce_envelope_collection, abs, floor_power_of_two.
+# Delegates to previous.get, complex, samples.append.
+# Delegates to _estimate_envelope_baseband_frequency, math.hypot, clamp.
 def extract_complex_envelope_pulse_features(
     input_envelope,
     fft_size=1024.0,
@@ -1076,6 +1279,12 @@ def extract_complex_envelope_pulse_features(
 # 参数 full_scale_amplitude：full缩放幅度；默认 1.0。
 # 参数 maximum_code：maximum代码；默认 255。
 # 返回路径：int(round((normalized + 1.0) * code_max / 2.0))。
+# Coordinate quantize bipolar sample.
+# Input sample: Sample supplied by the caller.
+# Input full_scale_amplitude: Full scale amplitude supplied by the caller. Defaults to 1.0.
+# Input maximum_code: Maximum code supplied by the caller. Defaults to 255.
+# Return case: the result of int.
+# Delegates to abs, as_float, clamp.
 def quantize_bipolar_sample(sample, full_scale_amplitude=1.0, maximum_code=255):
     """将双极性模拟采样值量化为无符号 ADC 码。
 
@@ -1099,6 +1308,12 @@ def quantize_bipolar_sample(sample, full_scale_amplitude=1.0, maximum_code=255):
 # 参数 full_scale_amplitude：full缩放幅度；默认 1.0。
 # 参数 maximum_code：maximum代码；默认 255。
 # 返回路径：(bounded_code / code_max * 2.0 - 1.0) * full_scale。
+# Coordinate dequantize bipolar code.
+# Input code: Code supplied by the caller.
+# Input full_scale_amplitude: Full scale amplitude supplied by the caller. Defaults to 1.0.
+# Input maximum_code: Maximum code supplied by the caller. Defaults to 255.
+# Return case: (bounded_code / code_max * 2.0 - 1.0) * full_scale.
+# Delegates to abs, as_float, clamp.
 def dequantize_bipolar_code(code, full_scale_amplitude=1.0, maximum_code=255):
     """将无符号 ADC 码恢复为双极性模拟幅度近似值。
 
@@ -1125,6 +1340,17 @@ def dequantize_bipolar_code(code, full_scale_amplitude=1.0, maximum_code=255):
 # 分支条件：count < 4 or step <= 0.0；满足时执行对应分支。
 # 分支条件：count & count - 1；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate estimate fft peak frequency.
+# Input samples: Samples supplied by the caller.
+# Input sample_period: Sample period supplied by the caller.
+# Input window: Window supplied by the caller. Defaults to 'hann'.
+# Return case: 0.0.
+# Return case: peak_bin / (count * step).
+# Early exit when count < 4 or step <= 0.0: 0.0.
+# Early exit when half <= 1: 0.0.
+# Delegates to as_float, ValueError, math.cos.
+# Delegates to fft_radix2.
+# Raises ValueError('中心频率估计的样本长度必须是 2 的整数次幂').
 def estimate_fft_peak_frequency(samples, sample_period, window="hann"):
     """利用单边 FFT 主峰估计实数信号的中心频率。
 
@@ -1169,6 +1395,17 @@ def estimate_fft_peak_frequency(samples, sample_period, window="hann"):
 # 分支条件：count < 4 or step <= 0.0；满足时执行对应分支。
 # 分支条件：count & count - 1；满足时执行对应分支。
 # 显式异常：ValueError；调用方需沿现有异常路径处理。
+# Coordinate estimate complex fft positive peak frequency.
+# Input samples: Samples supplied by the caller.
+# Input sample_period: Sample period supplied by the caller.
+# Input window: Window supplied by the caller. Defaults to 'hann'.
+# Return case: 0.0.
+# Return case: peak_bin / (count * step).
+# Early exit when count < 4 or step <= 0.0: 0.0.
+# Early exit when half <= 1: 0.0.
+# Delegates to as_float, ValueError, complex.
+# Delegates to math.cos, fft_radix2.
+# Raises ValueError('复数中心频率估计的样本长度必须是 2 的整数次幂').
 def estimate_complex_fft_positive_peak_frequency(samples, sample_period, window="hann"):
     """Estimate the strongest strictly positive-frequency component of I/Q samples.
 
@@ -1205,6 +1442,11 @@ def estimate_complex_fft_positive_peak_frequency(samples, sample_period, window=
 # 参数 sample：采样。
 # 参数 maximum_amplitude：maximum幅度。
 # 返回路径：clamp(sample, -limit, limit)。
+# Coordinate limit rf amplitude.
+# Input sample: Sample supplied by the caller.
+# Input maximum_amplitude: Maximum amplitude supplied by the caller.
+# Return case: the result of clamp.
+# Delegates to abs, as_float, clamp.
 def limit_rf_amplitude(sample, maximum_amplitude):
     """对单个射频时域采样值执行对称限幅。
 
@@ -1226,6 +1468,14 @@ def limit_rf_amplitude(sample, maximum_amplitude):
 # 返回路径：output。
 # 返回路径：limit_rf_amplitude(output, maximum_amplitude)。
 # 分支条件：maximum_amplitude is None；满足时执行对应分支。
+# Coordinate amplify rf signal.
+# Input sample: Sample supplied by the caller.
+# Input gain_db: Gain db supplied by the caller. Defaults to 0.0.
+# Input maximum_amplitude: Maximum amplitude supplied by the caller. Defaults to None.
+# Return case: the output value.
+# Return case: the result of limit_rf_amplitude.
+# Early exit when maximum_amplitude is None: the output value.
+# Delegates to math.pow, as_float, limit_rf_amplitude.
 def amplify_rf_signal(sample, gain_db=0.0, maximum_amplitude=None):
     """按 dB 增益放大单个射频时域采样值。
 
@@ -1249,6 +1499,12 @@ def amplify_rf_signal(sample, gain_db=0.0, maximum_amplitude=None):
 # 参数 gain_db：增益db；默认 0.0。
 # 参数 maximum_output_amplitude：maximum输出幅度；默认 None。
 # 返回路径：amplify_rf_signal(sample, gain_db, maximum_output_amplitude)。
+# Coordinate amplify rf excitation.
+# Input sample: Sample supplied by the caller.
+# Input gain_db: Gain db supplied by the caller. Defaults to 0.0.
+# Input maximum_output_amplitude: Maximum output amplitude supplied by the caller. Defaults to None.
+# Return case: the result of amplify_rf_signal.
+# Delegates to amplify_rf_signal.
 def amplify_rf_excitation(sample, gain_db=0.0, maximum_output_amplitude=None):
     """射频激励级或驱动级放大。
 
@@ -1271,6 +1527,16 @@ def amplify_rf_excitation(sample, gain_db=0.0, maximum_output_amplitude=None):
 # 返回路径：output。
 # 返回路径：limit_rf_amplitude(output, maximum_peak_amplitude)。
 # 分支条件：maximum_output_power_watts is None；满足时执行对应分支。
+# Coordinate amplify rf power.
+# Input sample: Sample supplied by the caller.
+# Input gain_db: Gain db supplied by the caller. Defaults to 0.0.
+# Input maximum_output_power_watts: Maximum output power watts supplied by the caller. Defaults to None.
+# Input impedance_ohms: Impedance ohms supplied by the caller. Defaults to 50.0.
+# Return case: the output value.
+# Return case: the result of limit_rf_amplitude.
+# Early exit when maximum_output_power_watts is None: the output value.
+# Delegates to amplify_rf_signal, as_float, math.sqrt.
+# Delegates to limit_rf_amplitude.
 def amplify_rf_power(
     sample,
     gain_db=0.0,
@@ -1308,6 +1574,16 @@ def amplify_rf_power(
 # 返回路径：tuple(outputs)。
 # 分支条件：isinstance(small_signal_inputs, (tuple, list))；满足时执行对应分支。
 # 分支条件：gate_controls is None；满足时执行对应分支。
+# Coordinate amplify rf final power 2.
+# Input small_signal_inputs: Small signal inputs supplied by the caller.
+# Input gate_controls: Gate controls supplied by the caller. Defaults to None.
+# Input gain_db: Gain db supplied by the caller. Defaults to 0.0.
+# Input maximum_output_power_watts: Maximum output power watts supplied by the caller. Defaults to None.
+# Input impedance_ohms: Impedance ohms supplied by the caller. Defaults to 50.0.
+# Input gate_threshold: Gate threshold supplied by the caller. Defaults to 0.5.
+# Return case: the result of tuple.
+# Updates member state: outputs.
+# Delegates to as_float, outputs.append, amplify_rf_power.
 def amplify_rf_final_power_2(
     small_signal_inputs,
     gate_controls=None,
@@ -1366,6 +1642,15 @@ def amplify_rf_final_power_2(
 # 返回路径：0.0。
 # 返回路径：amplify_rf_signal(sample, gain_db, maximum_output_amplitude)。
 # 分支条件：not enabled；满足时执行对应分支。
+# Coordinate amplify rf relay.
+# Input sample: Sample supplied by the caller.
+# Input gain_db: Gain db supplied by the caller. Defaults to 0.0.
+# Input enabled: Enabled supplied by the caller. Defaults to True.
+# Input maximum_output_amplitude: Maximum output amplitude supplied by the caller. Defaults to None.
+# Return case: 0.0.
+# Return case: the result of amplify_rf_signal.
+# Early exit when not enabled: 0.0.
+# Delegates to amplify_rf_signal.
 def amplify_rf_relay(sample, gain_db=0.0, enabled=True, maximum_output_amplitude=None):
     """中继放大器。
 
@@ -1387,6 +1672,11 @@ def amplify_rf_relay(sample, gain_db=0.0, enabled=True, maximum_output_amplitude
 # 参数 channel_samples：通道采样点集合。
 # 参数 wavelengths_nm：wavelengthsnm。
 # 返回路径：tuple(((as_float(wavelengths[index]), as_float(samples[index])) for index in range(count)))。
+# Coordinate multiplex wavelength division.
+# Input channel_samples: Channel samples supplied by the caller.
+# Input wavelengths_nm: Wavelengths nm supplied by the caller.
+# Return case: the result of tuple.
+# Delegates to as_float.
 def multiplex_wavelength_division(channel_samples, wavelengths_nm):
     """波分复用：将多个通道与波长标识组合为复用谱线。
 
@@ -1415,6 +1705,18 @@ def multiplex_wavelength_division(channel_samples, wavelengths_nm):
 # 参数 output_filter_cutoff_hz：输出滤波cutoffHz；默认 None。
 # 参数 dt：dt；默认 0.0。
 # 返回路径：tuple((control_rf_channel_amplitude_phase(input_iq=sample, previous_output_iq=previous[index] if index < len(previous) else (0.0, 0.0), input_gain_db=。
+# Coordinate control rf beam array.
+# Input channel_inputs: Channel inputs supplied by the caller.
+# Input previous_outputs_iq: Previous outputs iq supplied by the caller. Defaults to None.
+# Input input_gain_db: Input gain db supplied by the caller. Defaults to 0.0.
+# Input amplitude_weights: Amplitude weights supplied by the caller. Defaults to None.
+# Input phase_weights_deg: Phase weights deg supplied by the caller. Defaults to None.
+# Input scan_angle_deg: Scan angle deg supplied by the caller. Defaults to 0.0.
+# Input element_spacing_wavelength: Element spacing wavelength supplied by the caller. Defaults to 0.5.
+# Input output_filter_cutoff_hz: Output filter cutoff hz supplied by the caller. Defaults to None.
+# Input dt: Simulation interval in seconds for this sample. Defaults to 0.0.
+# Return case: the result of tuple.
+# Delegates to control_rf_channel_amplitude_phase, _weight_at.
 def control_rf_beam_array(
     channel_inputs,
     previous_outputs_iq=None,
@@ -1474,6 +1776,21 @@ def control_rf_beam_array(
 # 返回路径：(low_pass_rf_filter(output_i, previous_i, output_filter_cutoff_hz, dt), low_pass_rf_filter(output_q, previous_q, output_filter_cutoff_hz, dt))。
 # 分支条件：not enabled；满足时执行对应分支。
 # 分支条件：maximum_output_amplitude is not None；满足时执行对应分支。
+# Coordinate process rf frontend.
+# Input input_iq: Input iq supplied by the caller.
+# Input previous_output_iq: Previous output iq supplied by the caller. Defaults to (0.0, 0.0).
+# Input enabled: Enabled supplied by the caller. Defaults to True.
+# Input lna_gain_db: Lna gain db supplied by the caller. Defaults to 0.0.
+# Input maximum_output_amplitude: Maximum output amplitude supplied by the caller. Defaults to None.
+# Input output_filter_cutoff_hz: Output filter cutoff hz supplied by the caller. Defaults to None.
+# Input dt: Simulation interval in seconds for this sample. Defaults to 0.0.
+# Return case: a tuple containing 0.0, 0.0.
+# Return case: a tuple containing the output i value, the output q value.
+# Return case: a tuple containing the result of low_pass_rf_filter, the result of low_pass_rf_filter.
+# Early exit when not enabled: a tuple containing 0.0, 0.0.
+# Early exit when output_filter_cutoff_hz is None: a tuple containing the output i value, the output q value.
+# Delegates to _as_iq_sample, math.pow, as_float.
+# Delegates to abs, math.sqrt, low_pass_rf_filter.
 def process_rf_frontend(
     input_iq,
     previous_output_iq=(0.0, 0.0),
@@ -1524,6 +1841,12 @@ def process_rf_frontend(
 # 参数 output_count：输出数量；默认 1。
 # 参数 insertion_loss_db：insertion丢失db；默认 0.0。
 # 返回路径：_split_rf_power(combined, output_count, insertion_loss_db)。
+# Combine split rf power.
+# Input input_samples: Input samples supplied by the caller.
+# Input output_count: Output count supplied by the caller. Defaults to 1.
+# Input insertion_loss_db: Insertion loss db supplied by the caller. Defaults to 0.0.
+# Return case: the result of _split_rf_power.
+# Delegates to as_float, _split_rf_power.
 def combine_split_rf_power(input_samples, output_count=1, insertion_loss_db=0.0):
     """合路功分：先相干合路，再等功率分配。
 
@@ -1548,6 +1871,16 @@ def combine_split_rf_power(input_samples, output_count=1, insertion_loss_db=0.0)
 # 返回路径：0。
 # 返回路径：int(math.floor(normalized * maximum_code + 0.5))。
 # 分支条件：full_scale == 0.0；满足时执行对应分支。
+# Coordinate adc convert rf.
+# Input sample: Sample supplied by the caller.
+# Input resolution_bits: Resolution bits supplied by the caller. Defaults to 12.
+# Input full_scale_amplitude: Full scale amplitude supplied by the caller. Defaults to 1.0.
+# Input offset: Offset supplied by the caller. Defaults to 0.0.
+# Return case: 0.
+# Return case: the result of int.
+# Early exit when full_scale == 0.0: 0.
+# Delegates to as_float, abs, clamp.
+# Delegates to math.floor.
 def adc_convert_rf(sample, resolution_bits=12, full_scale_amplitude=1.0, offset=0.0):
     """射频接收链路单采样点 A/D 转换。
 
@@ -1579,6 +1912,15 @@ def adc_convert_rf(sample, resolution_bits=12, full_scale_amplitude=1.0, offset=
 # 返回路径：as_float(offset)。
 # 返回路径：(normalized * 2.0 - 1.0) * full_scale + as_float(offset)。
 # 分支条件：full_scale == 0.0；满足时执行对应分支。
+# Coordinate dac convert rf.
+# Input code: Code supplied by the caller.
+# Input resolution_bits: Resolution bits supplied by the caller. Defaults to 12.
+# Input full_scale_amplitude: Full scale amplitude supplied by the caller. Defaults to 1.0.
+# Input offset: Offset supplied by the caller. Defaults to 0.0.
+# Return case: the result of as_float.
+# Return case: (normalized * 2.0 - 1.0) * full_scale + as_float(offset).
+# Early exit when full_scale == 0.0: the result of as_float.
+# Delegates to as_float, abs, math.floor.
 def dac_convert_rf(code, resolution_bits=12, full_scale_amplitude=1.0, offset=0.0):
     """射频激励链路单采样点 D/A 转换。
 
@@ -1612,6 +1954,18 @@ def dac_convert_rf(code, resolution_bits=12, full_scale_amplitude=1.0, offset=0.
 # 返回路径：(0.0, 0.0)。
 # 返回路径：(clamp(restored_i / full_scale, -1.0, 1.0), clamp(restored_q / full_scale, -1.0, 1.0))。
 # 分支条件：full_scale == 0.0；满足时执行对应分支。
+# Coordinate adc codes to normalized iq.
+# Input i_code: I code supplied by the caller.
+# Input q_code: Q code supplied by the caller.
+# Input resolution_bits: Resolution bits supplied by the caller. Defaults to 12.
+# Input full_scale_amplitude: Full scale amplitude supplied by the caller. Defaults to 1.0.
+# Input i_offset: I offset supplied by the caller. Defaults to 0.0.
+# Input q_offset: Q offset supplied by the caller. Defaults to 0.0.
+# Return case: a tuple containing 0.0, 0.0.
+# Return case: a tuple containing the result of clamp, the result of clamp.
+# Early exit when full_scale == 0.0: a tuple containing 0.0, 0.0.
+# Delegates to abs, as_float, dac_convert_rf.
+# Delegates to clamp.
 def adc_codes_to_normalized_iq(
     i_code,
     q_code,
@@ -1649,6 +2003,16 @@ def adc_codes_to_normalized_iq(
 # 返回路径：(0, 0)。
 # 返回路径：(adc_convert_rf(i_sample, resolution_bits, full_scale), adc_convert_rf(q_sample, resolution_bits, full_scale))。
 # 分支条件：full_scale == 0.0；满足时执行对应分支。
+# Coordinate normalized iq to dac codes.
+# Input i_value: I value supplied by the caller.
+# Input q_value: Q value supplied by the caller.
+# Input resolution_bits: Resolution bits supplied by the caller. Defaults to 12.
+# Input full_scale_amplitude: Full scale amplitude supplied by the caller. Defaults to 1.0.
+# Return case: a tuple containing 0, 0.
+# Return case: a tuple containing the result of adc_convert_rf, the result of adc_convert_rf.
+# Early exit when full_scale == 0.0: a tuple containing 0, 0.
+# Delegates to abs, as_float, clamp.
+# Delegates to adc_convert_rf.
 def normalized_iq_to_dac_codes(i_value, q_value, resolution_bits=12, full_scale_amplitude=1.0):
     """将归一化数字基带 I/Q 量化为两路 DAC 输入码。
 
@@ -1679,6 +2043,13 @@ def normalized_iq_to_dac_codes(i_value, q_value, resolution_bits=12, full_scale_
 # 返回路径：(as_float(sample), 0.0)。
 # 分支条件：isinstance(sample, complex)；满足时执行对应分支。
 # 分支条件：isinstance(sample, (tuple, list)) and len(sample) >= 2；满足时执行对应分支。
+# Coordinate as iq sample.
+# Input sample: Sample supplied by the caller.
+# Return case: a tuple containing the result of as_float, the result of as_float.
+# Return case: a tuple containing the result of as_float, 0.0.
+# Early exit when isinstance(sample, complex): a tuple containing the result of as_float, the result of as_float.
+# Early exit when isinstance(sample, (tuple, list)) and len(sample) >= 2: a tuple containing the result of as_float, the result of as_float.
+# Delegates to as_float.
 def _as_iq_sample(sample):
     """将单路基带采样值转换为有限 I/Q 分量。
 
@@ -1700,6 +2071,12 @@ def _as_iq_sample(sample):
 # 参数 index：索引。
 # 参数 default：默认。
 # 返回路径：as_float(source[index], default) if index < len(source) else default。
+# Coordinate weight at.
+# Input weights: Weights supplied by the caller.
+# Input index: Index supplied by the caller.
+# Input default: Default supplied by the caller.
+# Return case: the result of as_float or the default value.
+# Delegates to as_float.
 def _weight_at(weights, index, default):
     """读取指定通道权重。
 
@@ -1720,6 +2097,13 @@ def _weight_at(weights, index, default):
 # 参数 amplitude_weights：幅度weights；默认 None。
 # 参数 phase_weights_deg：相位weightsdeg；默认 None。
 # 返回路径：(total_i, total_q)。
+# Coordinate dbf form baseband signal.
+# Input samples: Samples supplied by the caller.
+# Input amplitude_weights: Amplitude weights supplied by the caller. Defaults to None.
+# Input phase_weights_deg: Phase weights deg supplied by the caller. Defaults to None.
+# Return case: a tuple containing the total i value, the total q value.
+# Delegates to _as_iq_sample, _weight_at, math.radians.
+# Delegates to math.cos, math.sin.
 def dbf_form_baseband_signal(samples, amplitude_weights=None, phase_weights_deg=None):
     """DBF 数字波束形成：对多路基带信号执行幅相加权和矢量合成。
 
@@ -1752,6 +2136,15 @@ def dbf_form_baseband_signal(samples, amplitude_weights=None, phase_weights_deg=
 # 返回路径：previous。
 # 返回路径：previous + clamp(alpha, 0.0, 1.0) * (as_float(sample) - previous)。
 # 分支条件：cutoff <= 0.0 or step <= 0.0；满足时执行对应分支。
+# Coordinate low pass rf filter.
+# Input sample: Sample supplied by the caller.
+# Input previous_output: Previous output supplied by the caller.
+# Input cutoff_frequency_hz: Cutoff frequency hz supplied by the caller.
+# Input dt: Simulation interval in seconds for this sample.
+# Return case: the previous value.
+# Return case: previous + clamp(alpha, 0.0, 1.0) * (as_float(sample) - previous).
+# Early exit when cutoff <= 0.0 or step <= 0.0: the previous value.
+# Delegates to as_float, math.exp, clamp.
 def low_pass_rf_filter(sample, previous_output, cutoff_frequency_hz, dt):
     """一阶低通滤波。
 
@@ -1782,6 +2175,16 @@ def low_pass_rf_filter(sample, previous_output, cutoff_frequency_hz, dt):
 # 返回路径：previous。
 # 返回路径：decay * (previous + current - previous_sample)。
 # 分支条件：cutoff < 0.0 or step <= 0.0；满足时执行对应分支。
+# Coordinate high pass rf filter.
+# Input sample: Sample supplied by the caller.
+# Input previous_input: Previous input supplied by the caller.
+# Input previous_output: Previous output supplied by the caller.
+# Input cutoff_frequency_hz: Cutoff frequency hz supplied by the caller.
+# Input dt: Simulation interval in seconds for this sample.
+# Return case: the previous value.
+# Return case: decay * (previous + current - previous_sample).
+# Early exit when cutoff < 0.0 or step <= 0.0: the previous value.
+# Delegates to as_float, math.exp.
 def high_pass_rf_filter(sample, previous_input, previous_output, cutoff_frequency_hz, dt):
     """一阶高通滤波。
 
@@ -1815,6 +2218,13 @@ def high_pass_rf_filter(sample, previous_input, previous_output, cutoff_frequenc
 # 返回路径：None。
 # 返回路径：(low_cutoff, high_cutoff)。
 # 分支条件：low_cutoff < 0.0 or high_cutoff <= low_cutoff；满足时执行对应分支。
+# Coordinate valid rf band.
+# Input low_cutoff_frequency_hz: Low cutoff frequency hz supplied by the caller.
+# Input high_cutoff_frequency_hz: High cutoff frequency hz supplied by the caller.
+# Return case: None.
+# Return case: a tuple containing the low cutoff value, the high cutoff value.
+# Early exit when low_cutoff < 0.0 or high_cutoff <= low_cutoff: None.
+# Delegates to as_float.
 def _valid_rf_band(low_cutoff_frequency_hz, high_cutoff_frequency_hz):
     """返回已归一化且有效的带通频率范围，或 ``None``。"""
     low_cutoff = as_float(low_cutoff_frequency_hz)
@@ -1835,6 +2245,19 @@ def _valid_rf_band(low_cutoff_frequency_hz, high_cutoff_frequency_hz):
 # 返回路径：(previous_high_pass, previous)。
 # 返回路径：(high_pass_output, band_pass_output)。
 # 分支条件：band is None or as_float(dt) <= 0.0；满足时执行对应分支。
+# Coordinate band pass rf filter.
+# Input sample: Sample supplied by the caller.
+# Input previous_input: Previous input supplied by the caller.
+# Input previous_high_pass_output: Previous high pass output supplied by the caller.
+# Input previous_output: Previous output supplied by the caller.
+# Input low_cutoff_frequency_hz: Low cutoff frequency hz supplied by the caller.
+# Input high_cutoff_frequency_hz: High cutoff frequency hz supplied by the caller.
+# Input dt: Simulation interval in seconds for this sample.
+# Return case: a tuple containing the previous high pass value, the previous value.
+# Return case: a tuple containing the high pass output value, the band pass output value.
+# Early exit when band is None or as_float(dt) <= 0.0: a tuple containing the previous high pass value, the previous value.
+# Delegates to as_float, _valid_rf_band, high_pass_rf_filter.
+# Delegates to low_pass_rf_filter.
 def band_pass_rf_filter(
     sample,
     previous_input,
@@ -1890,6 +2313,23 @@ def band_pass_rf_filter(
 # 返回路径：(filtered_sample, {'configuration': list(configuration), 'input_history': history[-(taps_count - 1):], 'taps': taps}, {'low_cutoff_hz': low_cutoff_hz,。
 # 分支条件：step <= 0.0；满足时执行对应分支。
 # 分支条件：high_cutoff_hz <= low_cutoff_hz；满足时执行对应分支。
+# Coordinate band pass fir filter.
+# Input sample: Sample supplied by the caller.
+# Input center_frequency_hz: Center frequency hz supplied by the caller.
+# Input bandwidth_hz: Bandwidth hz supplied by the caller.
+# Input dt: Simulation interval in seconds for this sample.
+# Input state: Mutable state owned by the current session or component. Defaults to None.
+# Input tap_count: Tap count supplied by the caller. Defaults to 129.
+# Return case: a tuple containing 0.0, a dictionary with , a dictionary with low_cutoff_hz, high_cutoff_hz, group_delay_samples.
+# Return case: the result of band_pass_fir_filter.
+# Return case: a tuple containing the filtered sample value, a dictionary with configuration, input_history, taps, a dictionary with low_cutoff_hz, high_cutoff_hz, group_delay_samples.
+# Updates member state: taps, history.
+# Early exit when step <= 0.0: a tuple containing 0.0, a dictionary with , a dictionary with low_cutoff_hz, high_cutoff_hz, group_delay_samples.
+# Early exit when high_cutoff_hz <= low_cutoff_hz: a tuple containing 0.0, a dictionary with , a dictionary with low_cutoff_hz, high_cutoff_hz, group_delay_samples.
+# Early exit when not taps: the result of band_pass_fir_filter.
+# Delegates to as_float, previous.get, math.sin.
+# Delegates to math.cos, taps.append, math.hypot.
+# Delegates to band_pass_fir_filter, history.append, reversed.
 def band_pass_fir_filter(
     sample,
     center_frequency_hz,
@@ -2013,6 +2453,18 @@ def band_pass_fir_filter(
 # 返回路径：previous。
 # 返回路径：as_float(sample) - band_pass_output。
 # 分支条件：band is None or as_float(dt) <= 0.0；满足时执行对应分支。
+# Coordinate band stop rf filter.
+# Input sample: Sample supplied by the caller.
+# Input previous_input: Previous input supplied by the caller.
+# Input previous_high_pass_output: Previous high pass output supplied by the caller.
+# Input previous_output: Previous output supplied by the caller.
+# Input low_cutoff_frequency_hz: Low cutoff frequency hz supplied by the caller.
+# Input high_cutoff_frequency_hz: High cutoff frequency hz supplied by the caller.
+# Input dt: Simulation interval in seconds for this sample.
+# Return case: the previous value.
+# Return case: as_float(sample) - band_pass_output.
+# Early exit when band is None or as_float(dt) <= 0.0: the previous value.
+# Delegates to as_float, _valid_rf_band, band_pass_rf_filter.
 def band_stop_rf_filter(
     sample,
     previous_input,
@@ -2063,6 +2515,20 @@ def band_stop_rf_filter(
 # 返回路径：(mixed_i, mixed_q)。
 # 返回路径：(low_pass_rf_filter(mixed_i, previous_i, low_pass_cutoff_hz, dt), low_pass_rf_filter(mixed_q, previous_q, low_pass_cutoff_hz, dt))。
 # 分支条件：low_pass_cutoff_hz is None；满足时执行对应分支。
+# Coordinate downconvert rf signal.
+# Input rf_sample: Rf sample supplied by the caller.
+# Input lo_frequency_hz: Lo frequency hz supplied by the caller.
+# Input time: Current simulation time in seconds. Defaults to 0.0.
+# Input lo_phase_deg: Lo phase deg supplied by the caller. Defaults to 0.0.
+# Input conversion_gain: Conversion gain supplied by the caller. Defaults to 1.0.
+# Input previous_output_iq: Previous output iq supplied by the caller. Defaults to (0.0, 0.0).
+# Input low_pass_cutoff_hz: Low pass cutoff hz supplied by the caller. Defaults to None.
+# Input dt: Simulation interval in seconds for this sample. Defaults to 0.0.
+# Return case: a tuple containing the mixed i value, the mixed q value.
+# Return case: a tuple containing the result of low_pass_rf_filter, the result of low_pass_rf_filter.
+# Early exit when low_pass_cutoff_hz is None: a tuple containing the mixed i value, the mixed q value.
+# Delegates to as_float, math.radians, math.cos.
+# Delegates to math.sin, _as_iq_sample, low_pass_rf_filter.
 def downconvert_rf_signal(
     rf_sample,
     lo_frequency_hz,
@@ -2113,6 +2579,15 @@ def downconvert_rf_signal(
 # 参数 lo_phase_deg：lo相位deg；默认 0.0。
 # 参数 conversion_gain：conversion增益；默认 1.0。
 # 返回路径：as_float(conversion_gain, 1.0) * (input_i * math.cos(phase) - input_q * math.sin(phase))。
+# Coordinate upconvert rf signal.
+# Input input_iq: Input iq supplied by the caller.
+# Input lo_frequency_hz: Lo frequency hz supplied by the caller.
+# Input time: Current simulation time in seconds. Defaults to 0.0.
+# Input lo_phase_deg: Lo phase deg supplied by the caller. Defaults to 0.0.
+# Input conversion_gain: Conversion gain supplied by the caller. Defaults to 1.0.
+# Return case: as_float(conversion_gain, 1.0) * (input_i * math.cos(phase) - input_q * math.sin(phase)).
+# Delegates to _as_iq_sample, as_float, math.radians.
+# Delegates to math.cos, math.sin.
 def upconvert_rf_signal(
     input_iq,
     lo_frequency_hz,
@@ -2148,6 +2623,12 @@ def upconvert_rf_signal(
 # 参数 output_count：输出数量。
 # 参数 insertion_loss_db：insertion丢失db；默认 0.0。
 # 返回路径：[output] * count。
+# Split rf power.
+# Input sample: Sample supplied by the caller.
+# Input output_count: Output count supplied by the caller.
+# Input insertion_loss_db: Insertion loss db supplied by the caller. Defaults to 0.0.
+# Return case: [output] * count.
+# Delegates to as_float, math.sqrt, math.pow.
 def _split_rf_power(sample, output_count, insertion_loss_db = 0.0):
     """将单路射频时域样本等功率分配到多路输出。
 
@@ -2175,6 +2656,16 @@ def _split_rf_power(sample, output_count, insertion_loss_db = 0.0):
 # 返回路径：(off, off)。
 # 分支条件：selected == 0；满足时执行对应分支。
 # 分支条件：selected == 1；满足时执行对应分支。
+# Coordinate sp2t switch.
+# Input input_sample: Input sample supplied by the caller.
+# Input selected_throw: Selected throw supplied by the caller. Defaults to 0.
+# Input off_value: Off value supplied by the caller. Defaults to 0.0.
+# Return case: a tuple containing the signal value, the off value.
+# Return case: a tuple containing the off value, the signal value.
+# Return case: a tuple containing the off value, the off value.
+# Early exit when selected == 0: a tuple containing the signal value, the off value.
+# Early exit when selected == 1: a tuple containing the off value, the signal value.
+# Delegates to as_float.
 def sp2t_switch(input_sample, selected_throw=0, off_value=0.0):
     """SP2T 单刀双掷开关。
 
@@ -2204,6 +2695,12 @@ def sp2t_switch(input_sample, selected_throw=0, off_value=0.0):
 # 参数 input_b：输入b。
 # 参数 insertion_loss_db：insertion丢失db；默认 0.0。
 # 返回路径：_split_rf_power(input_a, 4, insertion_loss_db) + _split_rf_power(input_b, 4, insertion_loss_db)。
+# Split rf power 2 to 8.
+# Input input_a: Input a supplied by the caller.
+# Input input_b: Input b supplied by the caller.
+# Input insertion_loss_db: Insertion loss db supplied by the caller. Defaults to 0.0.
+# Return case: _split_rf_power(input_a, 4, insertion_loss_db) + _split_rf_power(input_b, 4, insertion_loss_db).
+# Delegates to _split_rf_power.
 def split_rf_power_2_to_8(input_a, input_b, insertion_loss_db=0.0):
     """二分八功分：两路输入分别等功率分为四路。
 
@@ -2230,6 +2727,15 @@ def split_rf_power_2_to_8(input_a, input_b, insertion_loss_db=0.0):
 # 返回路径：as_float(default)。
 # 返回路径：select_rf_switch(excitation_inputs, selected_index, default)。
 # 分支条件：not enabled；满足时执行对应分支。
+# Select excitation signal.
+# Input excitation_inputs: Excitation inputs supplied by the caller.
+# Input selected_index: Selected index supplied by the caller. Defaults to 0.
+# Input enabled: Enabled supplied by the caller. Defaults to True.
+# Input default: Default supplied by the caller. Defaults to 0.0.
+# Return case: the result of as_float.
+# Return case: the result of select_rf_switch.
+# Early exit when not enabled: the result of as_float.
+# Delegates to as_float, select_rf_switch.
 def select_excitation_signal(excitation_inputs, selected_index=0, enabled=True, default=0.0):
     """激励信号选择。
 
@@ -2255,6 +2761,16 @@ def select_excitation_signal(excitation_inputs, selected_index=0, enabled=True, 
 # 返回路径：(0.0,) * len(enables)。
 # 返回路径：tuple((active_output if bool(enabled) else 0.0 for enabled in enables))。
 # 分支条件：active_count == 0；满足时执行对应分支。
+# Coordinate control excitation power split.
+# Input excitation_sample: Excitation sample supplied by the caller.
+# Input output_enables: Output enables supplied by the caller. Defaults to None.
+# Input gain_db: Gain db supplied by the caller. Defaults to 0.0.
+# Input insertion_loss_db: Insertion loss db supplied by the caller. Defaults to 0.0.
+# Return case: (0.0,) * len(enables).
+# Return case: the result of tuple.
+# Early exit when active_count == 0: (0.0,) * len(enables).
+# Delegates to amplify_rf_excitation, as_float, math.sqrt.
+# Delegates to math.pow.
 def control_excitation_power_split(
     excitation_sample,
     output_enables=None,
@@ -2297,6 +2813,23 @@ def control_excitation_power_split(
 # 返回路径：(controlled_i, controlled_q)。
 # 返回路径：(low_pass_rf_filter(controlled_i, previous_i, output_filter_cutoff_hz, dt), low_pass_rf_filter(controlled_q, previous_q, output_filter_cutoff_hz, dt))。
 # 分支条件：output_filter_cutoff_hz is None；满足时执行对应分支。
+# Coordinate control rf channel amplitude phase.
+# Input input_iq: Input iq supplied by the caller.
+# Input previous_output_iq: Previous output iq supplied by the caller. Defaults to (0.0, 0.0).
+# Input input_gain_db: Input gain db supplied by the caller. Defaults to 0.0.
+# Input amplitude_weight: Amplitude weight supplied by the caller. Defaults to 1.0.
+# Input phase_weight_deg: Phase weight deg supplied by the caller. Defaults to 0.0.
+# Input scan_angle_deg: Scan angle deg supplied by the caller. Defaults to 0.0.
+# Input element_index: Element index supplied by the caller. Defaults to 0.
+# Input element_spacing_wavelength: Element spacing wavelength supplied by the caller. Defaults to 0.5.
+# Input output_filter_cutoff_hz: Output filter cutoff hz supplied by the caller. Defaults to None.
+# Input dt: Simulation interval in seconds for this sample. Defaults to 0.0.
+# Return case: a tuple containing the controlled i value, the controlled q value.
+# Return case: a tuple containing the result of low_pass_rf_filter, the result of low_pass_rf_filter.
+# Early exit when output_filter_cutoff_hz is None: a tuple containing the controlled i value, the controlled q value.
+# Delegates to _as_iq_sample, math.pow, as_float.
+# Delegates to math.sin, math.radians, math.cos.
+# Delegates to low_pass_rf_filter.
 def control_rf_channel_amplitude_phase(
     input_iq,
     previous_output_iq=(0.0, 0.0),
@@ -2352,6 +2885,12 @@ def control_rf_channel_amplitude_phase(
 # 参数 amplitude_scale：幅度缩放；默认 1.0。
 # 参数 phase_shift_deg：相位shiftdeg；默认 0.0。
 # 返回路径：amplitude * math.cos(phase_rad)。
+# Coordinate control signal amplitude phase.
+# Input input_signal: Input signal supplied by the caller.
+# Input amplitude_scale: Amplitude scale supplied by the caller. Defaults to 1.0.
+# Input phase_shift_deg: Phase shift deg supplied by the caller. Defaults to 0.0.
+# Return case: amplitude * math.cos(phase_rad).
+# Delegates to as_float, math.radians, math.cos.
 def control_signal_amplitude_phase(input_signal, amplitude_scale=1.0, phase_shift_deg=0.0):
     """对实数信号执行通用幅度和相位控制。
 
@@ -2380,6 +2919,13 @@ def control_signal_amplitude_phase(input_signal, amplitude_scale=1.0, phase_shif
 # 返回路径：as_float(default)。
 # 返回路径：as_float(source[index], default)。
 # 分支条件：index < 0 or index >= len(source)；满足时执行对应分支。
+# Select rf switch.
+# Input inputs: Named component inputs for the current sample.
+# Input selected_index: Selected index supplied by the caller. Defaults to 0.
+# Input default: Default supplied by the caller. Defaults to 0.0.
+# Return case: the result of as_float.
+# Early exit when index < 0 or index >= len(source): the result of as_float.
+# Delegates to as_float.
 def select_rf_switch(inputs, selected_index=0, default=0.0):
     """射频多选一开关选择。
 
@@ -2410,6 +2956,14 @@ def select_rf_switch(inputs, selected_index=0, default=0.0):
 # 返回路径：as_float(fallback)。
 # 分支条件：key in source；满足时执行对应分支。
 # 分支条件：value is not None；满足时执行对应分支。
+# Coordinate first numeric.
+# Input parameters: Component parameter values used during this operation.
+# Input keys: Keys supplied by the caller.
+# Input fallback: Value returned when the preferred input is unavailable. Defaults to 0.0.
+# Return case: the value value.
+# Return case: the result of as_float.
+# Early exit when value is not None: the value value.
+# Delegates to as_float.
 def first_numeric(parameters, keys, fallback=0.0):
     """从参数字典中读取第一个有效数值。
 
@@ -2440,6 +2994,17 @@ def first_numeric(parameters, keys, fallback=0.0):
 # 返回路径：previous_value + alpha * (target_value - previous_value)。
 # 分支条件：step == 0.0；满足时执行对应分支。
 # 分支条件：tau == 0.0；满足时执行对应分支。
+# Coordinate first order response.
+# Input previous: Previous supplied by the caller.
+# Input target: Target supplied by the caller.
+# Input time_constant: Time constant supplied by the caller.
+# Input dt: Simulation interval in seconds for this sample.
+# Return case: the previous value value.
+# Return case: the target value value.
+# Return case: previous_value + alpha * (target_value - previous_value).
+# Early exit when step == 0.0: the previous value value.
+# Early exit when tau == 0.0: the target value value.
+# Delegates to as_float, clamp.
 def first_order_response(previous, target, time_constant, dt):
     """计算一阶惯性环节在一个仿真步内的输出。
 
@@ -2471,6 +3036,14 @@ def first_order_response(previous, target, time_constant, dt):
 # 参数 fall_rate：fall速率。
 # 参数 dt：dt。
 # 返回路径：previous_value + clamp(delta, -limit, limit)。
+# Coordinate rate limit.
+# Input previous: Previous supplied by the caller.
+# Input target: Target supplied by the caller.
+# Input rise_rate: Rise rate supplied by the caller.
+# Input fall_rate: Fall rate supplied by the caller.
+# Input dt: Simulation interval in seconds for this sample.
+# Return case: previous_value + clamp(delta, -limit, limit).
+# Delegates to as_float, clamp.
 def rate_limit(previous, target, rise_rate, fall_rate, dt):
     """按上升和下降速率限制信号变化。
 
@@ -2501,6 +3074,16 @@ def rate_limit(previous, target, rise_rate, fall_rate, dt):
 # 返回路径：math.fmod(elapsed, cycle) < high_width。
 # 分支条件：cycle <= 0.0；满足时执行对应分支。
 # 分支条件：elapsed < 0.0；满足时执行对应分支。
+# Coordinate periodic gate.
+# Input time: Current simulation time in seconds.
+# Input period: Period supplied by the caller.
+# Input width: Width supplied by the caller.
+# Input start: Start supplied by the caller. Defaults to 0.0.
+# Return case: False.
+# Return case: the boolean comparison result.
+# Early exit when cycle <= 0.0: False.
+# Early exit when elapsed < 0.0: False.
+# Delegates to as_float, clamp, math.fmod.
 def periodic_gate(time, period, width, start=0.0):
     """判断时间点是否位于周期门控的高电平窗口内。
 
@@ -2531,6 +3114,15 @@ def periodic_gate(time, period, width, start=0.0):
 # 参数 start：启动；默认 0.0。
 # 参数 low_value：low值；默认 0.0。
 # 返回路径：as_float(amplitude) if periodic_gate(time, period, width, start) else as_float(low_value)。
+# Coordinate pulse train.
+# Input time: Current simulation time in seconds.
+# Input amplitude: Amplitude supplied by the caller.
+# Input period: Period supplied by the caller.
+# Input width: Width supplied by the caller.
+# Input start: Start supplied by the caller. Defaults to 0.0.
+# Input low_value: Low value supplied by the caller. Defaults to 0.0.
+# Return case: the result of as_float or the result of as_float.
+# Delegates to periodic_gate, as_float.
 def pulse_train(time, amplitude, period, width, start=0.0, low_value=0.0):
     """生成指定时刻的矩形脉冲序列采样值。
 
@@ -2553,6 +3145,12 @@ def pulse_train(time, amplitude, period, width, start=0.0, low_value=0.0):
 # 参数 step_index：阶跃索引；默认 0。
 # 参数 time：时间；默认 0.0。
 # 返回路径：(raw - math.floor(raw)) * 2.0 - 1.0。
+# Coordinate deterministic noise.
+# Input seed: Seed supplied by the caller.
+# Input step_index: Step index supplied by the caller. Defaults to 0.
+# Input time: Current simulation time in seconds. Defaults to 0.0.
+# Return case: (raw - math.floor(raw)) * 2.0 - 1.0.
+# Delegates to as_float, math.sin, math.floor.
 def deterministic_noise(seed, step_index=0, time=0.0):
     """生成可复现的伪随机噪声。
 
@@ -2574,6 +3172,13 @@ def deterministic_noise(seed, step_index=0, time=0.0):
 # 参数 step_index：阶跃索引；默认 0。
 # 参数 time：时间；默认 0.0。
 # 返回路径：math.sqrt(-2.0 * math.log(uniform_a)) * math.cos(2.0 * math.pi * uniform_b)。
+# Coordinate deterministic gaussian noise.
+# Input seed: Seed supplied by the caller.
+# Input step_index: Step index supplied by the caller. Defaults to 0.
+# Input time: Current simulation time in seconds. Defaults to 0.0.
+# Return case: math.sqrt(-2.0 * math.log(uniform_a)) * math.cos(2.0 * math.pi * uniform_b).
+# Delegates to deterministic_noise, math.sqrt, math.log.
+# Delegates to math.cos.
 def deterministic_gaussian_noise(seed, step_index=0, time=0.0):
     """Return a reproducible, zero-mean unit-variance Gaussian noise sample.
 
@@ -2592,6 +3197,11 @@ def deterministic_gaussian_noise(seed, step_index=0, time=0.0):
 # 参数 number：数值；默认 0。
 # 参数 mode：模式；默认 1。
 # 返回路径：inputs[(mode - 1) * number:number * mode]。
+# Select rf switch n.
+# Input inputs: Named component inputs for the current sample.
+# Input number: Number supplied by the caller. Defaults to 0.
+# Input mode: Mode supplied by the caller. Defaults to 1.
+# Return case: inputs[(mode - 1) * number:number * mode].
 def select_rf_switch_n(inputs, number=0, mode=1):
     """射频多选N"""
     mode = max(1, int(mode))

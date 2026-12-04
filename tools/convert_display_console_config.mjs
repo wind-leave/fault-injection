@@ -14,6 +14,12 @@ const EXPORT_NAMES = [
   'DISPLAY_CONSOLE_PRESETS'
 ];
 
+/**
+ * Coordinate source error.
+ * @param node Component or canvas-node record.
+ * @param message Message supplied by the caller.
+ * @returns new Error(`${location ? `第 ${location.line} 行，第 ${location.column + 1} 列：` : ''}${message}`).
+ */
 function sourceError(node, message) {
   const location = node?.loc?.start;
   return new Error(`${location ? `第 ${location.line} 行，第 ${location.column + 1} 列：` : ''}${message}`);
@@ -22,9 +28,27 @@ function sourceError(node, message) {
 // Read data expressions rather than importing the supplied module. Function
 // bodies/imports are never executed and do not need a browser or other project.
 export function extractDisplayConsoleConfiguration(source, filename = 'displayConsoleConfig.js') {
+  /**
+   * Coordinate extract display console configuration.
+   * Return case: the result of validateDisplayConsoleRuntimeConfiguration.
+   * Updates member state: exports.
+   * Delegates to parse, source.replace, addVariables.
+   * Delegates to sourceError, EXPORT_NAMES.includes, exports.set.
+   * Delegates to EXPORT_NAMES.filter, missing.join, EXPORT_NAMES.map.
+   * Throws sourceError(statement, '不支持此导出声明，请使用配置变量或函数声明').
+   * Throws sourceError(statement, `${exportedName} 必须在本文件中定义，不支持从其他文件转导出`).
+   */
   const ast = parse(source.replace(/^\uFEFF/, ''), { sourceType: 'module', sourceFilename: filename });
   const declarations = new Map();
   const exports = new Map();
+  /**
+   * Coordinate check initializer.
+   * @param node Component or canvas-node record.
+   * @returns undefined.
+   * Early exit when !node || ['FunctionExpression', 'ArrowFunctionExpression', 'ObjectMethod'].includes(node.type): undefined.
+   * Delegates to sourceError, value.forEach, checkInitializer.
+   * Throws sourceError(node, '顶层变量初始化中存在执行操作，请使用静态配置数据（不支持函数调用生成配置）').
+   */
   function checkInitializer(node) {
     if (!node || ['FunctionExpression', 'ArrowFunctionExpression', 'ObjectMethod'].includes(node.type)) return;
     if (['CallExpression', 'OptionalCallExpression', 'AssignmentExpression', 'UpdateExpression', 'AwaitExpression', 'NewExpression', 'TaggedTemplateExpression', 'YieldExpression'].includes(node.type)) {
@@ -35,6 +59,15 @@ export function extractDisplayConsoleConfiguration(source, filename = 'displayCo
       else if (value?.type) checkInitializer(value);
     }
   }
+  /**
+   * Add variables.
+   * @param declaration Declaration supplied by the caller.
+   * @param exported Exported supplied by the caller.
+   * Updates member state: declarations, exports.
+   * Delegates to sourceError, checkInitializer, declarations.set.
+   * Delegates to exports.set.
+   * Throws sourceError(item, '不支持顶层解构声明，请把配置写成普通变量声明').
+   */
   function addVariables(declaration, exported) {
     for (const item of declaration.declarations) {
       if (item.id.type !== 'Identifier') throw sourceError(item, '不支持顶层解构声明，请把配置写成普通变量声明');
@@ -67,6 +100,20 @@ export function extractDisplayConsoleConfiguration(source, filename = 'displayCo
 
   const resolving = new Set();
   const values = new Map();
+  /**
+   * Coordinate variable.
+   * @param name Name used for lookup or presentation.
+   * @param node Component or canvas-node record.
+   * @returns the result of values.get.
+   * @returns the value value.
+   * Early exit when values.has(name): the result of values.get.
+   * Updates member state: resolving, values.
+   * Delegates to values.has, values.get, declarations.get.
+   * Delegates to sourceError, resolving.has, resolving.add.
+   * Delegates to evaluate, resolving.delete, values.set.
+   * Throws sourceError(node, `无法静态读取变量 ${name}；请使用本文件中的配置数据`).
+   * Throws sourceError(node, `配置变量存在循环引用：${name}`).
+   */
   function variable(name, node) {
     if (values.has(name)) return values.get(name);
     const declaration = declarations.get(name);
@@ -78,12 +125,36 @@ export function extractDisplayConsoleConfiguration(source, filename = 'displayCo
     values.set(name, value);
     return value;
   }
+  /**
+   * Coordinate property key.
+   * @param node Component or canvas-node record.
+   * @param computed Computed supplied by the caller.
+   * @returns the result of String.
+   * Delegates to evaluate, sourceError.
+   * Throws sourceError(node, '对象键必须是字符串或数值').
+   * Throws sourceError(node, `不支持配置键 ${key}`).
+   */
   function propertyKey(node, computed) {
     const key = !computed && node.type === 'Identifier' ? node.name : evaluate(node);
     if (!['string', 'number'].includes(typeof key)) throw sourceError(node, '对象键必须是字符串或数值');
     if (['__proto__', 'prototype', 'constructor'].includes(String(key))) throw sourceError(node, `不支持配置键 ${key}`);
     return String(key);
   }
+  /**
+   * Evaluate .
+   * @param node Component or canvas-node record.
+   * @returns node.value.
+   * @returns null.
+   * @returns the result of variable.
+   * @returns the result value.
+   * Early exit when node.operator === '!': a boolean indicating whether the condition is absent.
+   * Early exit when node.operator === '+' && typeof left === 'string' && typeof right === 'string': left + right.
+   * Updates member state: result, result[].
+   * Delegates to sourceError, variable, evaluate.
+   * Delegates to result.push, propertyKey, operations[].
+   * Throws sourceError(node, '配置中不能使用非有限数值').
+   * Throws sourceError(node, '数组不能包含空位').
+   */
   function evaluate(node) {
     switch (node.type) {
       case 'StringLiteral':
@@ -158,6 +229,15 @@ export function extractDisplayConsoleConfiguration(source, filename = 'displayCo
   return validateDisplayConsoleRuntimeConfiguration(configuration);
 }
 
+/**
+ * Coordinate existing file.
+ * @param filename Filename supplied by the caller.
+ * @returns await lstat(filename).
+ * @returns null.
+ * Early exit when error.code === 'ENOENT': null.
+ * Delegates to lstat.
+ * Throws error.
+ */
 async function existingFile(filename) {
   try { return await lstat(filename); }
   catch (error) { if (error.code === 'ENOENT') return null; throw error; }
@@ -169,6 +249,18 @@ export async function convertDisplayConsoleConfig({
   overwrite = false,
   check = false
 } = {}) {
+  /**
+   * Coordinate convert display console config.
+   * @param { input = path.join(PROJECT_ROOT, 'src/constants/displayConsoleConfig. { input = path.join(project root, 'src/constants/display console config. supplied by the caller. Defaults to {}.
+   * @returns an object with status, input, output, configuration.
+   * Early exit when check: an object with status, input, output, configuration.
+   * Early exit when await readFile(output, 'utf8') === contents: an object with status, input, output, configuration.
+   * Delegates to path.resolve, extractDisplayConsoleConfiguration, readFile.
+   * Delegates to existingFile, existing.isSymbolicLink, existing.isFile.
+   * Delegates to realpath, mkdir, path.dirname.
+   * Throws new Error('输入文件与输出文件不能相同').
+   * Throws new Error(`输出路径必须是普通文件：${output}`).
+   */
   input = path.resolve(input);
   output = path.resolve(output);
   if (input === output) throw new Error('输入文件与输出文件不能相同');
@@ -213,6 +305,13 @@ const HELP = `将 displayConsoleConfig.js 的四项数据导出转换为显控�
 `;
 
 export async function main(args = process.argv.slice(2)) {
+  /**
+   * Coordinate main.
+   * @param args Args supplied by the caller. Defaults to process.argv.slice(2).
+   * @returns 0.
+   * @returns 1.
+   * Delegates to parseArgs, convertDisplayConsoleConfig.
+   */
   try {
     const { values } = parseArgs({ args, options: {
       input: { type: 'string', short: 'i' }, output: { type: 'string', short: 'o' },

@@ -6,6 +6,10 @@
  * 返回路径：Array.isArray(value) ? value : []。
  */
 function list(value) {
+  /**
+   * Coordinate list.
+   * Return case: the value value or an empty array.
+   */
   return Array.isArray(value) ? value : [];
 }
 
@@ -16,6 +20,11 @@ function list(value) {
  * 返回路径：list(state.modelNodes).find((node) => node?.id === id)。
  */
 export function getNode(state = {}, id = '') {
+  /**
+   * Resolve node.
+   * Return case: list(state.modelNodes).find((node) => node?.id === id).
+   * Delegates to list.
+   */
   return list(state.modelNodes).find((node) => node?.id === id);
 }
 
@@ -26,6 +35,11 @@ export function getNode(state = {}, id = '') {
  * 返回路径：list(state.modelEdges).find((edge) => edge?.id === id)。
  */
 export function getEdge(state = {}, id = '') {
+  /**
+   * Resolve edge.
+   * Return case: list(state.modelEdges).find((edge) => edge?.id === id).
+   * Delegates to list.
+   */
   return list(state.modelEdges).find((edge) => edge?.id === id);
 }
 
@@ -37,6 +51,10 @@ export function getEdge(state = {}, id = '') {
  * 返回路径：Math.hypot(point.x - start.x - ratio * dx, point.y - start.y - ratio * dy)。
  */
 function distanceToSegment(point, start, end) {
+  /**
+   * Coordinate distance to segment.
+   * Return case: the result of Math.hypot.
+   */
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const lengthSquared = dx * dx + dy * dy;
@@ -59,6 +77,15 @@ function distanceToSegment(point, start, end) {
  * 后续分支条件：screenDistance <= threshold && screenDistance < (nearestById.get(id) ?? Infinity)；按函数中的先后顺序参与处理。
  */
 export function rankCanvasEdgesByClientPoint(paths, options = {}) {
+  /**
+   * Coordinate rank canvas edges by client point.
+   * Return case: an empty array.
+   * Return case: [...nearestById].map(([id, distance]) => ({ id, distance })) .sort((a, b) => a.distance - b.distance.
+   * Early exit when !stagePoint || !Number.isFinite(stagePoint.x) || !Number.isFinite(stagePoint.y): an empty array.
+   * Updates member state: nearestById.
+   * Delegates to path.getBoundingClientRect, path.getTotalLength, path.getPointAtLength.
+   * Delegates to distanceToSegment, nearestById.get, nearestById.set.
+   */
   const { clientX, clientY, stagePoint, scale = 1, threshold = 14 } = options;
   if (!stagePoint || !Number.isFinite(stagePoint.x) || !Number.isFinite(stagePoint.y)) return [];
   const zoom = Math.max(Number(scale) || 1, 0.001);
@@ -106,6 +133,11 @@ export function rankCanvasEdgesByClientPoint(paths, options = {}) {
  * 返回路径：ambiguous[repeated && previousIndex >= 0 ? (previousIndex + 1) % ambiguous.length : 0]?.id || fallbackId。
  */
 export function chooseCanvasEdgeForClick(nearby, previous = {}, click = {}, fallbackId = '') {
+  /**
+   * Coordinate choose canvas edge for click.
+   * Return case: ambiguous[repeated && previousIndex >= 0 ? (previousIndex + 1) % ambiguous.length : 0]?.id || fallba.
+   * Delegates to nearby.filter, ambiguous.findIndex.
+   */
   const closest = nearby[0]?.distance ?? Infinity;
   const ambiguous = nearby.filter((item) => item.distance <= closest + 5);
   const repeated = click.time - previous.time < 1400 &&
@@ -121,6 +153,12 @@ export function chooseCanvasEdgeForClick(nearby, previous = {}, click = {}, fall
  * 成员写入：state.selBlk、state.selEdge、state.selFaultTag、state.selectedNodeIds、state.selectionAnchorId；调用时需考虑这些状态变更。
  */
 export function clearCanvasSelectionState(state = {}) {
+  /**
+   * Clear canvas selection state.
+   * Return case: the state value.
+   * Updates member state: state.selBlk, state.selEdge, state.selFaultTag.
+   * Updates member state: state.selectedNodeIds, state.selectionAnchorId.
+   */
   state.selBlk = null;
   state.selEdge = null;
   state.selFaultTag = null;
@@ -139,6 +177,12 @@ export function clearCanvasSelectionState(state = {}) {
  * 成员写入：state.selectedNodeIds、state.selectionAnchorId、state.selBlk；调用时需考虑这些状态变更。
  */
 export function normalizeSelectedNodeIds(state = {}) {
+  /**
+   * Normalize selected node ids.
+   * Return case: the next value.
+   * Updates member state: state.selectedNodeIds, state.selectionAnchorId, state.selBlk.
+   * Delegates to list, next.includes.
+   */
   const next = [
     ...new Set(list(state.selectedNodeIds).filter((id) => typeof id === 'string' && Boolean(getNode(state, id))))
   ];
@@ -166,6 +210,13 @@ export function normalizeSelectedNodeIds(state = {}) {
  * 成员写入：state.selectedNodeIds、state.selectionAnchorId、state.selBlk、state.selEdge；调用时需考虑这些状态变更。
  */
 export function applyNodeSelection(state = {}, ids = [], focusId = '') {
+  /**
+   * Apply node selection.
+   * Return case: the next value.
+   * Updates member state: state.selectedNodeIds, state.selectionAnchorId, state.selBlk.
+   * Updates member state: state.selEdge.
+   * Delegates to list, next.includes.
+   */
   const next = [
     ...new Set(list(ids).filter((id) => typeof id === 'string' && Boolean(getNode(state, id))))
   ];
@@ -192,6 +243,14 @@ export function applyNodeSelection(state = {}, ids = [], focusId = '') {
  * 成员写入：state.systemSaved、state.simDone、simulation.staleBackendSessionId、simulation.backendSessionId、simulation.backendRunId、simulation.inited、simulation.running、simulation.paused、simulation.hasSamples、simulation.time；调用时需考虑这些状态变更。
  */
 export function markTopologyDirty(state = {}, simulation = null, scope = 'system', options = {}) {
+  /**
+   * Coordinate mark topology dirty.
+   * Return case: the state value.
+   * Updates member state: state.systemSaved, state.simDone, simulation.staleBackendSessionId.
+   * Updates member state: simulation.backendSessionId, simulation.backendRunId, simulation.inited.
+   * Updates member state: simulation.running, simulation.paused, simulation.hasSamples.
+   * Delegates to options.clearSimLoop.
+   */
   if (scope === 'system') {
     state.systemSaved = false;
   }

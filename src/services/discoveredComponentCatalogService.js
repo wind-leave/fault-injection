@@ -29,6 +29,10 @@ const replacedTemplates = new Map();
  * 返回路径：catalog。
  */
 export function useDiscoveredComponentCatalog() {
+  /**
+   * Coordinate use discovered component catalog.
+   * Return case: the catalog value.
+   */
   return catalog;
 }
 
@@ -46,6 +50,16 @@ export function useDiscoveredComponentCatalog() {
  */
 export function syncDiscoveredComponents(components) {
   // Build everything first so a malformed response cannot partially replace the palette.
+  /**
+   * Synchronize discovered components.
+   * Updates member state: originals, entries[], registeredTypes.
+   * Updates member state: replacedTemplates, catalog.components.
+   * Delegates to type.trim, replacedTemplates.get, registeredTypes.has.
+   * Delegates to replacedTemplates.has, originals.set, createPythonSimulationComponent.
+   * Delegates to registeredTypes.clear, buildComponentLibraryFromRegistry, replacedTemplates.clear.
+   * Throws new Error(`不支持的组件分组：${group}`).
+   * Throws new Error(`组件标识无效：${type}`).
+   */
   const entries = Object.create(null);
   const originals = new Map();
   for (const component of components) {
@@ -137,6 +151,16 @@ export function syncDiscoveredComponents(components) {
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 export async function loadDiscoveredComponents({ fetchImpl = globalThis.fetch } = {}) {
+  /**
+   * Load discovered components.
+   * Return case: false.
+   * Return case: true.
+   * Early exit when catalog.loading: false.
+   * Updates member state: catalog.loading, catalog.error, catalog.errors.
+   * Delegates to fetchImpl, response.json, syncDiscoveredComponents.
+   * Throws new Error(`HTTP ${response.status}`).
+   * Throws new Error('组件目录响应格式错误').
+   */
   if (catalog.loading) return false;
   catalog.loading = true;
   catalog.error = '';

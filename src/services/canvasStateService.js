@@ -18,6 +18,10 @@ export const DEFAULT_ROOT_CANVAS_NAME = '顶层';
  * 返回路径：Number.isFinite(value) ? value : fallback。
  */
 function finiteNumber(value, fallback = 0) {
+  /**
+   * Coordinate finite number.
+   * Return case: the value value or the fallback value.
+   */
   return Number.isFinite(value) ? value : fallback;
 }
 
@@ -28,6 +32,11 @@ function finiteNumber(value, fallback = 0) {
  * 成员写入：state.rootCanvasId、state.activeCanvasId；调用时需考虑这些状态变更。
  */
 function ensureStateDefaults(state = {}) {
+  /**
+   * Ensure state defaults.
+   * Return case: the state value.
+   * Updates member state: state.rootCanvasId, state.activeCanvasId.
+   */
   state.rootCanvasId = state.rootCanvasId || DEFAULT_ROOT_CANVAS_ID;
   state.activeCanvasId = state.activeCanvasId || state.rootCanvasId;
   return state;
@@ -41,6 +50,10 @@ function ensureStateDefaults(state = {}) {
  * 返回字段：id（标识）、name（名称）、parentSubsystemNodeId（父级子系统节点标识）、viewport（视口）、nodes（节点集合）、edges（连线集合）。
  */
 export function createEmptyCanvasRecord(id, name, parentSubsystemNodeId = null) {
+  /**
+   * Create empty canvas record.
+   * Return case: an object with id, name, parentSubsystemNodeId, viewport, nodes, edges.
+   */
   return {
     id,
     name,
@@ -63,6 +76,14 @@ export function createEmptyCanvasRecord(id, name, parentSubsystemNodeId = null) 
  * 成员写入：state.canvases、state.canvases[state.rootCanvasId]、state.activeCanvasId、state.canvasTrail、state.canvases[state.activeCanvasId]；调用时需考虑这些状态变更。
  */
 export function ensureWorkbenchCanvasState(state = {}) {
+  /**
+   * Restore the root canvas and reconcile the active canvas with stored records.
+   * Return case: the state value.
+   * Updates member state: state.canvases, state.canvases[], state.activeCanvasId.
+   * Updates member state: state.canvasTrail.
+   * Delegates to ensureStateDefaults, createEmptyCanvasRecord, state.canvasTrail.filter.
+   * Delegates to existingTrail.filter.
+   */
   ensureStateDefaults(state);
 
   if (!state.canvases || typeof state.canvases !== 'object') {
@@ -109,6 +130,11 @@ export function ensureWorkbenchCanvasState(state = {}) {
  * 返回路径：state.canvases[canvasId] || null。
  */
 export function getCanvasRecord(state = {}, canvasId = state.activeCanvasId) {
+  /**
+   * Resolve canvas record.
+   * Return case: state.canvases[canvasId] || null.
+   * Delegates to ensureWorkbenchCanvasState.
+   */
   ensureWorkbenchCanvasState(state);
   return state.canvases[canvasId] || null;
 }
@@ -119,6 +145,11 @@ export function getCanvasRecord(state = {}, canvasId = state.activeCanvasId) {
  * 返回路径：getCanvasRecord(state, state.activeCanvasId)。
  */
 export function getActiveCanvasRecord(state = {}) {
+  /**
+   * Resolve active canvas record.
+   * Return case: the result of getCanvasRecord.
+   * Delegates to getCanvasRecord.
+   */
   return getCanvasRecord(state, state.activeCanvasId);
 }
 
@@ -131,6 +162,14 @@ export function getActiveCanvasRecord(state = {}) {
  * 成员写入：canvas.viewport；调用时需考虑这些状态变更。
  */
 export function syncActiveCanvasViewportFromState(state = {}) {
+  /**
+   * Synchronize active canvas viewport from state.
+   * Return case: null.
+   * Return case: canvas.viewport.
+   * Early exit when !canvas: null.
+   * Updates member state: canvas.viewport.
+   * Delegates to ensureWorkbenchCanvasState, getActiveCanvasRecord.
+   */
   ensureWorkbenchCanvasState(state);
   const canvas = getActiveCanvasRecord(state);
   if (!canvas) {
@@ -152,6 +191,12 @@ export function syncActiveCanvasViewportFromState(state = {}) {
  * 成员写入：state.canvasScale、state.canvasOffsetX、state.canvasOffsetY；调用时需考虑这些状态变更。
  */
 export function restoreActiveCanvasViewport(state = {}, canvasId = state.activeCanvasId) {
+  /**
+   * Restore active canvas viewport.
+   * Return case: an object with scale, offsetX, offsetY.
+   * Updates member state: state.canvasScale, state.canvasOffsetX, state.canvasOffsetY.
+   * Delegates to ensureWorkbenchCanvasState, getCanvasRecord, finiteNumber.
+   */
   ensureWorkbenchCanvasState(state);
   const viewport = getCanvasRecord(state, canvasId)?.viewport || {};
   state.canvasScale = finiteNumber(viewport.scale, 1);
@@ -177,6 +222,15 @@ export function restoreActiveCanvasViewport(state = {}, canvasId = state.activeC
  * 成员写入：state.activeCanvasId、state.canvasTrail；调用时需考虑这些状态变更。
  */
 export function setActiveCanvasRecord(state = {}, canvasId, trail = null) {
+  /**
+   * Switch the active canvas and restore its viewport and navigation trail.
+   * Return case: false.
+   * Return case: true.
+   * Early exit when !state.canvases[canvasId]: false.
+   * Updates member state: state.activeCanvasId, normalizedTrail, state.canvasTrail.
+   * Delegates to ensureWorkbenchCanvasState, syncActiveCanvasViewportFromState, trail.filter.
+   * Delegates to normalizedTrail.unshift, restoreActiveCanvasViewport.
+   */
   ensureWorkbenchCanvasState(state);
   if (!state.canvases[canvasId]) {
     return false;
@@ -203,6 +257,10 @@ export function setActiveCanvasRecord(state = {}, canvasId, trail = null) {
  * 返回路径：`canvas-${nodeId}`。
  */
 export function getSubsystemCanvasId(nodeId) {
+  /**
+   * Resolve subsystem canvas id.
+   * Return case: formatted text assembled from the current values.
+   */
   return `canvas-${nodeId}`;
 }
 
@@ -215,6 +273,12 @@ export function getSubsystemCanvasId(nodeId) {
  * 成员写入：state.canvases[canvasId]、node.targetCanvasId；调用时需考虑这些状态变更。
  */
 export function createSubsystemCanvas(state = {}, node = {}) {
+  /**
+   * Create subsystem canvas.
+   * Return case: state.canvases[canvasId].
+   * Updates member state: state.canvases[], node.targetCanvasId.
+   * Delegates to ensureWorkbenchCanvasState, getSubsystemCanvasId, createEmptyCanvasRecord.
+   */
   ensureWorkbenchCanvasState(state);
   const canvasId = getSubsystemCanvasId(node.id);
   if (!state.canvases[canvasId]) {
@@ -235,6 +299,14 @@ export function createSubsystemCanvas(state = {}, node = {}) {
  * 成员写入：state.selBlk、state.selEdge、state.pendingConnection；调用时需考虑这些状态变更。
  */
 export function openCanvasRecord(state = {}, canvasId, trail = null) {
+  /**
+   * Open canvas record.
+   * Return case: false.
+   * Return case: true.
+   * Early exit when !setActiveCanvasRecord(state, canvasId, trail): false.
+   * Updates member state: state.selBlk, state.selEdge, state.pendingConnection.
+   * Delegates to setActiveCanvasRecord.
+   */
   if (!setActiveCanvasRecord(state, canvasId, trail)) {
     return false;
   }

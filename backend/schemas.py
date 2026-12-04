@@ -44,6 +44,12 @@ class SimulationBackendError(Exception):
     # 参数 field：字段。
     # 参数 message：消息。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate init.
+    # Input error_code: Error code supplied by the caller.
+    # Input field: Field supplied by the caller.
+    # Input message: Message supplied by the caller.
+    # Updates member state: self.error_code, self.field, self.message.
+    # Delegates to super.
     def __init__(self, error_code, field, message):
         super().__init__(message)
         # 实例状态 self.error_code：错误代码。
@@ -59,6 +65,9 @@ class SimulationBackendError(Exception):
     # 转换为响应（to_response）。
     # 参数 run_id：运行标识；默认 ''。
     # 返回字段：runId（运行标识）、status（状态）、errorCode（错误代码）、field（字段）、message（消息）。
+    # Coordinate to response.
+    # Input run_id: Stable identifier for run. Defaults to ''.
+    # Return case: a dictionary with runId, status, errorCode, field, message.
     def to_response(self, run_id=""):
         return {
             "runId": run_id,
@@ -75,6 +84,12 @@ class SimulationBackendError(Exception):
 # 返回路径：value。
 # 分支条件：not isinstance(value, dict)；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Ensure mapping.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the value value.
+# Delegates to SimulationBackendError.
+# Raises SimulationBackendError('INVALID_SCHEMA', field, f'{field} must be an object').
 def ensure_mapping(value, field):
     if not isinstance(value, dict):
         raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} must be an object")
@@ -87,6 +102,12 @@ def ensure_mapping(value, field):
 # 返回路径：value。
 # 分支条件：not isinstance(value, list)；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Ensure list.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the value value.
+# Delegates to SimulationBackendError.
+# Raises SimulationBackendError('INVALID_SCHEMA', field, f'{field} must be an array').
 def ensure_list(value, field):
     if not isinstance(value, list):
         raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} must be an array")
@@ -99,6 +120,12 @@ def ensure_list(value, field):
 # 返回路径：float(value)。
 # 分支条件：isinstance(value, bool) or not isinstance(value, (int, float)) or (not math.isfinite(float(value)))；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Ensure number.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the result of float.
+# Delegates to math.isfinite, SimulationBackendError.
+# Raises SimulationBackendError('INVALID_SCHEMA', field, f'{field} must be a finite number').
 def ensure_number(value, field):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
         raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} must be a finite number")
@@ -112,6 +139,15 @@ def ensure_number(value, field):
 # 分支条件：i_value is None；满足时执行对应分支。
 # 分支条件：q_value is None；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Ensure rf complex envelope.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the normalized value.
+# Updates member state: normalized[].
+# Delegates to ensure_mapping, value.get, SimulationBackendError.
+# Delegates to ensure_number, value[].strip.
+# Raises SimulationBackendError('INVALID_SCHEMA', f'{field}.i', 'I component is required').
+# Raises SimulationBackendError('INVALID_SCHEMA', f'{field}.q', 'Q component is required').
 def ensure_rf_complex_envelope(value, field):
     """Validate one JSON-safe I/Q sample and its RF frequency context."""
     ensure_mapping(value, field)
@@ -157,6 +193,12 @@ def ensure_rf_complex_envelope(value, field):
 # 返回路径：[ensure_rf_complex_envelope(item, f'{field}[{index}]') for index, item in enumerate(value)]。
 # 分支条件：not value；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Ensure rf complex envelope batch.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the collection built from the matching entries.
+# Delegates to ensure_list, SimulationBackendError, ensure_rf_complex_envelope.
+# Raises SimulationBackendError('INVALID_SCHEMA', field, f'{field} must not be an empty envelope collection').
 def ensure_rf_complex_envelope_batch(value, field):
     """Validate a non-empty collection of independent RF I/Q frames."""
     ensure_list(value, field)
@@ -177,6 +219,18 @@ def ensure_rf_complex_envelope_batch(value, field):
 # 分支条件：isinstance(value, dict)；满足时执行对应分支。
 # 分支条件：isinstance(value, list)；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Ensure signal value.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the result of ensure_rf_complex_envelope.
+# Return case: the result of ensure_rf_complex_envelope_batch.
+# Return case: the collection built from the matching entries.
+# Return case: the result of ensure_number.
+# Early exit when isinstance(value, dict): the result of ensure_rf_complex_envelope.
+# Early exit when all((isinstance(item, dict) for item in value)): the result of ensure_rf_complex_envelope_batch.
+# Delegates to ensure_rf_complex_envelope, SimulationBackendError, ensure_rf_complex_envelope_batch.
+# Delegates to ensure_number.
+# Raises SimulationBackendError('INVALID_SCHEMA', field, f'{field} must not be an empty vector').
 def ensure_signal_value(value, field):
     """Validate a scalar, numeric vector, RF frame, or collection of RF frames."""
     if isinstance(value, dict):
@@ -197,6 +251,15 @@ def ensure_signal_value(value, field):
 # 返回路径：'rf_complex_envelope'。
 # 分支条件：text in {'scalar', '标量', 'float', 'number'}；满足时执行对应分支。
 # 分支条件：text in {'vector', '向量'}；满足时执行对应分支。
+# Normalize port data type.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: 'scalar'.
+# Return case: 'vector'.
+# Return case: 'rf_complex_envelope'.
+# Return case: the text value.
+# Early exit when text in {'scalar', '标量', 'float', 'number'}: 'scalar'.
+# Early exit when text in {'vector', '向量'}: 'vector'.
+# Early exit when text in {'rf_complex_envelope', 'rf-complex-envelope', 'rfcomplexenvelope', '复数包络', '射频复数包络'}: 'rf_complex_envelope'.
 def normalize_port_data_type(value):
     text = str(value or "scalar").strip().lower()
     if text in {"scalar", "标量", "float", "number"}:
@@ -215,6 +278,14 @@ def normalize_port_data_type(value):
 # 分支条件：data_type not in {'scalar', 'vector', 'rf_complex_envelope'}；满足时执行对应分支。
 # 分支条件：data_type == 'vector'；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Validate ports.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the ports value.
+# Delegates to ensure_list, ensure_mapping, normalize_port_data_type.
+# Delegates to port.get, SimulationBackendError, ensure_number.
+# Raises SimulationBackendError('INVALID_SCHEMA', f'{field}[{index}].dataType', 'only scalar, vector, and rf_complex_envelope por.
+# Raises SimulationBackendError('INVALID_SCHEMA', f'{field}[{index}].vectorLength', 'vectorLength must be an integer from 1 to 10.
 def validate_ports(value, field):
     ports = ensure_list(value or [], field)
     for index, port in enumerate(ports):
@@ -254,6 +325,11 @@ def validate_ports(value, field):
 # 参数 value：值。
 # 参数 field：字段。
 # 返回路径：ports。
+# Validate power ports.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the ports value.
+# Delegates to ensure_list, ensure_mapping.
 def validate_power_ports(value, field):
     ports = ensure_list(value or [], field)
     for index, port in enumerate(ports):
@@ -273,6 +349,13 @@ SIGNAL_SOURCE_TEXT_PARAMETERS = {"signalDomain", "waveType", "outputFormat", "rf
 # 分支条件：not isinstance(value, list)；满足时执行对应分支。
 # 分支条件：item not in {'+', '-'}；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Ensure sign sequence.
+# Input value: Input value to normalize, inspect or transform.
+# Input field: Field supplied by the caller.
+# Return case: the value value.
+# Delegates to SimulationBackendError.
+# Raises SimulationBackendError('INVALID_SCHEMA', field, f'{field} must be an array').
+# Raises SimulationBackendError('INVALID_SCHEMA', f'{field}[{index}]', f"{field}[{index}] must be '+' or '-'").
 def ensure_sign_sequence(value, field):
     if not isinstance(value, list):
         raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} must be an array")
@@ -291,6 +374,16 @@ def ensure_sign_sequence(value, field):
 # 返回路径：parameters。
 # 分支条件：parameters is None；满足时执行对应分支。
 # 分支条件：key in allowed_text and isinstance(value, str)；满足时执行对应分支。
+# Validate numeric parameters.
+# Input parameters: Component parameter values used during this operation.
+# Input field: Field supplied by the caller.
+# Input text_parameters: Text parameters supplied by the caller. Defaults to None.
+# Input complex_envelope_parameters: Complex envelope parameters supplied by the caller. Defaults to None.
+# Return case: a dictionary with .
+# Return case: the parameters value.
+# Early exit when parameters is None: a dictionary with .
+# Delegates to ensure_mapping, parameters.items, ensure_rf_complex_envelope.
+# Delegates to ensure_rf_complex_envelope_batch, ensure_signal_value, ensure_number.
 def validate_numeric_parameters(parameters, field, text_parameters=None, complex_envelope_parameters=None):
     if parameters is None:
         return {}
@@ -322,6 +415,16 @@ def validate_numeric_parameters(parameters, field, text_parameters=None, complex
 # 分支条件：value is None and default_factory is not None；满足时执行对应分支。
 # 分支条件：not isinstance(value, str) or not value.strip()；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Validate unique ids.
+# Input items: Items supplied by the caller.
+# Input collection: Collection supplied by the caller.
+# Input key: Key supplied by the caller.
+# Input default_factory: Default factory supplied by the caller. Defaults to None.
+# Updates member state: seen[].
+# Delegates to ensure_mapping, item.get, default_factory.
+# Delegates to value.strip, SimulationBackendError.
+# Raises SimulationBackendError('INVALID_SCHEMA', field, f'{key} is required').
+# Raises SimulationBackendError('INVALID_SCHEMA', field, f'duplicate {key}: {value}; first declared at {collection}[{seen[value]}.
 def _validate_unique_ids(items, collection, key, default_factory=None):
     seen = {}
     for index, item in enumerate(items):
@@ -348,6 +451,14 @@ def _validate_unique_ids(items, collection, key, default_factory=None):
 # 返回路径：parameters。
 # 分支条件：parameters is None；满足时执行对应分支。
 # 分支条件：key == 'signs'；满足时执行对应分支。
+# Validate sum block parameters.
+# Input parameters: Component parameter values used during this operation.
+# Input field: Field supplied by the caller.
+# Return case: a dictionary with .
+# Return case: the parameters value.
+# Early exit when parameters is None: a dictionary with .
+# Delegates to ensure_mapping, parameters.items, ensure_sign_sequence.
+# Delegates to ensure_number.
 def validate_sum_block_parameters(parameters, field):
     if parameters is None:
         return {}
@@ -366,6 +477,14 @@ def validate_sum_block_parameters(parameters, field):
 # 分支条件：package.get('schemaVersion') != 1；满足时执行对应分支。
 # 分支条件：duration <= 0 or duration > LIMITS['max_duration']；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Validate executable package.
+# Input package: Package supplied by the caller.
+# Return case: the package value.
+# Delegates to ensure_mapping, package.get, SimulationBackendError.
+# Delegates to ensure_number, config.get, ensure_list.
+# Delegates to _validate_unique_ids, node.get, validate_ports.
+# Raises SimulationBackendError('INVALID_SCHEMA', 'schemaVersion', 'schemaVersion must be 1').
+# Raises SimulationBackendError('SIMULATION_LIMIT_EXCEEDED', 'simulationConfig.duration', 'duration is outside the allowed range'.
 def validate_executable_package(package):
     ensure_mapping(package, "request")
     if package.get("schemaVersion") != 1:

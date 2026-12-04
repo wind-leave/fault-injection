@@ -9,6 +9,10 @@ import { normalizeAuthoringPackage } from './authoringModelService.js';
  * 返回路径：Array.isArray(value) ? value : []。
  */
 function arrayOrEmpty(value) {
+  /**
+   * Coordinate array or empty.
+   * Return case: the value value or an empty array.
+   */
   return Array.isArray(value) ? value : [];
 }
 
@@ -18,6 +22,10 @@ function arrayOrEmpty(value) {
  * 返回字段：faultTypeId（故障类型标识）、targetId（目标标识）、slotId（slot标识）、testPointId（测试点标识）、detectable（detectable）、signature（signature）、confidence（confidence）。
  */
 function normalizeDetectabilityRow(row = {}) {
+  /**
+   * Normalize detectability row.
+   * Return case: an object with faultTypeId, targetId, slotId, testPointId, detectable, signature, confidence.
+   */
   return {
     faultTypeId: row.faultTypeId,
     targetId: row.targetId || '',
@@ -35,6 +43,10 @@ function normalizeDetectabilityRow(row = {}) {
  * 返回路径：[ row?.faultTypeId || '', row?.targetId || '', row?.slotId || '', row?.testPointId || '' ].join('\u0000')。
  */
 function detectabilityKey(row) {
+  /**
+   * Coordinate detectability key.
+   * Return case: [ row?.faultTypeId || '', row?.targetId || '', row?.slotId || '', row?.testPointId || '' ].join('\u0.
+   */
   return [
     row?.faultTypeId || '',
     row?.targetId || '',
@@ -49,6 +61,10 @@ function detectabilityKey(row) {
  * 返回路径：[row?.faultTypeId || '', row?.targetId || '', row?.slotId || ''].join('\u0000')。
  */
 function faultGroupKey(row) {
+  /**
+   * Coordinate fault group key.
+   * Return case: [row?.faultTypeId || '', row?.targetId || '', row?.slotId || ''].join('\u0000').
+   */
   return [row?.faultTypeId || '', row?.targetId || '', row?.slotId || ''].join('\u0000');
 }
 
@@ -58,6 +74,11 @@ function faultGroupKey(row) {
  * 返回路径：new Map( arrayOrEmpty(pkg.faultTypeCatalog).map((faultType) => [ faultType?.id, faultType?.displayName || faultType?.nam。
  */
 function faultNameById(pkg) {
+  /**
+   * Coordinate fault name by id.
+   * Return case: new Map( arrayOrEmpty(pkg.faultTypeCatalog).map((faultType) => [ faultType?.id, faultType?.displayNa.
+   * Delegates to arrayOrEmpty.
+   */
   return new Map(
     arrayOrEmpty(pkg.faultTypeCatalog).map((faultType) => [
       faultType?.id,
@@ -74,6 +95,11 @@ function faultNameById(pkg) {
  * 返回字段：faultTypeId（故障类型标识）、faultName（故障名称）、targetId（目标标识）、slotId（slot标识）。
  */
 function createDMatrixRow(row, testPointIds, faultNames) {
+  /**
+   * Create d matrix row.
+   * Return case: an object with faultTypeId, faultName, targetId, slotId; spread fields preserve the supplied base record.
+   * Delegates to faultNames.get, testPointIds.map.
+   */
   return {
     faultTypeId: row.faultTypeId,
     faultName: faultNames.get(row.faultTypeId) || row.faultTypeId,
@@ -90,6 +116,12 @@ function createDMatrixRow(row, testPointIds, faultNames) {
  * 返回字段：diagnosticModel（诊断模型）。
  */
 export function upsertDetectability(modelPackage, row) {
+  /**
+   * Coordinate upsert detectability.
+   * Return case: an object with diagnosticModel; spread fields preserve the supplied base record.
+   * Delegates to normalizeAuthoringPackage, normalizeDetectabilityRow, detectabilityKey.
+   * Delegates to arrayOrEmpty, detectabilityMatrix.findIndex, detectabilityMatrix.map.
+   */
   const pkg = normalizeAuthoringPackage(modelPackage);
   const nextRow = normalizeDetectabilityRow(row);
   const rowKey = detectabilityKey(nextRow);
@@ -114,6 +146,11 @@ export function upsertDetectability(modelPackage, row) {
  * 返回路径：rows。
  */
 export function buildDMatrixRows(modelPackage) {
+  /**
+   * Build d matrix rows.
+   * Return case: the rows value.
+   * Delegates to normalizeAuthoringPackage, arrayOrEmpty, faultNameById.
+   */
   const pkg = normalizeAuthoringPackage(modelPackage);
   const testPointIds = arrayOrEmpty(pkg.diagnosticModel?.testPoints)
     .map((testPoint) => testPoint?.testPointId)
@@ -123,6 +160,12 @@ export function buildDMatrixRows(modelPackage) {
   const rowIndexByKey = new Map();
 
   arrayOrEmpty(pkg.diagnosticModel?.detectabilityMatrix).forEach((detectabilityRow) => {
+    /**
+     * Callback within buildDMatrixRows for the enclosing operation.
+     * @param detectabilityRow Detectability row supplied by the caller.
+     * Updates member state: rowIndexByKey, rows, row[].
+     * Delegates to faultGroupKey, rowIndexByKey.has, rowIndexByKey.set.
+     */
     const key = faultGroupKey(detectabilityRow);
     if (!rowIndexByKey.has(key)) {
       rowIndexByKey.set(key, rows.length);

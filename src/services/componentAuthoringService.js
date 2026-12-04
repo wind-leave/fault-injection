@@ -9,6 +9,10 @@ import { createSimulationBlockPythonBinding } from '../composables/useWorkbenchS
  * 返回路径：JSON.parse(JSON.stringify(value ?? null))。
  */
 function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value ?? null));
 }
 
@@ -18,6 +22,11 @@ function clone(value) {
  * 返回路径：Array.isArray(value) ? clone(value) : []。
  */
 function arrayOrEmpty(value) {
+  /**
+   * Coordinate array or empty.
+   * Return case: the result of clone or an empty array.
+   * Delegates to clone.
+   */
   return Array.isArray(value) ? clone(value) : [];
 }
 
@@ -28,6 +37,11 @@ function arrayOrEmpty(value) {
  * 返回路径：typeof value === 'string' && value.trim() ? value.trim() : fallback。
  */
 function text(value, fallback = '') {
+  /**
+   * Coordinate text.
+   * Return case: the result of value.trim or the fallback value.
+   * Delegates to value.trim.
+   */
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
@@ -37,6 +51,11 @@ function text(value, fallback = '') {
  * 返回路径：text( parsedInterface.moduleName, typeof parsedInterface.fileName === 'string' ? parsedInterface.fileName.replace(/\.py$。
  */
 function resolveModuleName(parsedInterface = {}) {
+  /**
+   * Resolve module name.
+   * Return case: the result of text.
+   * Delegates to text, parsedInterface.fileName.replace.
+   */
   return text(
     parsedInterface.moduleName,
     typeof parsedInterface.fileName === 'string'
@@ -53,6 +72,11 @@ function resolveModuleName(parsedInterface = {}) {
  * 返回路径：text(item?.signalId, `${moduleName}.${text(item?.name, `signal_${index}`)}`)。
  */
 function resolveSignalId(moduleName, item, index) {
+  /**
+   * Resolve signal id.
+   * Return case: the result of text.
+   * Delegates to text.
+   */
   return text(item?.signalId, `${moduleName}.${text(item?.name, `signal_${index}`)}`);
 }
 
@@ -63,6 +87,11 @@ function resolveSignalId(moduleName, item, index) {
  * 返回路径：text(item?.displayName, text(item?.comment, text(item?.name, fallbackName)))。
  */
 function resolveDisplayName(item, fallbackName) {
+  /**
+   * Resolve display name.
+   * Return case: the result of text.
+   * Delegates to text.
+   */
   return text(item?.displayName, text(item?.comment, text(item?.name, fallbackName)));
 }
 
@@ -72,6 +101,10 @@ function resolveDisplayName(item, fallbackName) {
  * 返回路径：Number.isInteger(numeric) && numeric > 0 ? numeric : undefined。
  */
 function resolveSidePosition(item) {
+  /**
+   * Resolve side position.
+   * Return case: the numeric value or the undefined value.
+   */
   const numeric = Number.parseInt(item?.sidePosition, 10);
   return Number.isInteger(numeric) && numeric > 0 ? numeric : undefined;
 }
@@ -84,7 +117,19 @@ function resolveSidePosition(item) {
  * 返回路径：arrayOrEmpty(items).map((item, index) => { const signalId = resolveSignalId(moduleName, item, index); const name = resol。
  */
 function mapPortList(items, direction, moduleName) {
+  /**
+   * Coordinate map port list.
+   * Return case: arrayOrEmpty(items).map((item, index) => { const signalId = resolveSignalId(moduleName, item, index).
+   * Delegates to arrayOrEmpty.
+   */
   return arrayOrEmpty(items).map((item, index) => {
+    /**
+     * Callback within mapPortList for the enclosing operation.
+     * @param item Item supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * @returns an object with id, portId, signalId, varName, name, displayName, type, dataType, vectorLength, comment, direction, side; spread fields preserve the supplied base record.
+     * Delegates to resolveSignalId, resolveDisplayName, text.
+     */
     const signalId = resolveSignalId(moduleName, item, index);
     const name = resolveDisplayName(item, `${direction}_${index}`);
     const id = text(item.id ?? item.portId, `${direction}-${index}`);
@@ -118,7 +163,19 @@ function mapPortList(items, direction, moduleName) {
  * 返回路径：arrayOrEmpty(items).map((item, index) => { const signalId = resolveSignalId(moduleName, item, index); const name = resol。
  */
 function mapStateVariables(items, moduleName) {
+  /**
+   * Coordinate map state variables.
+   * Return case: arrayOrEmpty(items).map((item, index) => { const signalId = resolveSignalId(moduleName, item, index).
+   * Delegates to arrayOrEmpty.
+   */
   return arrayOrEmpty(items).map((item, index) => {
+    /**
+     * Callback within mapStateVariables for the enclosing operation.
+     * @param item Item supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * @returns an object with id, stateId, signalId, varName, name, displayName, type, comment.
+     * Delegates to resolveSignalId, resolveDisplayName, text.
+     */
     const signalId = resolveSignalId(moduleName, item, index);
     const name = resolveDisplayName(item, `middle_${index}`);
     const id = text(item.id ?? item.stateId, text(item.name, `state_${index}`));
@@ -143,9 +200,21 @@ function mapStateVariables(items, moduleName) {
  * 返回路径：arrayOrEmpty(inputs) .filter((item) => item.default !== null && item.default !== undefined) .map((item, index) => { cons。
  */
 function mapParameters(inputs, moduleName) {
+  /**
+   * Coordinate map parameters.
+   * Return case: arrayOrEmpty(inputs) .filter((item) => item.default !== null && item.default !== undefined) .map((it.
+   * Delegates to arrayOrEmpty.
+   */
   return arrayOrEmpty(inputs)
     .filter((item) => item.default !== null && item.default !== undefined)
     .map((item, index) => {
+      /**
+       * Callback within mapParameters for the enclosing operation.
+       * @param item Item supplied by the caller.
+       * @param index Zero-based position in the current sequence.
+       * @returns an object with id, parameterId, signalId, varName, name, displayName, type, default, comment.
+       * Delegates to resolveSignalId, resolveDisplayName, text.
+       */
       const signalId = resolveSignalId(moduleName, item, index);
       const name = resolveDisplayName(item, `parameter_${index}`);
       const id = text(item.id ?? item.parameterId, text(item.name, `parameter_${index}`));
@@ -173,6 +242,12 @@ function mapParameters(inputs, moduleName) {
  * 成员写入：nextBinding.portMapping；调用时需考虑这些状态变更。
  */
 function enrichBindingSignalIds(binding, ports, stateVariables) {
+  /**
+   * Coordinate enrich binding signal ids.
+   * Return case: the next binding value.
+   * Updates member state: nextBinding.portMapping.
+   * Delegates to clone, arrayOrEmpty.
+   */
   const nextBinding = clone(binding);
   nextBinding.portMapping = {
     ...nextBinding.portMapping,
@@ -200,6 +275,11 @@ function enrichBindingSignalIds(binding, ports, stateVariables) {
  * 返回路径：arrayOrEmpty(items).map((item) => ({ signalId: item.signalId, varName: item.varName, name: item.displayName, displayName。
  */
 function mapPropsPorts(items, defaultSide) {
+  /**
+   * Coordinate map props ports.
+   * Return case: arrayOrEmpty(items).map((item) => ({ signalId: item.signalId, varName: item.varName, name: item.disp.
+   * Delegates to arrayOrEmpty.
+   */
   return arrayOrEmpty(items).map((item) => ({
     signalId: item.signalId,
     varName: item.varName,
@@ -231,6 +311,15 @@ export function createComponentTemplateFromPython({
   geometry = 'rect',
   parsedInterface
 } = {}) {
+  /**
+   * Create component template from python.
+   * Return case: an object with templateId, type, displayName, category, geometry, ports, parameters, stateVariables, pythonBinding, faultSlots.
+   * Delegates to clone, resolveModuleName, mapPortList.
+   * Delegates to mapStateVariables, enrichBindingSignalIds, createSimulationBlockPythonBinding.
+   * Delegates to text, mapParameters.
+   * Throws new Error('Missing templateId').
+   * Throws new Error('Missing parsed Python entry function').
+   */
   if (!templateId) {
     throw new Error('Missing templateId');
   }
@@ -275,6 +364,15 @@ export function createComponentTemplateFromPython({
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 export function addFaultSlotToComponentTemplate(template, slot) {
+  /**
+   * Add fault slot to component template.
+   * Return case: the next template value.
+   * Updates member state: nextSlot.displayName, nextSlot.slotName, nextSlot.kind.
+   * Updates member state: nextSlot.allowedFaultTypeIds, nextTemplate.faultSlots.
+   * Delegates to clone, text, arrayOrEmpty.
+   * Delegates to existingSlots.findIndex, existingSlots.map.
+   * Throws new Error('Missing slotId').
+   */
   const nextTemplate = clone(template);
   const nextSlot = clone(slot);
   const slotId = nextSlot?.slotId;
@@ -307,6 +405,12 @@ export function addFaultSlotToComponentTemplate(template, slot) {
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 export function createNodeFromComponentTemplate(template, { id, x = 0, y = 0 } = {}) {
+  /**
+   * Create node from component template.
+   * Return case: an object with id, templateId, type, x, y, w, h, geometry, props, ports, parameters, stateVariables and additional fields.
+   * Delegates to clone, arrayOrEmpty, mapPropsPorts.
+   * Throws new Error('Missing id').
+   */
   const safeTemplate = clone(template);
 
   if (!id) {

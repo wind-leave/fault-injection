@@ -12,6 +12,10 @@ export const AUTHORING_SCHEMA_VERSION = '3.0';
  * 返回路径：JSON.parse(JSON.stringify(value ?? null))。
  */
 function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value ?? null));
 }
 
@@ -21,6 +25,11 @@ function clone(value) {
  * 返回路径：Array.isArray(value) ? clone(value) : []。
  */
 function arrayOrEmpty(value) {
+  /**
+   * Coordinate array or empty.
+   * Return case: the result of clone or an empty array.
+   * Delegates to clone.
+   */
   return Array.isArray(value) ? clone(value) : [];
 }
 
@@ -30,6 +39,11 @@ function arrayOrEmpty(value) {
  * 返回路径：value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {}。
  */
 function objectOrEmpty(value) {
+  /**
+   * Coordinate object or empty.
+   * Return case: the result of clone or an object with .
+   * Delegates to clone.
+   */
   return value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {};
 }
 
@@ -40,6 +54,11 @@ function objectOrEmpty(value) {
  * 返回路径：typeof value === 'string' && value.trim() ? value.trim() : fallback。
  */
 function text(value, fallback = '') {
+  /**
+   * Coordinate text.
+   * Return case: the result of value.trim or the fallback value.
+   * Delegates to value.trim.
+   */
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
@@ -49,6 +68,11 @@ function text(value, fallback = '') {
  * 返回字段：schemaVersion（结构定义版本）、packageType（包类型）、modelInfo（模型Info）、componentTemplates（组件模板集合）、systemModel（系统模型）、faultTypeCatalog（故障类型目录）、faultCapabilityMap（故障Capability映射）、faultInstances（故障Instances）、diagnosticModel（诊断模型）、pythonModules（PythonModules）。
  */
 export function createEmptyAuthoringPackage({ modelId = 'untitled-model', modelName = '未命名模型' } = {}) {
+  /**
+   * Create empty authoring package.
+   * Return case: an object with schemaVersion, packageType, modelInfo, componentTemplates, systemModel, faultTypeCatalog, faultCapabilityMap, faultInstances, diagnosticModel, pythonModules.
+   * Delegates to text.
+   */
   return {
     schemaVersion: AUTHORING_SCHEMA_VERSION,
     packageType: 'flight-control-model',
@@ -79,6 +103,12 @@ export function createEmptyAuthoringPackage({ modelId = 'untitled-model', modelN
  * 返回字段：schemaVersion（结构定义版本）、packageType（包类型）、modelInfo（模型Info）、componentTemplates（组件模板集合）、systemModel（系统模型）、faultTypeCatalog（故障类型目录）、faultCapabilityMap（故障Capability映射）、faultInstances（故障Instances）、diagnosticModel（诊断模型）、pythonModules（PythonModules）。
  */
 export function normalizeAuthoringPackage(pkg = {}) {
+  /**
+   * Normalize authoring package.
+   * Return case: an object with schemaVersion, packageType, modelInfo, componentTemplates, systemModel, faultTypeCatalog, faultCapabilityMap, faultInstances, diagnosticModel, pythonModules; spread fields preserve the supplied base record.
+   * Delegates to objectOrEmpty, createEmptyAuthoringPackage, text.
+   * Delegates to arrayOrEmpty.
+   */
   const source = objectOrEmpty(pkg);
   const base = createEmptyAuthoringPackage({
     modelId: source.modelInfo?.modelId ?? source.modelId,
@@ -130,6 +160,15 @@ export function normalizeAuthoringPackage(pkg = {}) {
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 export function upsertById(list, record, idKey = 'id') {
+  /**
+   * Coordinate upsert by id.
+   * Return case: an array of 2 entries.
+   * Return case: the mapped collection.
+   * Early exit when index === -1: an array of 2 entries.
+   * Delegates to arrayOrEmpty, clone, items.findIndex.
+   * Delegates to items.map.
+   * Throws new Error(`Missing ${idKey}`).
+   */
   const items = arrayOrEmpty(list);
   const nextRecord = clone(record);
   const recordId = nextRecord?.[idKey];

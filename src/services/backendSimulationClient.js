@@ -10,6 +10,11 @@ export class BackendSimulationError extends Error {
    * 成员写入：this.name、this.status、this.errorCode、this.field、this.runId；调用时需考虑这些状态变更。
    */
   constructor(payload) {
+    /**
+     * function Object() { [native code] }
+     * Updates member state: this.name, this.status, this.errorCode.
+     * Updates member state: this.field, this.runId.
+     */
     super(payload?.message ?? 'Backend simulation failed');
     this.name = 'BackendSimulationError';
     this.status = payload?.status ?? 'error';
@@ -27,6 +32,11 @@ export class BackendSimulationError extends Error {
  * 直接使用 Response.json()，JSON 解码失败会沿 Promise 拒绝路径传递。
  */
 async function readBackendJson(response) {
+  /**
+   * Read backend json.
+   * Return case: the result of response.json.
+   * Delegates to response.json.
+   */
   return response.json();
 }
 
@@ -38,6 +48,10 @@ async function readBackendJson(response) {
  * 显式抛错：BackendSimulationError；由上层调用链处理失败结果。
  */
 function assertFetchAvailable(fetchImpl) {
+  /**
+   * Coordinate assert fetch available.
+   * Throws new BackendSimulationError({ errorCode: 'FETCH_UNAVAILABLE', message: 'fetch is unavailable' }).
+   */
   if (typeof fetchImpl !== 'function') {
     throw new BackendSimulationError({ errorCode: 'FETCH_UNAVAILABLE', message: 'fetch is unavailable' });
   }
@@ -58,6 +72,12 @@ function assertFetchAvailable(fetchImpl) {
  * 显式抛错：BackendSimulationError；由上层调用链处理失败结果。
  */
 async function requestBackendJson(endpoint, request, fetchImpl) {
+  /**
+   * Coordinate request backend json.
+   * Return case: the payload value.
+   * Delegates to assertFetchAvailable, fetchImpl, readBackendJson.
+   * Throws new BackendSimulationError(payload).
+   */
   assertFetchAvailable(fetchImpl);
   const response = await fetchImpl(endpoint, {
     headers: { 'Content-Type': 'application/json' },
@@ -84,6 +104,11 @@ export async function runBackendSimulation(
   executablePackage,
   { endpoint = '/api/simulations/run', fetchImpl = globalThis.fetch } = {}
 ) {
+  /**
+   * Coordinate run backend simulation.
+   * Return case: the result of requestBackendJson.
+   * Delegates to requestBackendJson.
+   */
   return requestBackendJson(
     endpoint,
     {
@@ -106,6 +131,11 @@ export async function createBackendSimulationSession(
   executablePackage,
   { endpoint = '/api/simulations/session', fetchImpl = globalThis.fetch } = {}
 ) {
+  /**
+   * Create backend simulation session.
+   * Return case: the result of requestBackendJson.
+   * Delegates to requestBackendJson.
+   */
   return requestBackendJson(
     endpoint,
     {
@@ -133,6 +163,11 @@ export async function stepBackendSimulationSession(
     fetchImpl = globalThis.fetch
   } = {}
 ) {
+  /**
+   * Coordinate step backend simulation session.
+   * Return case: the result of requestBackendJson.
+   * Delegates to requestBackendJson, encodeURIComponent.
+   */
   return requestBackendJson(
     `${endpointBase}/${encodeURIComponent(sessionId)}/step`,
     {
@@ -155,6 +190,11 @@ export async function deleteBackendSimulationSession(
   sessionId,
   { endpointBase = '/api/simulations/session', fetchImpl = globalThis.fetch } = {}
 ) {
+  /**
+   * Delete backend simulation session.
+   * Return case: the result of requestBackendJson.
+   * Delegates to requestBackendJson, encodeURIComponent.
+   */
   return requestBackendJson(
     `${endpointBase}/${encodeURIComponent(sessionId)}`,
     {

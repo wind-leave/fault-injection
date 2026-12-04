@@ -14,6 +14,10 @@ import {
  * 返回路径：JSON.parse(JSON.stringify(value))。
  */
 function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value));
 }
 
@@ -23,8 +27,19 @@ function clone(value) {
  * 返回路径：Object.fromEntries(parameters .map((parameter) => { const key = String(parameter?.key ?? '').trim(); const rawValue = pa。
  */
 function parameterDefaultValues(parameters = []) {
+  /**
+   * Coordinate parameter default values.
+   * Return case: the result of Object.fromEntries.
+   * Delegates to parameters.map.
+   */
   return Object.fromEntries(parameters
     .map((parameter) => {
+      /**
+       * Callback for parameters.map within parameterDefaultValues.
+       * @param parameter Parameter supplied by the caller.
+       * @returns an array of 2 entries.
+       * Delegates to rawValue.map, value.every.
+       */
       const key = String(parameter?.key ?? '').trim();
       const rawValue = parameter?.default;
       if (Array.isArray(rawValue)) {
@@ -43,7 +58,19 @@ function parameterDefaultValues(parameters = []) {
  * 返回路径：parameters.flatMap((parameter) => { const key = String(parameter?.key ?? '').trim(); if (!key) return []; return [{ slot。
  */
 function defaultPhysicalParameterFaultSlots(parameters = []) {
+  /**
+   * Coordinate default physical parameter fault slots.
+   * Return case: the result of parameters.flatMap.
+   * Delegates to parameters.flatMap.
+   */
   return parameters.flatMap((parameter) => {
+    /**
+     * Callback for parameters.flatMap within defaultPhysicalParameterFaultSlots.
+     * @param parameter Parameter supplied by the caller.
+     * @returns an empty array.
+     * @returns an array of 1 entries.
+     * Early exit when !key: an empty array.
+     */
     const key = String(parameter?.key ?? '').trim();
     if (!key) return [];
     return [{
@@ -66,8 +93,21 @@ function defaultPhysicalParameterFaultSlots(parameters = []) {
  * 返回路径：[...slotsByTarget.values()]。
  */
 function mergeFaultSlots(defaultSlots = [], configuredSlots = []) {
+  /**
+   * Coordinate merge fault slots.
+   * Return case: an array of 1 entries.
+   * Delegates to slotsByTarget.values.
+   */
   const slotsByTarget = new Map();
   [...defaultSlots, ...configuredSlots].forEach((slot) => {
+    /**
+     * Callback within mergeFaultSlots for the enclosing operation.
+     * @param slot Slot supplied by the caller.
+     * @returns undefined.
+     * Early exit when !slot: undefined.
+     * Updates member state: slotsByTarget.
+     * Delegates to slotsByTarget.set.
+     */
     if (!slot) return;
     const key = `${slot.layer ?? ''}:${slot.targetField || slot.slotId || ''}`;
     // Explicit component slots override the generated default for the same
@@ -104,6 +144,10 @@ const SIMULATION_COMPONENT_MAX_HEIGHT = 2400;
  * 返回路径：Number.isFinite(dimension) && dimension > 0 ? Math.round(dimension) : null。
  */
 function positiveDimension(value) {
+  /**
+   * Coordinate positive dimension.
+   * Return case: the result of Math.round or null.
+   */
   const dimension = Number(value);
   return Number.isFinite(dimension) && dimension > 0 ? Math.round(dimension) : null;
 }
@@ -117,6 +161,11 @@ function positiveDimension(value) {
  * 返回字段：width（宽度）、height（高度）。
  */
 function resolveSimulationComponentDimensions(inputs, outputs, width, height) {
+  /**
+   * Resolve simulation component dimensions.
+   * Return case: an object with width, height.
+   * Delegates to positiveDimension.
+   */
   const portCount = Math.max(inputs.length, outputs.length, 1);
   const automaticWidth = Math.min(
     SIMULATION_COMPONENT_MAX_WIDTH,
@@ -137,7 +186,17 @@ function resolveSimulationComponentDimensions(inputs, outputs, width, height) {
  * 返回路径：Object.fromEntries(Object.entries(DISPLAY_CONSOLE_PRESETS).map(([templateId, preset]) => { const displayConfig = createD。
  */
 function createDisplayConsoleTemplates() {
+  /**
+   * Create display console templates.
+   * Return case: the result of Object.fromEntries.
+   */
   return Object.fromEntries(Object.entries(DISPLAY_CONSOLE_PRESETS).map(([templateId, preset]) => {
+    /**
+     * Callback within createDisplayConsoleTemplates for the enclosing operation.
+     * @param [templateId, preset] [template id, preset] supplied by the caller.
+     * @returns an array of 2 entries.
+     * Delegates to createDisplayConsoleConfig, templateId.match, displayConfig.inputs.map.
+     */
     const displayConfig = createDisplayConsoleConfig(preset);
     const consoleNumber = templateId.match(/_(\d+)$/)?.[1] ?? '';
     return [templateId, {
@@ -209,6 +268,13 @@ export function createPythonSimulationComponent({
 }) {
   // Simulation components use a supply terminal only; ground terminals are
   // no longer part of their public interface.
+  /**
+   * Create python simulation component.
+   * Return case: an object with type, nodeType, templateId, group, label, badge, className, width, height, palette, defaults, ports and additional fields; spread fields preserve the supplied base record.
+   * Delegates to powerInputs.map, resolveSimulationComponentDimensions, mergeFaultSlots.
+   * Delegates to defaultPhysicalParameterFaultSlots, inputs.map, outputs.map.
+   * Delegates to parameters.map, clone, parameterDefaultValues.
+   */
   powerOutputs = [];
   if (!requiresPower) powerInputs = [];
   powerInputs = powerInputs.map((port) => ({ ...port, supplyType: port.supplyType === 'AC' ? 'AC' : 'DC' }));
@@ -230,6 +296,11 @@ export function createPythonSimulationComponent({
    * 返回路径：['rf_complex_envelope', 'rf-complex-envelope', 'rfcomplexenvelope', '复数包络', '射频复数包络'].includes(typeName)。
    */
   const isComplexEnvelope = (item) => {
+    /**
+     * Determine complex envelope.
+     * @param item Item supplied by the caller.
+     * @returns ['rf_complex_envelope', 'rf-complex-envelope', 'rfcomplexenvelope', '复数包络', '射频复数包络'].includes(typeN.
+     */
     const typeName = String(item?.dataType ?? item?.type ?? '').trim().toLowerCase();
     return ['rf_complex_envelope', 'rf-complex-envelope', 'rfcomplexenvelope', '复数包络', '射频复数包络'].includes(typeName);
   };
@@ -251,6 +322,11 @@ export function createPythonSimulationComponent({
    * 返回路径：Number.isInteger(numeric) && numeric > 0 ? numeric : undefined。
    */
   const sidePosition = (item) => {
+    /**
+     * Coordinate side position.
+     * @param item Item supplied by the caller.
+     * @returns the numeric value or the undefined value.
+     */
     const numeric = Number.parseInt(item?.sidePosition, 10);
     return Number.isInteger(numeric) && numeric > 0 ? numeric : undefined;
   };
@@ -261,6 +337,14 @@ export function createPythonSimulationComponent({
    * 分支条件：!isVector(item) || !Number.isInteger(item.vectorLength) || item.vectorLength < 1；满足时进入对应处理路径。
    */
   const vectorContract = (item) => {
+    /**
+     * Coordinate vector contract.
+     * @param item Item supplied by the caller.
+     * @returns an object with .
+     * @returns an object with vectorLength; spread fields preserve the supplied base record.
+     * Early exit when !isVector(item) || !Number.isInteger(item.vectorLength) || item.vectorLength < 1: an object with .
+     * Delegates to isVector, item.vectorElementNames.map, isComplexEnvelope.
+     */
     if (!isVector(item) || !Number.isInteger(item.vectorLength) || item.vectorLength < 1) {
       return {};
     }
@@ -280,6 +364,14 @@ export function createPythonSimulationComponent({
    * 分支条件：isVector(item)；满足时进入对应处理路径。
    */
   const scalarElementContract = (item) => {
+    /**
+     * Coordinate scalar element contract.
+     * @param item Item supplied by the caller.
+     * @returns an object with .
+     * @returns an object with elementNames or an object with .
+     * Early exit when isVector(item): an object with .
+     * Delegates to isVector.
+     */
     if (isVector(item)) {
       return {};
     }
@@ -295,6 +387,14 @@ export function createPythonSimulationComponent({
    * 分支条件：!isComplexEnvelope(item)；满足时进入对应处理路径。
    */
   const complexEnvelopeContract = (item) => {
+    /**
+     * Coordinate complex envelope contract.
+     * @param item Item supplied by the caller.
+     * @returns an object with .
+     * @returns an object with dataType; spread fields preserve the supplied base record.
+     * Early exit when !isComplexEnvelope(item): an object with .
+     * Delegates to isComplexEnvelope.
+     */
     if (!isComplexEnvelope(item)) {
       return {};
     }
@@ -313,6 +413,16 @@ export function createPythonSimulationComponent({
    * 显式抛错：Error；由上层调用链处理失败结果。
    */
   const makePort = (item, direction, index) => {
+    /**
+     * Coordinate make port.
+     * @param item Item supplied by the caller.
+     * @param direction Port or connection direction selected by the caller.
+     * @param index Zero-based position in the current sequence.
+     * @returns an object with id, portId, signalId, varName, name, displayName, type, side, direction; spread fields preserve the supplied base record.
+     * Delegates to signalType, vectorContract, scalarElementContract.
+     * Delegates to complexEnvelopeContract, sidePosition.
+     * Throws new Error(`${type}.${direction}s[${index}].portId is required`).
+     */
     const portId = String(item.portId ?? '').trim();
     if (!portId) {
       throw new Error(`${type}.${direction}s[${index}].portId is required`);
@@ -536,6 +646,10 @@ export const ELECTRICAL_MENU_SECTIONS = [
  * 返回字段：type（类型）、nodeType（节点类型）、templateId（模板标识）、group（分组）、label（标签）、badge（badge）、className（class名称）、width（宽度）、height（高度）、palette（组件面板）、defaults（defaults）。
  */
 function createBlankSubsystemTemplate(templateId, name, subsystemId) {
+  /**
+   * Create blank subsystem template.
+   * Return case: an object with type, nodeType, templateId, group, label, badge, className, width, height, palette, defaults.
+   */
   return {
     type: templateId,
     nodeType: 'subsystem_block',
@@ -1872,12 +1986,22 @@ if (threePhaseAcSource) {
   }));
 }
 Object.values(COMPONENT_REGISTRY).forEach((component) => {
+  /**
+   * Callback for the enclosing operation.
+   * @param component Component supplied by the caller.
+   * Updates member state: component.className, component.badge.
+   */
   if (component?.group === 'electrical') {
     component.className = 'b-electrical';
     component.badge = '电气';
   }
 });
 Object.values(COMPONENT_REGISTRY).forEach((component) => {
+  /**
+   * Callback for the enclosing operation.
+   * @param component Component supplied by the caller.
+   * Updates member state: component.defaults.powerOutputs, component.defaults.powerInputs.
+   */
   if (component?.nodeType === 'simulation_block' && component.defaults) {
     component.defaults.powerOutputs = [];
     component.defaults.powerInputs = (component.defaults.powerInputs || []).map((port) => ({
@@ -1896,6 +2020,10 @@ delete COMPONENT_REGISTRY.barometer_sensor;
  * 返回路径：Object.fromEntries( Object.entries(registry).map(([type, item]) => [ type, { label: item.label, badge: item.badge, class。
  */
 export function buildComponentLibraryFromRegistry(registry = COMPONENT_REGISTRY) {
+  /**
+   * Build component library from registry.
+   * Return case: the result of Object.fromEntries.
+   */
   return Object.fromEntries(
     Object.entries(registry).map(([type, item]) => [
       type,
@@ -1923,6 +2051,11 @@ export function buildComponentLibraryFromRegistry(registry = COMPONENT_REGISTRY)
  * 返回路径：groups.map((group) => ({ ...clone(group), components: entries .filter(([, item]) => item.group === group.id && item.pale。
  */
 export function getPaletteGroups(groups = COMPONENT_GROUPS, registry = COMPONENT_REGISTRY) {
+  /**
+   * Resolve palette groups.
+   * Return case: the mapped collection.
+   * Delegates to groups.map.
+   */
   const entries = Object.entries(registry);
 
   return groups.map((group) => ({
@@ -1943,6 +2076,12 @@ export function getPaletteGroups(groups = COMPONENT_GROUPS, registry = COMPONENT
  * 返回路径：resolvedSections .filter((section) => categorized.has(section.id)) .map((section) => ({ ...clone(section), components: c。
  */
 export function getPaletteMenuSections(components = [], sections = []) {
+  /**
+   * Resolve palette menu sections.
+   * Return case: resolvedSections .filter((section) => categorized.has(section.id)) .map((section) => ({ ...clone(sec.
+   * Delegates to sections.map, components.forEach, dynamicSections.values.
+   * Delegates to resolvedSections.filter.
+   */
   const sectionById = new Map(sections.map((section) => [section.id, section]));
   const categorized = new Map();
   const dynamicSections = new Map();
@@ -1950,6 +2089,12 @@ export function getPaletteMenuSections(components = [], sections = []) {
   components.forEach((component) => {
     // `simulationMenu` remains supported for saved and authored simulation
     // components. New palette groups use the neutral `paletteMenu` field.
+    /**
+     * Callback for components.forEach within getPaletteMenuSections.
+     * @param component Component supplied by the caller.
+     * Updates member state: dynamicSections, items, categorized.
+     * Delegates to sectionById.has, dynamicSections.has, dynamicSections.set.
+     */
     const requestedSectionId = component.paletteMenu ?? component.simulationMenu;
     const sectionId = sectionById.has(requestedSectionId)
       ? requestedSectionId
@@ -1990,6 +2135,11 @@ export function getSimulationMenuSections(
   components = [],
   sections = SIMULATION_MENU_SECTIONS
 ) {
+  /**
+   * Resolve simulation menu sections.
+   * Return case: the result of getPaletteMenuSections.
+   * Delegates to getPaletteMenuSections.
+   */
   return getPaletteMenuSections(components, sections);
 }
 
@@ -2003,5 +2153,10 @@ export function getElectricalMenuSections(
   components = [],
   sections = ELECTRICAL_MENU_SECTIONS
 ) {
+  /**
+   * Resolve electrical menu sections.
+   * Return case: the result of getPaletteMenuSections.
+   * Delegates to getPaletteMenuSections.
+   */
   return getPaletteMenuSections(components, sections);
 }

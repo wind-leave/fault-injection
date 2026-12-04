@@ -6,6 +6,10 @@
  * 返回路径：Number.isFinite(numeric) ? numeric : 0。
  */
 function sanitizeNumber(value) {
+  /**
+   * Sanitize number.
+   * Return case: the numeric value or 0.
+   */
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : 0;
 }
@@ -18,6 +22,13 @@ function sanitizeNumber(value) {
  * 分支条件：Array.isArray(value)；满足时进入对应处理路径。
  */
 function sanitizeSignalValue(value) {
+  /**
+   * Sanitize signal value.
+   * Return case: the mapped collection.
+   * Return case: the result of sanitizeNumber.
+   * Early exit when Array.isArray(value): the mapped collection.
+   * Delegates to value.map, sanitizeNumber.
+   */
   if (Array.isArray(value)) {
     return value.map(sanitizeNumber);
   }
@@ -30,6 +41,10 @@ function sanitizeSignalValue(value) {
  * 返回路径：Object.fromEntries( Object.entries(payload.inputs ?? {}).map(([key, value]) => [key, sanitizeSignalValue(value)]) )。
  */
 function readInputEnvironment(payload) {
+  /**
+   * Read input environment.
+   * Return case: the result of Object.fromEntries.
+   */
   return Object.fromEntries(
     Object.entries(payload.inputs ?? {}).map(([key, value]) => [key, sanitizeSignalValue(value)])
   );
@@ -41,6 +56,10 @@ function readInputEnvironment(payload) {
  * 返回路径：String(expression ?? '') .replace(/#.*$/g, '') .replace(/\bfloat\s*\(/g, '(') .replace(/\bint\s*\(/g, '(') .replace(/\ba。
  */
 function normalizePythonExpression(expression) {
+  /**
+   * Normalize python expression.
+   * Return case: String(expression ?? '') .replace(/#.*$/g, '') .replace(/\bfloat\s*\(/g, '(') .replace(/\bint\s*\(/g.
+   */
   return String(expression ?? '')
     .replace(/#.*$/g, '')
     .replace(/\bfloat\s*\(/g, '(')
@@ -59,6 +78,16 @@ function normalizePythonExpression(expression) {
  * 分支条件：variableNames.some((name) => !Object.prototype.hasOwnProperty.call(env, name))；满足时进入对应处理路径。
  */
 function evaluatePythonExpression(expression, env) {
+  /**
+   * Evaluate python expression.
+   * Return case: null.
+   * Return case: the result of sanitizeNumber.
+   * Early exit when !normalized || !/^[\w\s+\-* /().,]+$/.test(normalized): null.
+   * Early exit when variableNames.some((name) => !Object.prototype.hasOwnProperty.call(env, name)): null.
+   * Delegates to normalizePythonExpression, normalized.match, identifiers.filter.
+   * Delegates to variableNames.some, sanitizeNumber, fn.
+   * Delegates to variableNames.map.
+   */
   const normalized = normalizePythonExpression(expression);
   if (!normalized || !/^[\w\s+\-*/().,]+$/.test(normalized)) {
     return null;
@@ -103,6 +132,18 @@ function evaluatePythonExpression(expression, env) {
  * 成员写入：env[name]；调用时需考虑这些状态变更。
  */
 function buildSourceExecutionResult(payload) {
+  /**
+   * Build source execution result.
+   * Return case: null.
+   * Return case: an object with outputs, middleVars.
+   * Early exit when !source: null.
+   * Early exit when value === null: null.
+   * Early exit when !canResolveOutputs || !canResolveMiddleVars: null.
+   * Updates member state: env[].
+   * Delegates to readInputEnvironment, source.split, line.match.
+   * Delegates to evaluatePythonExpression, outputNames.every, middleVarNames.every.
+   * Delegates to outputNames.map, middleVarNames.map.
+   */
   const source = String(payload.source ?? '').trim();
   if (!source) {
     return null;
@@ -150,6 +191,13 @@ function buildSourceExecutionResult(payload) {
  * 分支条件：sourceResult；满足时进入对应处理路径。
  */
 function buildMockExecutionResult(payload) {
+  /**
+   * Build mock execution result.
+   * Return case: the source result value.
+   * Return case: an object with outputs, middleVars.
+   * Early exit when sourceResult: the source result value.
+   * Delegates to buildSourceExecutionResult, sanitizeSignalValue.
+   */
   const sourceResult = buildSourceExecutionResult(payload);
   if (sourceResult) {
     return sourceResult;
@@ -182,6 +230,13 @@ function buildMockExecutionResult(payload) {
  * 分支条件：adapterMode === 'backend' && typeof window !== 'undefined' && typeof window.__GZ_PYTHON_BACKEND_SYNC__ === 'function'；满足时进入对应处理路径。
  */
 export function executePythonBindingSync({ adapterMode = 'mock', payload }) {
+  /**
+   * Coordinate execute python binding sync.
+   * Return case: the result of window.__GZ_PYTHON_BACKEND_SYNC__.
+   * Return case: the result of buildMockExecutionResult.
+   * Early exit when adapterMode === 'backend' && typeof window !== 'undefined' && typeof window.__GZ_PYTHON_BACKEND_SYNC: the result of window.__GZ_PYTHON_BACKEND_SYNC__.
+   * Delegates to window.__GZ_PYTHON_BACKEND_SYNC__, buildMockExecutionResult.
+   */
   if (adapterMode === 'backend' && typeof window !== 'undefined' && typeof window.__GZ_PYTHON_BACKEND_SYNC__ === 'function') {
     return window.__GZ_PYTHON_BACKEND_SYNC__(payload);
   }

@@ -6,6 +6,10 @@
  * 返回路径：Array.isArray(value) ? value : []。
  */
 function list(value) {
+  /**
+   * Coordinate list.
+   * Return case: the value value or an empty array.
+   */
   return Array.isArray(value) ? value : [];
 }
 
@@ -16,6 +20,10 @@ function list(value) {
  * 返回路径：value == null ? fallback : String(value)。
  */
 function text(value, fallback = '') {
+  /**
+   * Coordinate text.
+   * Return case: the fallback value or the result of String.
+   */
   return value == null ? fallback : String(value);
 }
 
@@ -25,6 +33,11 @@ function text(value, fallback = '') {
  * 返回路径：text(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"', '&quot;') .repl。
  */
 function escapeHtml(value = '') {
+  /**
+   * Coordinate escape html.
+   * Return case: text(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll(.
+   * Delegates to text.
+   */
   return text(value)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -39,6 +52,10 @@ function escapeHtml(value = '') {
  * 返回路径：layer || ''。
  */
 function defaultLayerLabel(layer) {
+  /**
+   * Coordinate default layer label.
+   * Return case: layer || ''.
+   */
   return layer || '';
 }
 
@@ -48,6 +65,10 @@ function defaultLayerLabel(layer) {
  * 返回路径：`${model?.tags?.[0] || 'Fault'} · ${model?.layer || ''} · ${model?.createdAt || '-'}`。
  */
 function defaultMeta(model) {
+  /**
+   * Coordinate default meta.
+   * Return case: formatted text assembled from the current values.
+   */
   return `${model?.tags?.[0] || 'Fault'} · ${model?.layer || ''} · ${model?.createdAt || '-'}`;
 }
 
@@ -60,6 +81,14 @@ function defaultMeta(model) {
  * 分支条件：layer === 'physical'；满足时进入对应处理路径。
  */
 function layerIcon(layer) {
+  /**
+   * Coordinate layer icon.
+   * Return case: "电".
+   * Return case: "物".
+   * Return case: "协".
+   * Early exit when layer === 'electrical': "电".
+   * Early exit when layer === 'physical': "物".
+   */
   if (layer === 'electrical') {
     return '电';
   }
@@ -81,6 +110,15 @@ function layerIcon(layer) {
  * 成员写入：host.innerHTML、hintHost.textContent；调用时需考虑这些状态变更。
  */
 export function renderFaultCatalogList(host, hintHost, options = {}) {
+  /**
+   * Render fault catalog list.
+   * Return case: undefined.
+   * Early exit when !host: undefined.
+   * Early exit when !hintHost: undefined.
+   * Updates member state: host.innerHTML, hintHost.textContent.
+   * Delegates to list, escapeHtml, models.forEach.
+   * Delegates to models.find, getLayerLabel.
+   */
   if (!host) {
     return;
   }
@@ -100,6 +138,12 @@ export function renderFaultCatalogList(host, hintHost, options = {}) {
     host.innerHTML = `<div class="ifm-empty">${escapeHtml(options.emptyMessage || '当前没有可导入的故障模型，请先从模板库新建。')}</div>`;
   } else {
     models.forEach((model) => {
+      /**
+       * Callback for models.forEach within renderFaultCatalogList.
+       * @param model Model supplied by the caller.
+       * Updates member state: item.className, item.dataset.faultId, item.innerHTML.
+       * Delegates to importedIds.has, documentLike.createElement, renderItem.
+       */
       const imported = importedIds.has(model.id);
       const item = documentLike.createElement('div');
       item.className = `ifm-item${selectedId === model.id ? ' on' : ''}${imported ? ' is-imported' : ''}`;
@@ -112,6 +156,13 @@ export function renderFaultCatalogList(host, hintHost, options = {}) {
         </div>
         ${imported ? '<span class="ifm-state">已导入</span>' : ''}`;
       item.addEventListener('click', (event) => {
+        /**
+         * Handle the click event within renderFaultCatalogList.
+         * @param event Event passed by the event source.
+         * @returns undefined.
+         * Early exit when selectIgnoreSelector && event.target?.closest?.(selectIgnoreSelector): undefined.
+         * Delegates to event.target.closest, onSelect.
+         */
         if (selectIgnoreSelector && event.target?.closest?.(selectIgnoreSelector)) {
           return;
         }

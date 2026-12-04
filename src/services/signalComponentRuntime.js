@@ -14,6 +14,13 @@ const MIN_MULTI_INPUT_COUNT = 2;
  * 分支条件：Array.isArray(value)；满足时进入对应处理路径。
  */
 export function sanitizeSignalValue(value) {
+  /**
+   * Sanitize signal value.
+   * Return case: the mapped collection.
+   * Return case: the numeric value or 0.
+   * Early exit when Array.isArray(value): the mapped collection.
+   * Delegates to value.map.
+   */
   if (Array.isArray(value)) {
     return value.map(sanitizeSignalValue);
   }
@@ -29,6 +36,10 @@ export function sanitizeSignalValue(value) {
  * 返回路径：Number.isFinite(numeric) ? numeric : fallback。
  */
 export function parseSignalScalar(value, fallback = 0) {
+  /**
+   * Parse signal scalar.
+   * Return case: the numeric value or the fallback value.
+   */
   const numeric = Number.parseFloat(value);
   return Number.isFinite(numeric) ? numeric : fallback;
 }
@@ -42,6 +53,12 @@ export function parseSignalScalar(value, fallback = 0) {
  * 分支条件：!Number.isFinite(parsed)；满足时进入对应处理路径。
  */
 function clampInputCount(value, fallback = MIN_MULTI_INPUT_COUNT) {
+  /**
+   * Coordinate clamp input count.
+   * Return case: the fallback value.
+   * Return case: the result of Math.max.
+   * Early exit when !Number.isFinite(parsed): the fallback value.
+   */
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed)) {
     return fallback;
@@ -56,6 +73,10 @@ function clampInputCount(value, fallback = MIN_MULTI_INPUT_COUNT) {
  * 返回路径：Array.from({ length: inputCount }, (_, index) => ( source[index] === '-' ? '-' : '+' ))。
  */
 function normalizeSigns(signs, inputCount) {
+  /**
+   * Normalize signs.
+   * Return case: the result of Array.from.
+   */
   const source = Array.isArray(signs) ? signs : String(signs || '').split('');
   return Array.from({ length: inputCount }, (_, index) => (
     source[index] === '-' ? '-' : '+'
@@ -68,6 +89,10 @@ function normalizeSigns(signs, inputCount) {
  * 返回路径：type === 'gain_block' || type === 'sum_block' || type === 'mux_block'。
  */
 export function isSignalUtilityType(type) {
+  /**
+   * Determine signal utility type.
+   * Return case: type === 'gain_block' || type === 'sum_block' || type === 'mux_block'.
+   */
   return type === 'gain_block' || type === 'sum_block' || type === 'mux_block';
 }
 
@@ -82,6 +107,14 @@ export function isSignalUtilityType(type) {
  * 成员写入：node.props、node.props.gain、node.props.inputFormat、node.props.outputFormat、node.props.inputCount、node.props.signs；调用时需考虑这些状态变更。
  */
 export function normalizeSignalUtilityNode(node) {
+  /**
+   * Normalize signal utility node.
+   * Return case: the node value.
+   * Early exit when !node || !isSignalUtilityType(node.type): the node value.
+   * Updates member state: node.props, node.props.gain, node.props.inputFormat.
+   * Updates member state: node.props.outputFormat, node.props.inputCount, node.props.signs.
+   * Delegates to isSignalUtilityType, clampInputCount, normalizeSigns.
+   */
   if (!node || !isSignalUtilityType(node.type)) {
     return node;
   }
@@ -114,6 +147,11 @@ export function normalizeSignalUtilityNode(node) {
  * 返回字段：outputs（输出集合）、middleValues（middle值集合）。
  */
 export function evaluateFlowBlockOutputs(inputValues = []) {
+  /**
+   * Evaluate flow block outputs.
+   * Return case: an object with outputs, middleValues.
+   * Delegates to sanitizeSignalValue.
+   */
   return {
     outputs: [sanitizeSignalValue(inputValues[0] ?? 0)],
     middleValues: []
@@ -131,6 +169,14 @@ export function evaluateFlowBlockOutputs(inputValues = []) {
  * 后续分支条件：node.type === 'sum_block'；按函数中的先后顺序参与处理。
  */
 export function evaluateSignalUtilityOutputs(node, inputValues = []) {
+  /**
+   * Evaluate signal utility outputs.
+   * Return case: null.
+   * Return case: an object with outputs, middleValues.
+   * Early exit when !node || !isSignalUtilityType(node.type): null.
+   * Delegates to isSignalUtilityType, normalizeSignalUtilityNode, sanitizeSignalValue.
+   * Delegates to parseSignalScalar.
+   */
   if (!node || !isSignalUtilityType(node.type)) {
     return null;
   }

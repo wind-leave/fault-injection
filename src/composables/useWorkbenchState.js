@@ -26,6 +26,10 @@ const selectedNodeBinding = ref(null);
  * 返回路径：item.displayName ?? item.comment ?? item.name。
  */
 function resolvePortDisplayName(item) {
+  /**
+   * Resolve port display name.
+   * Return case: item.displayName ?? item.comment ?? item.name.
+   */
   return item.displayName ?? item.comment ?? item.name;
 }
 
@@ -34,6 +38,10 @@ function resolvePortDisplayName(item) {
  * 返回字段：bound（bound）、moduleId（module标识）、fileName（文件名称）、moduleName（module名称）、moduleCategory（moduleCategory）、sourcePackageId（源包标识）、sourcePackageName（源包名称）、description（说明）、entryFunction（条目Function）、parsedInterface（parsedInterface）、rawSource（原始源）、executionMode（执行模式）、parameters（参数）、portMapping（端口Mapping）。
  */
 export function createDefaultPythonBinding() {
+  /**
+   * Create default python binding.
+   * Return case: an object with bound, moduleId, fileName, moduleName, moduleCategory, sourcePackageId, sourcePackageName, description, entryFunction, parsedInterface, rawSource, executionMode and additional fields.
+   */
   return {
     bound: false,
     moduleId: null,
@@ -63,6 +71,11 @@ export function createDefaultPythonBinding() {
  * 返回字段：bound（bound）、moduleId（module标识）、moduleCategory（moduleCategory）、sourcePackageId（源包标识）、sourcePackageName（源包名称）、fileName（文件名称）、moduleName（module名称）、description（说明）、entryFunction（条目Function）、parsedInterface（parsedInterface）、rawSource（原始源）、executionMode（执行模式）、parameters（参数）、portMapping（端口Mapping）。
  */
 export function createSimulationBlockPythonBinding(parsedInterface, options = {}) {
+  /**
+   * Create simulation block python binding.
+   * Return case: an object with bound, moduleId, moduleCategory, sourcePackageId, sourcePackageName, fileName, moduleName, description, entryFunction, parsedInterface, rawSource, executionMode and additional fields; spread fields preserve the s
+   * Delegates to parsedInterface.fileName.replace, createDefaultPythonBinding, inputItems.map.
+   */
   const inputItems = (parsedInterface.inputs ?? []).filter((item) => item?.parameter !== true);
   const parameterItems = (parsedInterface.inputs ?? []).filter((item) => item?.parameter === true);
   const moduleId =
@@ -152,7 +165,15 @@ export function useWorkbenchState() {
    * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
    * 成员写入：runtimeReady.value；调用时需考虑这些状态变更。
    */
+  /**
+   * Coordinate use workbench state.
+   * Return case: an object with shellState, runtimeReady, selectedNodeBinding, markReady, setSelectedNodeBinding.
+   */
   function markReady() {
+    /**
+     * Coordinate mark ready.
+     * Updates member state: runtimeReady.value.
+     */
     runtimeReady.value = true;
   }
 
@@ -163,6 +184,10 @@ export function useWorkbenchState() {
    * 成员写入：selectedNodeBinding.value；调用时需考虑这些状态变更。
    */
   function setSelectedNodeBinding(payload) {
+    /**
+     * Set selected node binding.
+     * Updates member state: selectedNodeBinding.value.
+     */
     selectedNodeBinding.value = payload;
   }
 

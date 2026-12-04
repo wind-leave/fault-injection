@@ -356,6 +356,10 @@ const PROPERTY_SCHEMAS = {
  * 返回路径：JSON.parse(JSON.stringify(value))。
  */
 function deepClone(value) {
+  /**
+   * Coordinate deep clone.
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value));
 }
 
@@ -365,6 +369,10 @@ function deepClone(value) {
  * 返回路径：String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"', '&quot;') .re。
  */
 function escapeHtml(value = '') {
+  /**
+   * Coordinate escape html.
+   * Return case: String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAl.
+   */
   return String(value)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -380,6 +388,10 @@ function escapeHtml(value = '') {
  * 返回路径：text || fallback。
  */
 function normalizeTextValue(value, fallback = '') {
+  /**
+   * Normalize text value.
+   * Return case: text || fallback.
+   */
   const text = String(value ?? '').trim();
   return text || fallback;
 }
@@ -391,6 +403,10 @@ function normalizeTextValue(value, fallback = '') {
  * 返回路径：Number.isFinite(Number(field.max)) ? Math.min(Number(field.max), withMin) : withMin。
  */
 function normalizeInteger(value, field) {
+  /**
+   * Normalize integer.
+   * Return case: the result of Math.min or the with min value.
+   */
   const fallback = Number.isFinite(Number(field.fallback)) ? Number(field.fallback) : 0;
   const parsed = Number.parseInt(value, 10);
   const initial = Number.isFinite(parsed) ? parsed : fallback;
@@ -405,6 +421,10 @@ function normalizeInteger(value, field) {
  * 返回路径：Array.from({ length: inputCount }, (_, index) => ( source[index] === '-' ? '-' : '+' ))。
  */
 function normalizeSigns(value, inputCount = 2) {
+  /**
+   * Normalize signs.
+   * Return case: the result of Array.from.
+   */
   const source = Array.isArray(value)
     ? value
     : String(value ?? '').trim().includes(' ')
@@ -422,6 +442,10 @@ function normalizeSigns(value, inputCount = 2) {
  * 返回路径：aliases[raw] || raw || '直流电压'。
  */
 function normalizeMultimeterMeasurementMode(value) {
+  /**
+   * Normalize multimeter measurement mode.
+   * Return case: aliases[raw] || raw || '直流电压'.
+   */
   const raw = String(value ?? '').trim();
   const aliases = {
     'DC Voltage': '直流电压',
@@ -447,6 +471,17 @@ function normalizeMultimeterMeasurementMode(value) {
  * 后续分支条件：field.key === 'centerFrequency'；按函数中的先后顺序参与处理。
  */
 function getFieldValue(node, field) {
+  /**
+   * Resolve field value.
+   * Return case: node?.id ?? ''.
+   * Return case: normalizeSigns(raw ?? field.fallback, node?.props?.[field.inputCountKey] ?? 2).join(' ').
+   * Return case: WAVE_TYPE_ALIASES[value] || value.
+   * Return case: the result of normalizeMultimeterMeasurementMode.
+   * Early exit when field.key === 'componentId': node?.id ?? ''.
+   * Early exit when field.valueType === 'signs': normalizeSigns(raw ?? field.fallback, node?.props?.[field.inputCountKey] ?? 2).join(' ').
+   * Early exit when field.key === 'measurementMode': the result of normalizeMultimeterMeasurementMode.
+   * Delegates to normalizeSigns, normalizeMultimeterMeasurementMode.
+   */
   if (field.key === 'componentId') {
     return node?.id ?? '';
   }
@@ -481,11 +516,24 @@ function getFieldValue(node, field) {
  * 分支条件：typeof helper === 'function'；满足时进入对应处理路径。
  */
 function buildSelectOptions(options, selected, helper) {
+  /**
+   * Build select options.
+   * Return case: the result of helper.
+   * Return case: options.map((option) => { const optionValue = typeof option === 'object' ? String(option.value) : St.
+   * Early exit when typeof helper === 'function': the result of helper.
+   * Delegates to helper, options.map.
+   */
   if (typeof helper === 'function') {
     return helper(options, selected);
   }
 
   return options.map((option) => {
+    /**
+     * Callback for options.map within buildSelectOptions.
+     * @param option Option supplied by the caller.
+     * @returns formatted text assembled from the current values.
+     * Delegates to escapeHtml.
+     */
     const optionValue = typeof option === 'object' ? String(option.value) : String(option);
     const optionLabel = typeof option === 'object' ? String(option.label) : optionValue;
     const isSelected = optionValue === String(selected);
@@ -499,6 +547,10 @@ function buildSelectOptions(options, selected, helper) {
  * 返回路径：String(value ?? '') .split(/[,，;；|]/) .map((item) => item.trim()) .filter(Boolean)。
  */
 function splitDigitalGearValues(value) {
+  /**
+   * Split digital gear values.
+   * Return case: String(value ?? '') .split(/[,，;；|]/) .map((item) => item.trim()) .filter(Boolean).
+   */
   return String(value ?? '')
     .split(/[,，;；|]/)
     .map((item) => item.trim())
@@ -513,6 +565,12 @@ function splitDigitalGearValues(value) {
  * 分支条件：props.digitalMode === 'enum'；满足时进入对应处理路径。
  */
 function getDigitalGearValues(props = {}) {
+  /**
+   * Resolve digital gear values.
+   * Return case: the values value or an array of 2 entries.
+   * Return case: an array of 2 entries.
+   * Delegates to splitDigitalGearValues.
+   */
   if (props.digitalMode === 'enum') {
     const values = splitDigitalGearValues(props.enumValues);
     return values.length ? values : ['0', '1'];
@@ -530,6 +588,10 @@ function getDigitalGearValues(props = {}) {
  * 返回路径：Number.isFinite(numeric) ? numeric : fallback。
  */
 function numberOrFallback(value, fallback = 0) {
+  /**
+   * Coordinate number or fallback.
+   * Return case: the numeric value or the fallback value.
+   */
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : fallback;
 }
@@ -540,6 +602,11 @@ function numberOrFallback(value, fallback = 0) {
  * 返回字段：min（最小值）、max（最大值）。
  */
 function getDigitalGenericBounds(props = {}) {
+  /**
+   * Resolve digital generic bounds.
+   * Return case: an object with min, max.
+   * Delegates to numberOrFallback.
+   */
   const rawMin = numberOrFallback(props.minValue, 0);
   const rawMax = numberOrFallback(props.maxValue, 100);
   return {
@@ -556,6 +623,11 @@ function getDigitalGenericBounds(props = {}) {
  * 返回路径：Math.min(max, Math.max(min, numeric))。
  */
 function clampNumber(value, min, max) {
+  /**
+   * Coordinate clamp number.
+   * Return case: the result of Math.min.
+   * Delegates to numberOrFallback.
+   */
   const numeric = numberOrFallback(value, min);
   return Math.min(max, Math.max(min, numeric));
 }
@@ -567,6 +639,11 @@ function clampNumber(value, min, max) {
  * 返回路径：index >= 0 ? index : 0。
  */
 function getDigitalGearIndex(value, gears) {
+  /**
+   * Resolve digital gear index.
+   * Return case: the index value or 0.
+   * Delegates to gears.findIndex.
+   */
   const index = gears.findIndex((gear) => String(gear) === String(value));
   return index >= 0 ? index : 0;
 }
@@ -580,6 +657,12 @@ function getDigitalGearIndex(value, gears) {
  * 分支条件：props.digitalMode === 'generic'；满足时进入对应处理路径。
  */
 function renderDigitalCurrentValueField(node, field, helpers = {}) {
+  /**
+   * Render digital current value field.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to getDigitalGenericBounds, clampNumber, getFieldValue.
+   * Delegates to escape, getDigitalGearValues, getDigitalGearIndex.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const props = node?.props ?? {};
   if (props.digitalMode === 'generic') {
@@ -619,6 +702,13 @@ function renderDigitalCurrentValueField(node, field, helpers = {}) {
  * 分支条件：props.digitalMode === 'enum'；满足时进入对应处理路径。
  */
 function renderDigitalGearConfigField(node, field, helpers = {}) {
+  /**
+   * Render digital gear config field.
+   * Return case: formatted text assembled from the current values.
+   * Early exit when props.digitalMode === 'generic': formatted text assembled from the current values.
+   * Delegates to escape, getDigitalGearValues, gears.map.
+   * Delegates to gears.join.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const props = node?.props ?? {};
 
@@ -682,6 +772,13 @@ function renderDigitalGearConfigField(node, field, helpers = {}) {
  * 分支条件：props.rfVectorConfigMode === 'item'；满足时进入对应处理路径。
  */
 function renderRfVectorValuesField(node, field, helpers = {}) {
+  /**
+   * Render rf vector values field.
+   * Return case: formatted text assembled from the current values.
+   * Early exit when props.rfVectorConfigMode === 'item': formatted text assembled from the current values.
+   * Delegates to normalizeSignalSourceProps, getRfVectorValues, values.map.
+   * Delegates to escape, formatRfVectorValues.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const props = normalizeSignalSourceProps(node?.props ?? {});
   const length = Math.min(
@@ -723,6 +820,18 @@ function renderRfVectorValuesField(node, field, helpers = {}) {
  * 后续分支条件：field.type === 'number'；按函数中的先后顺序参与处理。
  */
 function renderField(node, field, helpers = {}) {
+  /**
+   * Render field.
+   * Return case: the result of renderDigitalCurrentValueField.
+   * Return case: the result of renderDigitalGearConfigField.
+   * Return case: the result of renderRfVectorValuesField.
+   * Return case: formatted text assembled from the current values.
+   * Early exit when field.type === 'digitalCurrentValue': the result of renderDigitalCurrentValueField.
+   * Early exit when field.type === 'digitalGearConfig': the result of renderDigitalGearConfigField.
+   * Early exit when field.type === 'rfVectorValues': the result of renderRfVectorValuesField.
+   * Delegates to getFieldValue, renderDigitalCurrentValueField, renderDigitalGearConfigField.
+   * Delegates to renderRfVectorValuesField, buildSelectOptions, escape.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const id = `prop-${field.key}`;
   const value = getFieldValue(node, field);
@@ -772,6 +881,12 @@ function renderField(node, field, helpers = {}) {
  * 返回路径：rows.join('')。
  */
 function renderFieldsInRows(node, fields, helpers) {
+  /**
+   * Render fields in rows.
+   * Return case: the result of rows.join.
+   * Delegates to normalizeRfModulation, fields.filter, visibleFields.forEach.
+   * Delegates to rows.join.
+   */
   const waveType = WAVE_TYPE_ALIASES[node?.props?.waveType] || node?.props?.waveType || 'sine';
   const rfModulation = normalizeRfModulation(node?.props?.modulation);
   const rfNoiseEnabled = String(node?.props?.noiseEnabled || 'off').trim().toLowerCase();
@@ -787,6 +902,15 @@ function renderFieldsInRows(node, fields, helpers) {
   const consumed = new Set();
 
   visibleFields.forEach((field, index) => {
+    /**
+     * Callback for visibleFields.forEach within renderFieldsInRows.
+     * @param field Field supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * @returns undefined.
+     * Early exit when !field.row || consumed.has(index): undefined.
+     * Updates member state: rows.
+     * Delegates to consumed.has, visibleFields.map, rowFields.forEach.
+     */
     if (!field.row || consumed.has(index)) {
       return;
     }
@@ -801,6 +925,13 @@ function renderFieldsInRows(node, fields, helpers) {
   });
 
   visibleFields.forEach((field, index) => {
+    /**
+     * Callback for visibleFields.forEach within renderFieldsInRows.
+     * @param field Field supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * Updates member state: rows.
+     * Delegates to consumed.has, rows.push, renderField.
+     */
     if (!consumed.has(index)) {
       rows.push(renderField(node, field, helpers));
     }
@@ -818,6 +949,13 @@ function renderFieldsInRows(node, fields, helpers) {
  * 分支条件：schema?.type !== 'signal_source'；满足时进入对应处理路径。
  */
 function getEditableFieldsForSchema(schema, group) {
+  /**
+   * Resolve editable fields for schema.
+   * Return case: the fields value.
+   * Return case: the entries that satisfy the filter.
+   * Early exit when schema?.type !== 'signal_source': the fields value.
+   * Delegates to fields.filter.
+   */
   const fields = group.fields || [];
   if (schema?.type !== 'signal_source') {
     return fields;
@@ -832,6 +970,10 @@ function getEditableFieldsForSchema(schema, group) {
  * 返回路径：(group.placement || 'parameters') === placement。
  */
 function isSchemaGroupInPlacement(group, placement) {
+  /**
+   * Determine schema group in placement.
+   * Return case: the comparison result.
+   */
   return (group.placement || 'parameters') === placement;
 }
 
@@ -845,6 +987,13 @@ function isSchemaGroupInPlacement(group, placement) {
  * 分支条件：type === 'signal_source' && templateId === 'XHFSQ'；满足时进入对应处理路径。
  */
 export function getComponentPropertySchema(type, templateId = '') {
+  /**
+   * Resolve component property schema.
+   * Return case: null.
+   * Return case: the result value.
+   * Early exit when !schema: null.
+   * Delegates to deepClone, result.groups.forEach.
+   */
   const schema = PROPERTY_SCHEMAS[type];
   if (!schema) return null;
   const result = deepClone(schema);
@@ -854,7 +1003,20 @@ export function getComponentPropertySchema(type, templateId = '') {
       'rfComplexEnvelopeMode', 'rfVectorLength'
     ]);
     result.groups.forEach((group) => {
+      /**
+       * Callback for result.groups.forEach within getComponentPropertySchema.
+       * @param group Group supplied by the caller.
+       * Updates member state: group.fields.
+       * Delegates to group.fields.filter.
+       */
       group.fields = group.fields.filter((field) => !hiddenFields.has(field.key)).map((field) => {
+        /**
+         * Callback within getComponentPropertySchema for the enclosing operation.
+         * @param field Field supplied by the caller.
+         * @returns an object with key, label, type, fallback.
+         * @returns an object with type; spread fields preserve the supplied base record.
+         * Early exit when field.key === 'componentId': an object with key, label, type, fallback.
+         */
         if (field.key === 'componentId') {
           return { key: 'generatorComponentId', label: '组件 ID', type: 'readonly', fallback: 'XHFSQ' };
         }
@@ -878,6 +1040,13 @@ export function getComponentPropertySchema(type, templateId = '') {
  * 分支条件：node?.templateId === 'XHFSQ'；满足时进入对应处理路径。
  */
 function propertyNodeForRender(node, schema) {
+  /**
+   * Coordinate property node for render.
+   * Return case: the node value.
+   * Return case: an object with props; spread fields preserve the supplied base record.
+   * Early exit when schema.type !== 'signal_source': the node value.
+   * Delegates to normalizeSignalSourceProps.
+   */
   if (schema.type !== 'signal_source') return node;
   const props = normalizeSignalSourceProps(node?.props ?? {});
   if (node?.templateId === 'XHFSQ') {
@@ -896,6 +1065,13 @@ function propertyNodeForRender(node, schema) {
  * 分支条件：!schema?.groups?.length；满足时进入对应处理路径。
  */
 export function renderPropertyFieldsFromSchema(node, schema, helpers = {}) {
+  /**
+   * Render property fields from schema.
+   * Return case: "".
+   * Return case: schema.groups .filter((group) => isSchemaGroupInPlacement(group, 'parameters')) .filter((group) => !.
+   * Early exit when !schema?.groups?.length: "".
+   * Delegates to propertyNodeForRender, schema.groups.filter.
+   */
   if (!schema?.groups?.length) {
     return '';
   }
@@ -924,6 +1100,13 @@ export function renderPropertyFieldsFromSchema(node, schema, helpers = {}) {
  * 分支条件：!schema?.groups?.length；满足时进入对应处理路径。
  */
 export function renderPropertyOverviewFieldsFromSchema(node, schema, helpers = {}) {
+  /**
+   * Render property overview fields from schema.
+   * Return case: "".
+   * Return case: schema.groups .filter((group) => isSchemaGroupInPlacement(group, 'overview')) .filter((group) => !gr.
+   * Early exit when !schema?.groups?.length: "".
+   * Delegates to propertyNodeForRender, schema.groups.filter.
+   */
   if (!schema?.groups?.length) {
     return '';
   }
@@ -951,6 +1134,13 @@ export function renderPropertyOverviewFieldsFromSchema(node, schema, helpers = {
  * 分支条件：!schema?.groups?.length || !documentLike；满足时进入对应处理路径。
  */
 export function readPropertyValuesFromSchema(schema, documentLike) {
+  /**
+   * Read property values from schema.
+   * Return case: null.
+   * Return case: the values value.
+   * Early exit when !schema?.groups?.length || !documentLike: null.
+   * Delegates to schema.groups.flatMap, fields.forEach.
+   */
   if (!schema?.groups?.length || !documentLike) {
     return null;
   }
@@ -959,6 +1149,15 @@ export function readPropertyValuesFromSchema(schema, documentLike) {
   const fields = schema.groups.flatMap((group) => getEditableFieldsForSchema(schema, group));
 
   fields.forEach((field) => {
+    /**
+     * Callback for fields.forEach within readPropertyValuesFromSchema.
+     * @param field Field supplied by the caller.
+     * @returns undefined.
+     * Early exit when field.type === 'readonly': undefined.
+     * Updates member state: values.lowLevel, values.highLevel, values.enumValues.
+     * Updates member state: values.minValue, values.maxValue, values[].
+     * Delegates to documentLike.getElementById, normalizeTextValue, documentLike.querySelectorAll.
+     */
     if (field.type === 'readonly') {
       return;
     }

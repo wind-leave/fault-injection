@@ -23,6 +23,10 @@ const MODE_ALIASES = Object.freeze({
  * 返回路径：MODE_ALIASES[mode] || mode || '直流电压'。
  */
 export function normalizeMultimeterMode(value) {
+  /**
+   * Normalize multimeter mode.
+   * Return case: MODE_ALIASES[mode] || mode || '直流电压'.
+   */
   const mode = String(value ?? '').trim();
   return MODE_ALIASES[mode] || mode || '直流电压';
 }
@@ -37,6 +41,17 @@ export function normalizeMultimeterMode(value) {
  * 后续分支条件：normalized.includes('通断')；按函数中的先后顺序参与处理。
  */
 export function getMultimeterMeasurementKind(mode) {
+  /**
+   * Resolve multimeter measurement kind.
+   * Return case: "current".
+   * Return case: "resistance".
+   * Return case: "continuity".
+   * Return case: "voltage".
+   * Early exit when normalized.includes('电流'): "current".
+   * Early exit when normalized.includes('电阻'): "resistance".
+   * Early exit when normalized.includes('通断'): "continuity".
+   * Delegates to normalizeMultimeterMode, normalized.includes.
+   */
   const normalized = normalizeMultimeterMode(mode);
   if (normalized.includes('电流')) return 'current';
   if (normalized.includes('电阻')) return 'resistance';
@@ -50,6 +65,11 @@ export function getMultimeterMeasurementKind(mode) {
  * 返回路径：getMultimeterMeasurementKind(mode) === 'current' ? 'edge' : 'node'。
  */
 export function getMultimeterTargetKind(mode) {
+  /**
+   * Resolve multimeter target kind.
+   * Return case: "edge" or "node".
+   * Delegates to getMultimeterMeasurementKind.
+   */
   return getMultimeterMeasurementKind(mode) === 'current' ? 'edge' : 'node';
 }
 
@@ -59,6 +79,11 @@ export function getMultimeterTargetKind(mode) {
  * 返回字段：measurementTargetKind（测量目标类别）、measurementTargetId（测量目标标识）。
  */
 export function normalizeMultimeterBinding(props = {}) {
+  /**
+   * Normalize multimeter binding.
+   * Return case: an object with measurementTargetKind, measurementTargetId.
+   * Delegates to getMultimeterTargetKind.
+   */
   const expectedTargetKind = getMultimeterTargetKind(props.measurementMode);
   const targetId = String(props.measurementTargetId ?? '').trim();
   const storedKind = String(props.measurementTargetKind ?? '').trim();
@@ -77,6 +102,10 @@ export function normalizeMultimeterBinding(props = {}) {
  * 返回字段：nodeId（节点标识）、direction（direction）、portIndex（端口索引）。
  */
 export function normalizeMultimeterLead(lead = {}) {
+  /**
+   * Normalize multimeter lead.
+   * Return case: an object with nodeId, direction, portIndex.
+   */
   const direction = String(lead.direction ?? '').trim();
   const portIndex = Number(lead.portIndex);
   return {
@@ -92,6 +121,11 @@ export function normalizeMultimeterLead(lead = {}) {
  * 返回路径：normalized.nodeId && normalized.direction ? `${normalized.nodeId}|${normalized.direction}|${normalized.portIndex}` : ''。
  */
 export function encodeMultimeterLead(lead = {}) {
+  /**
+   * Coordinate encode multimeter lead.
+   * Return case: formatted text assembled from the current values or "".
+   * Delegates to normalizeMultimeterLead.
+   */
   const normalized = normalizeMultimeterLead(lead);
   return normalized.nodeId && normalized.direction
     ? `${normalized.nodeId}|${normalized.direction}|${normalized.portIndex}`
@@ -104,6 +138,11 @@ export function encodeMultimeterLead(lead = {}) {
  * 返回路径：normalizeMultimeterLead({ nodeId, direction, portIndex })。
  */
 export function parseMultimeterLead(value = '') {
+  /**
+   * Parse multimeter lead.
+   * Return case: the result of normalizeMultimeterLead.
+   * Delegates to normalizeMultimeterLead.
+   */
   const [nodeId = '', direction = '', portIndex = '0'] = String(value).split('|');
   return normalizeMultimeterLead({ nodeId, direction, portIndex });
 }
@@ -121,6 +160,16 @@ export function parseMultimeterLead(value = '') {
  * 后续分支条件：matchingEdge；按函数中的先后顺序参与处理。
  */
 export function evaluateMultimeterLeads({ positiveLead, negativeLead } = {}, nodes = [], edges = []) {
+  /**
+   * Evaluate multimeter leads.
+   * Return case: an object with valid, reason.
+   * Return case: an object with valid, targetKind, polarity, componentNodeId, inputPortIndex.
+   * Return case: an object with valid, targetKind, polarity, edgeId.
+   * Early exit when !positive.nodeId || !negative.nodeId || !positive.direction || !negative.direction: an object with valid, reason.
+   * Early exit when positive.direction === 'input' && negative.direction === 'output': an object with valid, targetKind, polarity, componentNodeId, inputPortIndex.
+   * Early exit when positive.direction === 'output' && negative.direction === 'input': an object with valid, targetKind, polarity, componentNodeId, inputPortIndex.
+   * Delegates to normalizeMultimeterLead, edges.find.
+   */
   const positive = normalizeMultimeterLead(positiveLead);
   const negative = normalizeMultimeterLead(negativeLead);
   if (!positive.nodeId || !negative.nodeId || !positive.direction || !negative.direction) {
@@ -172,6 +221,12 @@ export function evaluateMultimeterLeads({ positiveLead, negativeLead } = {}, nod
  * 分支条件：Number.isFinite(value)；满足时进入对应处理路径。
  */
 export function readElectricalProperty(node = {}, names = []) {
+  /**
+   * Read electrical property.
+   * Return case: the value value.
+   * Return case: the na n value.
+   * Early exit when Number.isFinite(value): the value value.
+   */
   const props = node?.props ?? {};
   const candidates = [props, node, ...[props.parameters, props.modelParameters, node.parameters]
     .filter(Array.isArray)

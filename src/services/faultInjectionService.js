@@ -223,6 +223,10 @@ const PYTHON_KIND_BY_BEHAVIOR = Object.freeze({
  * 此处用于隔离配置引用，避免修改副本时直接写回原对象。
  */
 function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value ?? null));
 }
 
@@ -232,6 +236,11 @@ function clone(value) {
  * 返回路径：typeof value === 'string' && value.trim().length > 0。
  */
 function hasText(value) {
+  /**
+   * Check for text.
+   * Return case: typeof value === 'string' && value.trim().length > 0.
+   * Delegates to value.trim.
+   */
   return typeof value === 'string' && value.trim().length > 0;
 }
 
@@ -241,6 +250,10 @@ function hasText(value) {
  * 返回路径：String(value ?? '').trim().toLowerCase()。
  */
 function normalizeKey(value) {
+  /**
+   * Normalize key.
+   * Return case: String(value ?? '').trim().toLowerCase().
+   */
   return String(value ?? '').trim().toLowerCase();
 }
 
@@ -250,6 +263,11 @@ function normalizeKey(value) {
  * 返回路径：RUNTIME_BEHAVIOR_ALIASES[key] ?? key。
  */
 function normalizeRuntimeBehavior(value) {
+  /**
+   * Normalize runtime behavior.
+   * Return case: RUNTIME_BEHAVIOR_ALIASES[key] ?? key.
+   * Delegates to normalizeKey.
+   */
   const key = normalizeKey(value);
   return RUNTIME_BEHAVIOR_ALIASES[key] ?? key;
 }
@@ -267,6 +285,14 @@ function normalizeRuntimeBehavior(value) {
  * 解析结果仍需通过有限值检查，失败后使用调用方提供的回退值。
  */
 function asNumber(value, fallback = 0) {
+  /**
+   * Coordinate as number.
+   * Return case: the value value.
+   * Return case: 1 or 0.
+   * Return case: the parsed value or the fallback value.
+   * Early exit when typeof value === 'number' && Number.isFinite(value): the value value.
+   * Early exit when typeof value === 'boolean': 1 or 0.
+   */
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value;
   }
@@ -287,6 +313,14 @@ function asNumber(value, fallback = 0) {
  * 分支条件：value === null || value === undefined || value === ''；满足时进入对应处理路径。
  */
 function asBoolean(value, fallback = false) {
+  /**
+   * Coordinate as boolean.
+   * Return case: the value value.
+   * Return case: the fallback value.
+   * Return case: ['true', '1', 'yes', 'on', '启用'].includes(String(value).trim().toLowerCase()).
+   * Early exit when typeof value === 'boolean': the value value.
+   * Early exit when value === null || value === undefined || value === '': the fallback value.
+   */
   if (typeof value === 'boolean') {
     return value;
   }
@@ -306,6 +340,10 @@ function asBoolean(value, fallback = false) {
  * 分支条件：Number.isFinite(upper)；满足时进入对应处理路径。
  */
 function clamp(value, lower, upper) {
+  /**
+   * Restrict a numeric value to the inclusive lower and upper bounds.
+   * Return case: the result value.
+   */
   let result = value;
   if (Number.isFinite(lower)) {
     result = Math.max(lower, result);
@@ -326,6 +364,10 @@ function clamp(value, lower, upper) {
  * 取小数部分使结果落在 [0, 1)；该序列用于仿真扰动，不提供密码学随机性。
  */
 function unitNoise(seed = 1, stepIndex = 0, time = 0) {
+  /**
+   * Coordinate unit noise.
+   * Return case: raw - Math.floor(raw).
+   */
   const raw = Math.sin(seed * 12.9898 + stepIndex * 78.233 + time * 5.173) * 43758.5453;
   return raw - Math.floor(raw);
 }
@@ -338,6 +380,11 @@ function unitNoise(seed = 1, stepIndex = 0, time = 0) {
  * 返回路径：unitNoise(seed, stepIndex, time) * 2 - 1。
  */
 function signedNoise(seed = 1, stepIndex = 0, time = 0) {
+  /**
+   * Coordinate signed noise.
+   * Return case: unitNoise(seed, stepIndex, time) * 2 - 1.
+   * Delegates to unitNoise.
+   */
   return unitNoise(seed, stepIndex, time) * 2 - 1;
 }
 
@@ -347,6 +394,10 @@ function signedNoise(seed = 1, stepIndex = 0, time = 0) {
  * 返回路径：Array.isArray(value) ? value : []。
  */
 function ensureArray(value) {
+  /**
+   * Ensure array.
+   * Return case: the value value or an empty array.
+   */
   return Array.isArray(value) ? value : [];
 }
 
@@ -356,6 +407,10 @@ function ensureArray(value) {
  * 返回路径：value !== null && typeof value === 'object' && !Array.isArray(value)。
  */
 function isPlainObject(value) {
+  /**
+   * Determine plain object.
+   * Return case: value !== null && typeof value === 'object' && !Array.isArray(value).
+   */
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
@@ -370,6 +425,12 @@ function isPlainObject(value) {
  * 分支条件：raw !== null && raw !== undefined && raw !== ''；满足时进入对应处理路径。
  */
 function readParam(params, keys, fallback = null) {
+  /**
+   * Read param.
+   * Return case: the raw value.
+   * Return case: the fallback value.
+   * Early exit when raw !== null && raw !== undefined && raw !== '': the raw value.
+   */
   const names = Array.isArray(keys) ? keys : [keys];
   for (const key of names) {
     if (Object.prototype.hasOwnProperty.call(params, key)) {
@@ -396,6 +457,17 @@ function readParam(params, keys, fallback = null) {
  * 后续分支条件：/延迟|delay/i.test(text)；按函数中的先后顺序参与处理。
  */
 export function getFaultRuntimeBehavior(faultModel = {}) {
+  /**
+   * Resolve fault runtime behavior.
+   * Return case: the result of normalizeRuntimeBehavior.
+   * Return case: "fixed_delay".
+   * Return case: "packet_loss".
+   * Return case: "bitflip".
+   * Early exit when hasText(faultModel.runtimeBehavior) && faultModel.runtimeBehavior !== 'catalog_only': the result of normalizeRuntimeBehavior.
+   * Early exit when hasText(faultModel.id) && FAULT_RUNTIME_BEHAVIOR_BY_ID[faultModel.id]: the result of normalizeRuntimeBehavior.
+   * Early exit when hasText(faultModel.faultTypeId) && FAULT_RUNTIME_BEHAVIOR_BY_ID[faultModel.faultTypeId]: the result of normalizeRuntimeBehavior.
+   * Delegates to hasText, normalizeRuntimeBehavior, ensureArray.
+   */
   if (hasText(faultModel.runtimeBehavior) && faultModel.runtimeBehavior !== 'catalog_only') {
     return normalizeRuntimeBehavior(faultModel.runtimeBehavior);
   }
@@ -453,6 +525,11 @@ export function getFaultRuntimeBehavior(faultModel = {}) {
  * 返回路径：FAULT_PROPAGATION_MODE_VALUES.has(value) ? value : ''。
  */
 function normalizePropagationMode(value) {
+  /**
+   * Normalize propagation mode.
+   * Return case: the value value or "".
+   * Delegates to FAULT_PROPAGATION_MODE_VALUES.has.
+   */
   return FAULT_PROPAGATION_MODE_VALUES.has(value) ? value : '';
 }
 
@@ -469,6 +546,17 @@ function normalizePropagationMode(value) {
  * 后续分支条件：behavior；按函数中的先后顺序参与处理。
  */
 export function inferFaultPropagationMode(faultModel = {}, injectedFault = {}) {
+  /**
+   * Coordinate infer fault propagation mode.
+   * Return case: the explicit value.
+   * Return case: FAULT_PROPAGATION_MODES.protocolEdge.
+   * Return case: FAULT_PROPAGATION_MODES.parameterInfluence.
+   * Return case: FAULT_PROPAGATION_MODES.signalTransform.
+   * Early exit when explicit: the explicit value.
+   * Early exit when isProtocolFaultLayer(layer) || targetKind === 'protocol_edge_fault': FAULT_PROPAGATION_MODES.protocolEdge.
+   * Early exit when targetKind === 'parameter_patch' || /^parameter_/.test(behavior): FAULT_PROPAGATION_MODES.parameterInfluence.
+   * Delegates to normalizePropagationMode, getFaultRuntimeBehavior, isProtocolFaultLayer.
+   */
   const explicit = normalizePropagationMode(
     injectedFault.propagationMode
       ?? faultModel.propagationMode
@@ -517,6 +605,10 @@ export function inferFaultPropagationMode(faultModel = {}, injectedFault = {}) {
  * @param injectedFault 已注入故障；省略时使用 {}。
  */
 export function resolveFaultParameters(faultModel = {}, injectedFault = {}) {
+  /**
+   * Resolve fault parameters.
+   * Return case: an object with ; spread fields preserve the supplied base record.
+   */
   return {
     ...(faultModel.defaultParameters ?? {}),
     ...(faultModel.parameters ?? {}),
@@ -534,6 +626,15 @@ export function resolveFaultParameters(faultModel = {}, injectedFault = {}) {
  * 分支条件：duration === null || duration === undefined || duration === ''；满足时进入对应处理路径。
  */
 export function isFaultActive(params = {}, time = 0) {
+  /**
+   * Determine fault active.
+   * Return case: false.
+   * Return case: true.
+   * Return case: the comparison result.
+   * Early exit when time < start: false.
+   * Early exit when duration === null || duration === undefined || duration === '': true.
+   * Delegates to asNumber.
+   */
   const start = asNumber(params.start, 0);
   const duration = params.duration;
 
@@ -556,6 +657,10 @@ export function isFaultActive(params = {}, time = 0) {
  * 返回路径：Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Number.isFinite(Number(value.i)) && Number.isFin。
  */
 export function isComplexEnvelopeSample(value) {
+  /**
+   * Determine complex envelope sample.
+   * Return case: Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Number.isFinite(Number(value.
+   */
   return Boolean(value)
     && typeof value === 'object'
     && !Array.isArray(value)
@@ -570,6 +675,11 @@ export function isComplexEnvelopeSample(value) {
  * 返回路径：Array.isArray(value) && value.length > 0 && value.every(isComplexEnvelopeSample)。
  */
 export function isComplexEnvelopeVector(value) {
+  /**
+   * Determine complex envelope vector.
+   * Return case: Array.isArray(value) && value.length > 0 && value.every(isComplexEnvelopeSample).
+   * Delegates to value.every.
+   */
   return Array.isArray(value) && value.length > 0 && value.every(isComplexEnvelopeSample);
 }
 
@@ -579,6 +689,11 @@ export function isComplexEnvelopeVector(value) {
  * 返回路径：isComplexEnvelopeSample(value) || isComplexEnvelopeVector(value)。
  */
 export function isComplexEnvelopeValue(value) {
+  /**
+   * Determine complex envelope value.
+   * Return case: isComplexEnvelopeSample(value) || isComplexEnvelopeVector(value).
+   * Delegates to isComplexEnvelopeSample, isComplexEnvelopeVector.
+   */
   return isComplexEnvelopeSample(value) || isComplexEnvelopeVector(value);
 }
 
@@ -588,6 +703,10 @@ export function isComplexEnvelopeValue(value) {
  * 返回字段：i（i）、q（q）、referenceFrequencyHz（reference频率Hz）。
  */
 function cloneComplexEnvelopeSample(value) {
+  /**
+   * Copy complex envelope sample.
+   * Return case: an object with i, q, referenceFrequencyHz; spread fields preserve the supplied base record.
+   */
   return {
     ...value,
     i: Number(value.i),
@@ -604,6 +723,13 @@ function cloneComplexEnvelopeSample(value) {
  * 分支条件：Object.prototype.hasOwnProperty.call(params, 'scale')；满足时进入对应处理路径。
  */
 function complexEnvelopeAttenuationScale(params = {}) {
+  /**
+   * Coordinate complex envelope attenuation scale.
+   * Return case: the result of asNumber.
+   * Return case: the result of Math.pow.
+   * Early exit when Object.prototype.hasOwnProperty.call(params, 'scale'): the result of asNumber.
+   * Delegates to asNumber, readParam.
+   */
   if (Object.prototype.hasOwnProperty.call(params, 'scale')) {
     return asNumber(params.scale, 1);
   }
@@ -621,6 +747,19 @@ function complexEnvelopeAttenuationScale(params = {}) {
  * left untouched so a future fault cannot silently corrupt an I/Q frame.
  */
 export function applyComplexEnvelopeFault(value, options = {}) {
+  /**
+   * Apply complex envelope fault.
+   * Return case: the mapped collection.
+   * Return case: the value value.
+   * Return case: the input value.
+   * Return case: an object with i, q; spread fields preserve the supplied base record.
+   * Early exit when !isComplexEnvelopeSample(value): the value value.
+   * Updates member state: state.lanes, state.lastDropout, state.lastFaultGap.
+   * Updates member state: state.previousComplexEnvelope, state.holdComplexEnvelope, state.hasComplexHoldValue.
+   * Delegates to isComplexEnvelopeVector, value.map, isComplexEnvelopeSample.
+   * Delegates to resolveFaultParameters, normalizeRuntimeBehavior, getFaultRuntimeBehavior.
+   * Delegates to cloneComplexEnvelopeSample, asNumber, isFaultActive.
+   */
   if (isComplexEnvelopeVector(value)) {
     const state = options.state ?? {};
     state.lanes = Array.isArray(state.lanes) ? state.lanes : [];
@@ -695,6 +834,22 @@ export function applyComplexEnvelopeFault(value, options = {}) {
  * 成员写入：state.lastDropout、state.lastFaultGap、state.previousValue、state.holdValue、state.previousNoise、state.hasHoldValue、state.delayQueue、state.burstRemaining、state.history；调用时需考虑这些状态变更。
  */
 export function applyScalarFault(value, options = {}) {
+  /**
+   * Apply scalar fault.
+   * Return case: the input value.
+   * Return case: input + offset.
+   * Return case: input * asNumber(params.scale, 1).
+   * Return case: input * Math.pow(10, -decibels / 20).
+   * Early exit when behavior === 'scale': input * asNumber(params.scale, 1).
+   * Early exit when Object.prototype.hasOwnProperty.call(params, 'scale'): input * asNumber(params.scale, 1).
+   * Early exit when behavior === 'data_cutoff': 0.
+   * Updates member state: state.lastDropout, state.lastFaultGap, state.previousValue.
+   * Updates member state: state.holdValue, state.previousNoise, state.hasHoldValue.
+   * Updates member state: state.delayQueue, state.burstRemaining, state.history.
+   * Delegates to resolveFaultParameters, normalizeRuntimeBehavior, getFaultRuntimeBehavior.
+   * Delegates to asNumber, isFaultActive, readParam.
+   * Delegates to clamp, normalizeKey, noiseType.includes.
+   */
   const faultModel = options.faultModel ?? {};
   const injectedFault = options.injectedFault ?? {};
   const params = options.params ?? resolveFaultParameters(faultModel, injectedFault);
@@ -923,6 +1078,11 @@ export function applyScalarFault(value, options = {}) {
  * 返回字段：modelId（模型标识）、name（名称）、layer（layer）、tags（tags）、desc（desc）、faultKind（故障类别）、faultCode（故障代码）、runtimeBehavior（运行态行为）、parameters（参数）。
  */
 export function createInjectedFaultPayload(faultModel = {}, parameterOverrides = {}) {
+  /**
+   * Create injected fault payload.
+   * Return case: an object with modelId, name, layer, tags, desc, faultKind, faultCode, runtimeBehavior, parameters.
+   * Delegates to resolveFaultParameters, clone, getFaultRuntimeBehavior.
+   */
   const params = resolveFaultParameters(faultModel, { parameters: parameterOverrides });
   return {
     modelId: faultModel.id ?? faultModel.faultTypeId ?? '',
@@ -943,6 +1103,11 @@ export function createInjectedFaultPayload(faultModel = {}, parameterOverrides =
  * 返回路径：isPlainObject(value) && ( hasText(value.modelId) || hasText(value.faultModelId) || hasText(value.runtimeBehavior) || isP。
  */
 function looksLikeInjectedFault(value) {
+  /**
+   * Coordinate looks like injected fault.
+   * Return case: isPlainObject(value) && ( hasText(value.modelId) || hasText(value.faultModelId) || hasText(value.run.
+   * Delegates to isPlainObject, hasText.
+   */
   return isPlainObject(value) && (
     hasText(value.modelId)
     || hasText(value.faultModelId)
@@ -960,6 +1125,13 @@ function looksLikeInjectedFault(value) {
  * 分支条件：looksLikeInjectedFault(injectedFaultOrParameters)；满足时进入对应处理路径。
  */
 function normalizeInjectedPayload(faultModel = {}, injectedFaultOrParameters = {}) {
+  /**
+   * Normalize injected payload.
+   * Return case: an object with parameters; spread fields preserve the supplied base record.
+   * Return case: the result of createInjectedFaultPayload.
+   * Early exit when looksLikeInjectedFault(injectedFaultOrParameters): an object with parameters; spread fields preserve the supplied base record.
+   * Delegates to looksLikeInjectedFault, createInjectedFaultPayload, resolveFaultParameters.
+   */
   if (looksLikeInjectedFault(injectedFaultOrParameters)) {
     return {
       ...createInjectedFaultPayload(faultModel, injectedFaultOrParameters.parameters ?? {}),
@@ -978,6 +1150,10 @@ function normalizeInjectedPayload(faultModel = {}, injectedFaultOrParameters = {
  * 返回路径：[ faultModelId || payload.name || 'fault', context.targetId || payload.targetId || '', context.slotId || payload.slotId 。
  */
 function createBindingId(faultModelId, context = {}, payload = {}) {
+  /**
+   * Create binding id.
+   * Return case: [ faultModelId || payload.name || 'fault', context.targetId || payload.targetId || '', context.slotI.
+   */
   return [
     faultModelId || payload.name || 'fault',
     context.targetId || payload.targetId || '',
@@ -994,6 +1170,13 @@ function createBindingId(faultModelId, context = {}, payload = {}) {
  * 返回字段：bindingId（绑定标识）、faultModelId（故障模型标识）、name（名称）、layer（layer）、runtimeBehavior（运行态行为）、parameters（参数）、targetKind（目标类别）、targetId（目标标识）、slotId（slot标识）、slotName（slot名称）、bindingObject（绑定对象）、targetVariable（目标Variable）、targetField（目标字段）、visualRole（visualRole）。
  */
 export function createFaultBinding(faultModel = {}, injectedFaultOrParameters = {}, context = {}) {
+  /**
+   * Create fault binding.
+   * Return case: an object with bindingId, faultModelId, name, layer, runtimeBehavior, parameters, targetKind, targetId, slotId, slotName, bindingObject, targetVariable and additional fields.
+   * Delegates to normalizeInjectedPayload, isProtocolFaultLayer, normalizePropagationMode.
+   * Delegates to inferFaultPropagationMode, createBindingId, getFaultRuntimeBehavior.
+   * Delegates to clone.
+   */
   const payload = normalizeInjectedPayload(faultModel, injectedFaultOrParameters);
   const faultModelId = payload.modelId || payload.faultModelId || faultModel.id || faultModel.faultTypeId || '';
   const targetKind = context.targetKind
@@ -1030,6 +1213,10 @@ export function createFaultBinding(faultModel = {}, injectedFaultOrParameters = 
  * 返回路径：binding.bindingId || [ binding.faultModelId || binding.modelId || binding.name || 'fault', binding.targetId || '', bindi。
  */
 function getBindingKey(binding = {}) {
+  /**
+   * Resolve binding key.
+   * Return case: binding.bindingId || [ binding.faultModelId || binding.modelId || binding.name || 'fault', binding.t.
+   */
   return binding.bindingId || [
     binding.faultModelId || binding.modelId || binding.name || 'fault',
     binding.targetId || '',
@@ -1047,6 +1234,14 @@ function getBindingKey(binding = {}) {
  * 分支条件：leftSlot || rightSlot；满足时进入对应处理路径。
  */
 function bindingMatches(left = {}, right = {}) {
+  /**
+   * Coordinate binding matches.
+   * Return case: true.
+   * Return case: Boolean(left.faultModelId && right.faultModelId && left.faultModelId === right.faultModelId) && (lef.
+   * Early exit when leftKey && rightKey && leftKey === rightKey: true.
+   * Early exit when leftSlot || rightSlot: Boolean(left.faultModelId && right.faultModelId && left.faultModelId === right.faultModelId) && (lef.
+   * Delegates to getBindingKey.
+   */
   const leftKey = getBindingKey(left);
   const rightKey = getBindingKey(right);
   if (leftKey && rightKey && leftKey === rightKey) {
@@ -1073,6 +1268,13 @@ function bindingMatches(left = {}, right = {}) {
  * 成员写入：normalized.injectedFault；调用时需考虑这些状态变更。
  */
 function normalizeFaultBinding(binding = {}, target = {}) {
+  /**
+   * Normalize fault binding.
+   * Return case: the normalized value.
+   * Updates member state: normalized.injectedFault.
+   * Delegates to clone, normalizePropagationMode, inferFaultPropagationMode.
+   * Delegates to createBindingId.
+   */
   const targetKind = binding.targetKind || (target.sourceNodeId && target.targetNodeId ? 'edge' : 'node');
   const payload = binding.injectedFault ?? {
     modelId: binding.faultModelId || binding.modelId || '',
@@ -1137,6 +1339,16 @@ function normalizeFaultBinding(binding = {}, target = {}) {
  * 成员写入：bindings[existingIndex]、target.faultBindings、target.injectedFault；调用时需考虑这些状态变更。
  */
 export function appendFaultBinding(target = {}, binding = {}) {
+  /**
+   * Append fault binding.
+   * Return case: an empty array.
+   * Return case: target.faultBindings.
+   * Early exit when !target || !isPlainObject(target): an empty array.
+   * Updates member state: bindings[], bindings, target.faultBindings.
+   * Updates member state: target.injectedFault.
+   * Delegates to isPlainObject, normalizeFaultBinding, ensureArray.
+   * Delegates to bindings.findIndex, bindings.push.
+   */
   if (!target || !isPlainObject(target)) {
     return [];
   }
@@ -1163,6 +1375,13 @@ export function appendFaultBinding(target = {}, binding = {}) {
  * 分支条件：bindings.length === 0 && target.injectedFault；满足时进入对应处理路径。
  */
 export function getFaultBindings(target = {}, options = {}) {
+  /**
+   * Resolve fault bindings.
+   * Return case: the entries that satisfy the filter or the bindings value.
+   * Updates member state: bindings.
+   * Delegates to ensureArray, bindings.push, normalizeFaultBinding.
+   * Delegates to bindings.filter.
+   */
   const bindings = ensureArray(target.faultBindings).map((item) => normalizeFaultBinding(item, target));
   if (bindings.length === 0 && target.injectedFault) {
     bindings.push(normalizeFaultBinding({
@@ -1186,6 +1405,11 @@ export function getFaultBindings(target = {}, options = {}) {
  * 返回路径：getFaultBindings(target, { activeOnly: true }).length > 0。
  */
 export function hasActiveFaultBinding(target = {}) {
+  /**
+   * Check for active fault binding.
+   * Return case: the comparison result.
+   * Delegates to getFaultBindings.
+   */
   return getFaultBindings(target, { activeOnly: true }).length > 0;
 }
 
@@ -1201,6 +1425,16 @@ export function hasActiveFaultBinding(target = {}) {
  * 后续分支条件：scope === 'items' || scope === 'selected' || scope === 'partial'；按函数中的先后顺序参与处理。
  */
 function bindingTargetsVectorItem(binding = {}, vectorIndex) {
+  /**
+   * Coordinate binding targets vector item.
+   * Return case: true.
+   * Return case: the comparison result.
+   * Return case: Array.isArray(indices) && indices.some((item) => Math.trunc(asNumber(item, -1)) === vectorIndex).
+   * Early exit when !Number.isInteger(vectorIndex): true.
+   * Early exit when layer === 'protocol' || injectionForm === 'protocol-bus': true.
+   * Early exit when scope === 'item': the comparison result.
+   * Delegates to asNumber, indices.some.
+   */
   if (!Number.isInteger(vectorIndex)) {
     return true;
   }
@@ -1235,6 +1469,14 @@ function bindingTargetsVectorItem(binding = {}, vectorIndex) {
  * 成员写入：bucket.bindingStates、bucket.lastDropout、bucket.lastFaultGap；调用时需考虑这些状态变更。
  */
 export function applyScalarFaultBindings(value, options = {}) {
+  /**
+   * Apply scalar fault bindings.
+   * Return case: the value value.
+   * Return case: the result of bindings.reduce.
+   * Early exit when bindings.length === 0: the value value.
+   * Updates member state: bucket.bindingStates, bucket.lastDropout, bucket.lastFaultGap.
+   * Delegates to getFaultBindings, isPlainObject, bindings.reduce.
+   */
   const target = options.target ?? {};
   const bindings = getFaultBindings(target, { activeOnly: true });
   if (bindings.length === 0) {
@@ -1250,6 +1492,17 @@ export function applyScalarFaultBindings(value, options = {}) {
     : null;
 
   return bindings.reduce((currentValue, binding, index) => {
+    /**
+     * Callback for bindings.reduce within applyScalarFaultBindings.
+     * @param currentValue Current value supplied by the caller.
+     * @param binding Binding supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * @returns the current value value.
+     * @returns the next value value.
+     * Early exit when !bindingTargetsVectorItem(binding, options.vectorIndex): the current value value.
+     * Updates member state: bucket.bindingStates[], bucket.lastDropout, bucket.lastFaultGap.
+     * Delegates to bindingTargetsVectorItem, resolveFaultModel, getFaultRuntimeBehavior.
+     */
     if (!bindingTargetsVectorItem(binding, options.vectorIndex)) {
       return currentValue;
     }
@@ -1301,6 +1554,18 @@ export function applyScalarFaultBindings(value, options = {}) {
  * 成员写入：bucket.bindingStates、bucket.lastDropout、bucket.lastFaultGap；调用时需考虑这些状态变更。
  */
 export function applyComplexEnvelopeFaultBindings(value, options = {}) {
+  /**
+   * Apply complex envelope fault bindings.
+   * Return case: the value value.
+   * Return case: the mapped collection or the result of cloneComplexEnvelopeSample.
+   * Return case: the result of bindings.reduce.
+   * Early exit when !isComplexEnvelopeValue(value): the value value.
+   * Early exit when bindings.length === 0: the mapped collection or the result of cloneComplexEnvelopeSample.
+   * Updates member state: bucket.bindingStates, bucket.lastDropout, bucket.lastFaultGap.
+   * Delegates to isComplexEnvelopeValue, getFaultBindings, isComplexEnvelopeVector.
+   * Delegates to value.map, cloneComplexEnvelopeSample, isPlainObject.
+   * Delegates to bindings.reduce.
+   */
   if (!isComplexEnvelopeValue(value)) {
     return value;
   }
@@ -1322,6 +1587,17 @@ export function applyComplexEnvelopeFaultBindings(value, options = {}) {
     : null;
 
   return bindings.reduce((currentValue, binding, index) => {
+    /**
+     * Callback for bindings.reduce within applyComplexEnvelopeFaultBindings.
+     * @param currentValue Current value supplied by the caller.
+     * @param binding Binding supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * @returns the current value value.
+     * @returns the next value value.
+     * Early exit when !behavior: the current value value.
+     * Updates member state: bucket.bindingStates[], bucket.lastDropout, bucket.lastFaultGap.
+     * Delegates to resolveFaultModel, getFaultRuntimeBehavior, isPlainObject.
+     */
     const resolvedModel = resolveFaultModel?.(binding) ?? binding.injectedFault ?? binding;
     const behavior = binding.runtimeBehavior
       || getFaultRuntimeBehavior(resolvedModel)
@@ -1359,6 +1635,10 @@ export function applyComplexEnvelopeFaultBindings(value, options = {}) {
  * 返回路径：[ node.id, node.type, node.props?.name, node.props?.moduleType, binding.moduleId, binding.moduleName, binding.fileName, 。
  */
 function getNodeModuleKeys(node = {}) {
+  /**
+   * Resolve node module keys.
+   * Return case: [ node.id, node.type, node.props?.name, node.props?.moduleType, binding.moduleId, binding.moduleName.
+   */
   const binding = node.pythonBinding ?? {};
   return [
     node.id,
@@ -1380,6 +1660,10 @@ function getNodeModuleKeys(node = {}) {
  * 返回路径：node.type === 'simulation_block' || node.type === 'flow_block'。
  */
 function isConfigurableSignalNode(node = {}) {
+  /**
+   * Determine configurable signal node.
+   * Return case: node.type === 'simulation_block' || node.type === 'flow_block'.
+   */
   return node.type === 'simulation_block' || node.type === 'flow_block';
 }
 
@@ -1389,6 +1673,11 @@ function isConfigurableSignalNode(node = {}) {
  * 返回路径：[...new Set([...explicit, ...mapped].map(normalizeKey).filter(Boolean))]。
  */
 function targetModulesForFault(faultModel = {}) {
+  /**
+   * Coordinate target modules for fault.
+   * Return case: an array of 1 entries.
+   * Delegates to ensureArray.
+   */
   const id = faultModel.id ?? faultModel.faultTypeId;
   const explicit = ensureArray(faultModel.moduleTargets);
   const mapped = id ? FAULT_TARGET_MODULES_BY_ID[id] ?? [] : [];
@@ -1401,6 +1690,10 @@ function targetModulesForFault(faultModel = {}) {
  * 返回路径：layer === 'protocol' || layer === 'communication'。
  */
 function isProtocolFaultLayer(layer) {
+  /**
+   * Determine protocol fault layer.
+   * Return case: layer === 'protocol' || layer === 'communication'.
+   */
   return layer === 'protocol' || layer === 'communication';
 }
 
@@ -1414,6 +1707,16 @@ function isProtocolFaultLayer(layer) {
  * 分支条件：targets.length === 0；满足时进入对应处理路径。
  */
 function nodeMatchesFaultTargets(node, faultModel) {
+  /**
+   * Coordinate node matches fault targets.
+   * Return case: false.
+   * Return case: true.
+   * Return case: the boolean match result.
+   * Early exit when !isConfigurableSignalNode(node): false.
+   * Early exit when targets.length === 0: true.
+   * Delegates to isConfigurableSignalNode, targetModulesForFault, getNodeModuleKeys.
+   * Delegates to targets.some.
+   */
   if (!isConfigurableSignalNode(node)) {
     return false;
   }
@@ -1437,6 +1740,11 @@ function nodeMatchesFaultTargets(node, faultModel) {
  * 返回路径：[ edge.id, edge.signalId, edge.channelId, edge.messageId, edge.sourceNodeId, edge.targetNodeId, edge.sourceNodeId && edg。
  */
 function getCanEdgeModuleKeys(edge = {}) {
+  /**
+   * Resolve can edge module keys.
+   * Return case: [ edge.id, edge.signalId, edge.channelId, edge.messageId, edge.sourceNodeId, edge.targetNodeId, edge.
+   * Delegates to ensureArray.
+   */
   return [
     edge.id,
     edge.signalId,
@@ -1466,6 +1774,14 @@ function getCanEdgeModuleKeys(edge = {}) {
  * 分支条件：targets.length === 0；满足时进入对应处理路径。
  */
 function canEdgeMatchesFaultTargets(edge, faultModel) {
+  /**
+   * Check permission to edge matches fault targets.
+   * Return case: false.
+   * Return case: the boolean match result.
+   * Early exit when !edge?.id: false.
+   * Early exit when targets.length === 0: false.
+   * Delegates to targetModulesForFault, getCanEdgeModuleKeys, targets.some.
+   */
   if (!edge?.id) {
     return false;
   }
@@ -1485,6 +1801,10 @@ function canEdgeMatchesFaultTargets(edge, faultModel) {
  * 返回路径：[ faultModel.id, faultModel.faultTypeId, faultModel.modelId, faultModel.faultModelId, faultModel.catalogTypeId ].filter(。
  */
 function faultIdentityCandidates(faultModel = {}) {
+  /**
+   * Coordinate fault identity candidates.
+   * Return case: [ faultModel.id, faultModel.faultTypeId, faultModel.modelId, faultModel.faultModelId, faultModel.cat.
+   */
   return [
     faultModel.id,
     faultModel.faultTypeId,
@@ -1500,6 +1820,11 @@ function faultIdentityCandidates(faultModel = {}) {
  * 返回路径：[ ...ensureArray(slot.allowedFaultIds), ...ensureArray(slot.allowedFaultTypeIds), ...ensureArray(slot.compatibleFaultIds。
  */
 function getSlotAllowedFaultIds(slot = {}) {
+  /**
+   * Resolve slot allowed fault ids.
+   * Return case: [ ...ensureArray(slot.allowedFaultIds), ...ensureArray(slot.allowedFaultTypeIds), ...ensureArray(slo.
+   * Delegates to ensureArray.
+   */
   return [
     ...ensureArray(slot.allowedFaultIds),
     ...ensureArray(slot.allowedFaultTypeIds),
@@ -1515,6 +1840,11 @@ function getSlotAllowedFaultIds(slot = {}) {
  * 返回路径：!slotLayer || slotLayer === layer || (isProtocolFaultLayer(layer) && isProtocolFaultLayer(slotLayer))。
  */
 function slotLayerMatches(slot = {}, layer = 'electrical') {
+  /**
+   * Coordinate slot layer matches.
+   * Return case: !slotLayer || slotLayer === layer || (isProtocolFaultLayer(layer) && isProtocolFaultLayer(slotLayer).
+   * Delegates to isProtocolFaultLayer.
+   */
   const slotLayer = slot.layer ?? slot.layerKey ?? '';
   return !slotLayer || slotLayer === layer || (isProtocolFaultLayer(layer) && isProtocolFaultLayer(slotLayer));
 }
@@ -1530,6 +1860,17 @@ function slotLayerMatches(slot = {}, layer = 'electrical') {
  * 后续分支条件：allowedModels.length === 0；按函数中的先后顺序参与处理。
  */
 function slotAllowsFault(slot = {}, faultModel = {}) {
+  /**
+   * Coordinate slot allows fault.
+   * Return case: true.
+   * Return case: false.
+   * Return case: the boolean match result.
+   * Early exit when allowed.some((id) => identities.has(id)): true.
+   * Early exit when allowedModels.length === 0: false.
+   * Delegates to getSlotAllowedFaultIds, faultIdentityCandidates, allowed.some.
+   * Delegates to ensureArray, getFaultRuntimeBehavior, behavior.replace.
+   * Delegates to allowedModels.some.
+   */
   const allowed = getSlotAllowedFaultIds(slot);
   if (allowed.length > 0) {
     const identities = new Set(faultIdentityCandidates(faultModel));
@@ -1565,6 +1906,10 @@ function slotAllowsFault(slot = {}, faultModel = {}) {
  * 返回路径：target.sourceNodeId && target.targetNodeId ? 'edge' : 'node'。
  */
 function targetKindFor(target = {}) {
+  /**
+   * Coordinate target kind for.
+   * Return case: "edge" or "node".
+   */
   return target.sourceNodeId && target.targetNodeId ? 'edge' : 'node';
 }
 
@@ -1576,6 +1921,11 @@ function targetKindFor(target = {}) {
  * 返回路径：[ ...slots, ...ensureArray(capability?.faultSlots) ]。
  */
 function getTargetCapabilitySlots(target = {}, targetKind = 'node', capabilityMap = []) {
+  /**
+   * Resolve target capability slots.
+   * Return case: an array of 2 entries.
+   * Delegates to ensureArray.
+   */
   const slots = ensureArray(target.faultSlots);
   const capability = ensureArray(capabilityMap).find((entry) => (
     entry?.targetId === target.id && (entry.targetKind || targetKind) === targetKind
@@ -1594,6 +1944,11 @@ function getTargetCapabilitySlots(target = {}, targetKind = 'node', capabilityMa
  * 返回路径：match || null。
  */
 function targetAllowsFaultBySlot(target = {}, faultModel = {}, context = {}) {
+  /**
+   * Coordinate target allows fault by slot.
+   * Return case: match || null.
+   * Delegates to targetKindFor, getTargetCapabilitySlots.
+   */
   const targetKind = targetKindFor(target);
   const layer = faultModel.layer ?? 'electrical';
   const match = getTargetCapabilitySlots(target, targetKind, context.faultCapabilityMap)
@@ -1611,6 +1966,13 @@ function targetAllowsFaultBySlot(target = {}, faultModel = {}, context = {}) {
  * 分支条件：slot；满足时进入对应处理路径。
  */
 function findTargetByAllowedSlot(targets = [], faultModel = {}, context = {}) {
+  /**
+   * Find target by allowed slot.
+   * Return case: an object with kind, id, reason, slotId.
+   * Return case: null.
+   * Early exit when slot: an object with kind, id, reason, slotId.
+   * Delegates to targetAllowsFaultBySlot, targetKindFor.
+   */
   for (const target of targets) {
     const slot = targetAllowsFaultBySlot(target, faultModel, context);
     if (slot) {
@@ -1632,6 +1994,11 @@ function findTargetByAllowedSlot(targets = [], faultModel = {}, context = {}) {
  * 返回路径：[...new Set(ids.filter(hasText))]。
  */
 function explicitTargetIdsForFault(faultModel = {}, kind = 'node') {
+  /**
+   * Coordinate explicit target ids for fault.
+   * Return case: an array of 1 entries.
+   * Delegates to ensureArray, typicalTargets.filter, ids.filter.
+   */
   const visual = faultModel.visualInjection ?? {};
   const design = faultModel.injectionDesign ?? {};
   const target = faultModel.injectionTarget ?? {};
@@ -1670,6 +2037,13 @@ function explicitTargetIdsForFault(faultModel = {}, kind = 'node') {
  * 分支条件：ids.length === 0；满足时进入对应处理路径。
  */
 function findExplicitTarget(targets = [], faultModel = {}, kind = 'node') {
+  /**
+   * Find explicit target.
+   * Return case: null.
+   * Return case: an object with kind, id, reason or null.
+   * Early exit when ids.length === 0: null.
+   * Delegates to explicitTargetIdsForFault, targets.find.
+   */
   const ids = explicitTargetIdsForFault(faultModel, kind);
   if (ids.length === 0) {
     return null;
@@ -1692,6 +2066,19 @@ function findExplicitTarget(targets = [], faultModel = {}, kind = 'node') {
  * 后续分支条件：selectedEdge && explicitTargetIdsForFault(faultModel, 'edge').length === 0；按函数中的先后顺序参与处理。
  */
 export function findCompatibleFaultTarget(faultModel = {}, context = {}) {
+  /**
+   * Find compatible fault target.
+   * Return case: an object with kind, id, reason.
+   * Return case: the matching slot edge value.
+   * Return case: the explicit edge value.
+   * Return case: an object with kind, id, reason or null.
+   * Early exit when selectedEdge && targetAllowsFaultBySlot(selectedEdge, faultModel, context): an object with kind, id, reason.
+   * Early exit when matchingSlotEdge: the matching slot edge value.
+   * Early exit when explicitEdge: the explicit edge value.
+   * Delegates to ensureArray, isProtocolFaultLayer, edges.find.
+   * Delegates to targetAllowsFaultBySlot, findTargetByAllowedSlot, findExplicitTarget.
+   * Delegates to explicitTargetIdsForFault, nodes.find, nodeMatchesFaultTargets.
+   */
   const nodes = ensureArray(context.nodes);
   const edges = ensureArray(context.edges);
   const layer = faultModel.layer ?? 'electrical';
@@ -1755,6 +2142,11 @@ export function findCompatibleFaultTarget(faultModel = {}, context = {}) {
  * 返回字段：moduleId（module标识）、fileName（文件名称）、moduleName（module名称）、entryFunction（条目Function）、source（源）、parsedInterface（parsedInterface）。
  */
 export function buildFaultPythonModuleSpec(faultModel = {}) {
+  /**
+   * Build fault python module spec.
+   * Return case: an object with moduleId, fileName, moduleName, entryFunction, source, parsedInterface.
+   * Delegates to getFaultRuntimeBehavior, resolveFaultParameters.
+   */
   const behavior = getFaultRuntimeBehavior(faultModel) || 'additive_bias';
   const kind = PYTHON_KIND_BY_BEHAVIOR[behavior] ?? behavior;
   const moduleId = `fault_${faultModel.id ?? behavior}`.replace(/[^\w]+/g, '_');
@@ -1847,6 +2239,10 @@ export function buildFaultPythonModuleSpec(faultModel = {}) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 export function openElectricalFaultImport() {
+  /**
+   * Open electrical fault import.
+   * Delegates to window.openOv.
+   */
   window.openOv?.('ov-elec');
 }
 
@@ -1855,5 +2251,9 @@ export function openElectricalFaultImport() {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 export function openProtocolFaultImport() {
+  /**
+   * Open protocol fault import.
+   * Delegates to window.openOv.
+   */
   window.openOv?.('ov-proto');
 }

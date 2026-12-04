@@ -24,7 +24,18 @@ from backend.graph_compiler import compile_graph  # noqa: E402
 from backend.module_registry import ModuleRegistry  # noqa: E402
 
 
+# Coordinate timed.
+# Input function: Function supplied by the caller.
+# Input totals: Totals supplied by the caller.
+# Input name: Name supplied by the caller.
+# Input call_counts: Call counts supplied by the caller. Defaults to None.
+# Return case: the wrapper value.
 def _timed(function, totals, name, call_counts=None):
+    # Coordinate wrapper.
+    # Return case: the result of function.
+    # Updates member state: call_counts[], totals[].
+    # Delegates to call_counts.get, time.perf_counter_ns, function.
+    # Delegates to wraps.
     @wraps(function)
     def wrapper(*args, **kwargs):
         if call_counts is not None:
@@ -37,12 +48,25 @@ def _timed(function, totals, name, call_counts=None):
     return wrapper
 
 
+# Coordinate profile patches.
+# Input totals: Totals supplied by the caller.
+# Input module_totals: Module totals supplied by the caller.
+# Input call_counts: Call counts supplied by the caller.
+# Return case: the stack value.
+# Delegates to ExitStack, stack.enter_context, patch.object.
+# Delegates to _timed.
 def _profile_patches(totals, module_totals, call_counts):
     """Count nested phases; module function time is part of module call time."""
     stack = ExitStack()
     original_load = module_registry._load_module_entry
     wrapped_entries = {}
 
+    # Load entry.
+    # Input import_path: Import path supplied by the caller.
+    # Input entry_function: Entry function supplied by the caller.
+    # Return case: wrapped_entries[key].
+    # Updates member state: wrapped_entries[].
+    # Delegates to original_load, _timed.
     def load_entry(import_path, entry_function):
         entry = original_load(import_path, entry_function)
         key = (import_path, entry_function)
@@ -52,6 +76,12 @@ def _profile_patches(totals, module_totals, call_counts):
 
     original_call = module_registry.RegisteredModule.call
 
+    # Coordinate call module.
+    # Input module: Module supplied by the caller.
+    # Return case: the result of original_call.
+    # Updates member state: totals[], module_totals[].
+    # Delegates to time.perf_counter_ns, original_call, module_totals.get.
+    # Delegates to wraps.
     @wraps(original_call)
     def call_module(module, *args, **kwargs):
         started = time.perf_counter_ns()
@@ -64,6 +94,12 @@ def _profile_patches(totals, module_totals, call_counts):
 
     original_prepared_call = module_registry.PreparedModuleCall.call
 
+    # Coordinate call prepared.
+    # Input prepared: Prepared supplied by the caller.
+    # Return case: the result of original_prepared_call.
+    # Updates member state: totals[], module_totals[].
+    # Delegates to time.perf_counter_ns, original_prepared_call, module_totals.get.
+    # Delegates to wraps.
     @wraps(original_prepared_call)
     def call_prepared(prepared, *args, **kwargs):
         started = time.perf_counter_ns()
@@ -102,6 +138,16 @@ def _profile_patches(totals, module_totals, call_counts):
     return stack
 
 
+# Coordinate run.
+# Input package: Package supplied by the caller.
+# Input steps: Steps supplied by the caller.
+# Input batch: Batch supplied by the caller.
+# Input profile: Profile supplied by the caller.
+# Return case: a dictionary with steps, batch, stepSeconds, jsonEncodeSeconds, responseMiB, peakResponseMiB, outputSha256, phases, moduleCalls.
+# Updates member state: digest.
+# Delegates to compile_graph, ModuleRegistry.from_builtin_manifest, simulation_engine.SimulationSession.
+# Delegates to hashlib.sha256, _profile_patches, ExitStack.
+# Delegates to time.perf_counter_ns, session.step, json.dumps.
 def _run(package, steps, batch, *, profile):
     graph = compile_graph(package, ModuleRegistry.from_builtin_manifest())
     session = simulation_engine.SimulationSession(graph)
@@ -158,6 +204,12 @@ def _run(package, steps, batch, *, profile):
     }
 
 
+# Coordinate main.
+# Updates member state: report[].
+# Delegates to argparse.ArgumentParser, parser.add_argument, parser.parse_args.
+# Delegates to parser.error, json.loads, args.package.read_text.
+# Delegates to package.get, _run, RuntimeError.
+# Raises RuntimeError('profiling changed the simulation result').
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path, help="Executable model or exported 3D practice task package JSON")

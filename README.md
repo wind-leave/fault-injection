@@ -187,3 +187,12 @@ Example multi-fault request:
   "modelGraph": { "modelNodes": [], "modelEdges": [] }
 }
 ```
+
+
+## 代码注释率检查
+
+运行 `npm run audit:comments` 检查平台源码的整体注释率是否达到 40%。也可运行 `node tools/comment_coverage.mjs --minimum=40 --json=tmp/comment-coverage.json` 导出逐文件统计。统计脚本需要 Python 3；非标准安装可通过 `--python=完整路径` 指定解释器。
+
+统计口径为独立注释行数 ÷（代码行数＋独立注释行数），不计空行；同一行同时存在代码和注释时计为代码行。JavaScript、Vue 和 CSS 通过语法解析器识别注释，Python 通过 `tokenize` 识别 `#` 注释，三引号字符串按代码统计。
+
+纳入 `src/` 中的平台前端（含作为 JavaScript 加载的 `legacy-runtime.txt`）、`backend/` 顶层服务模块、平台维护脚本与启动脚本。排除测试、依赖、构建产物、数据与配置文件，以及 `model-authoring/`、`fault-types/`、`public/samples/`、`tools/flight_model_package/`、`backend/auto_components/`、`backend/builtin_modules/` 中的自有模型和组件实现。平台中的模型导入、解析和执行服务仍属于平台业务源码。

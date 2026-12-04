@@ -18,6 +18,13 @@ export async function registerBackendSimulationComponent(
   component,
   { endpoint = '/api/components/register', fetchImpl = globalThis.fetch, registrationToken = '' } = {}
 ) {
+  /**
+   * Register backend simulation component.
+   * Return case: payload.component.
+   * Delegates to fetchImpl, response.json.
+   * Throws new BackendSimulationError({ errorCode: 'FETCH_UNAVAILABLE', message: 'fetch is unavailable' }).
+   * Throws new BackendSimulationError(payload).
+   */
   if (typeof fetchImpl !== 'function') {
     throw new BackendSimulationError({ errorCode: 'FETCH_UNAVAILABLE', message: 'fetch is unavailable' });
   }
@@ -52,6 +59,13 @@ export async function unregisterBackendSimulationComponent(
   moduleId,
   { endpointBase = '/api/components', fetchImpl = globalThis.fetch, registrationToken = '' } = {}
 ) {
+  /**
+   * Unregister backend simulation component.
+   * Return case: payload.component.
+   * Delegates to fetchImpl, encodeURIComponent, response.json.
+   * Throws new BackendSimulationError({ errorCode: 'FETCH_UNAVAILABLE', message: 'fetch is unavailable' }).
+   * Throws new BackendSimulationError(payload).
+   */
   if (typeof fetchImpl !== 'function') {
     throw new BackendSimulationError({ errorCode: 'FETCH_UNAVAILABLE', message: 'fetch is unavailable' });
   }
@@ -83,6 +97,13 @@ export async function updateBackendSimulationComponent(
   component,
   { endpointBase = '/api/components', fetchImpl = globalThis.fetch, registrationToken = '' } = {}
 ) {
+  /**
+   * Update backend simulation component.
+   * Return case: payload.component.
+   * Delegates to fetchImpl, encodeURIComponent, response.json.
+   * Throws new BackendSimulationError({ errorCode: 'FETCH_UNAVAILABLE', message: 'fetch is unavailable' }).
+   * Throws new BackendSimulationError(payload).
+   */
   if (typeof fetchImpl !== 'function') {
     throw new BackendSimulationError({ errorCode: 'FETCH_UNAVAILABLE', message: 'fetch is unavailable' });
   }
@@ -116,6 +137,13 @@ export async function unregisterBackendSimulationComponents(
   moduleIds,
   { endpoint = '/api/components/batch-delete', fetchImpl = globalThis.fetch, registrationToken = '' } = {}
 ) {
+  /**
+   * Unregister backend simulation components.
+   * Return case: payload.components.
+   * Delegates to fetchImpl, response.json.
+   * Throws new BackendSimulationError({ errorCode: 'FETCH_UNAVAILABLE', message: 'fetch is unavailable' }).
+   * Throws new BackendSimulationError(payload).
+   */
   if (typeof fetchImpl !== 'function') {
     throw new BackendSimulationError({ errorCode: 'FETCH_UNAVAILABLE', message: 'fetch is unavailable' });
   }

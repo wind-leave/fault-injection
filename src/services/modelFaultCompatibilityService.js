@@ -27,6 +27,11 @@ const UAV_FLIGHT_CONTROL_HINTS = [
  * 返回路径：typeof value === 'string' && value.trim().length > 0。
  */
 function hasUsableText(value) {
+  /**
+   * Check for usable text.
+   * Return case: typeof value === 'string' && value.trim().length > 0.
+   * Delegates to value.trim.
+   */
   return typeof value === 'string' && value.trim().length > 0;
 }
 
@@ -36,6 +41,11 @@ function hasUsableText(value) {
  * 返回路径：hasUsableText(value) ? value.trim() : ''。
  */
 function normalizeText(value) {
+  /**
+   * Normalize text.
+   * Return case: the result of value.trim or "".
+   * Delegates to hasUsableText, value.trim.
+   */
   return hasUsableText(value) ? value.trim() : '';
 }
 
@@ -47,6 +57,13 @@ function normalizeText(value) {
  * 分支条件：!Array.isArray(value)；满足时进入对应处理路径。
  */
 function normalizeStringArray(value) {
+  /**
+   * Normalize string array.
+   * Return case: an empty array.
+   * Return case: the result of Array.from.
+   * Early exit when !Array.isArray(value): an empty array.
+   * Delegates to value.map.
+   */
   if (!Array.isArray(value)) {
     return [];
   }
@@ -60,6 +77,10 @@ function normalizeStringArray(value) {
  * 返回路径：[ modelPackage.modelId, modelPackage.modelName, modelPackage.description, modelPackage.source?.slxFile, modelPackage.sou。
  */
 function getPackageHintText(modelPackage = {}) {
+  /**
+   * Resolve package hint text.
+   * Return case: [ modelPackage.modelId, modelPackage.modelName, modelPackage.description, modelPackage.source?.slxFi.
+   */
   return [
     modelPackage.modelId,
     modelPackage.modelName,
@@ -79,6 +100,11 @@ function getPackageHintText(modelPackage = {}) {
  * 返回路径：UAV_FLIGHT_CONTROL_HINTS.some((hint) => hintText.includes(hint.toLowerCase()))。
  */
 function hasUavFlightControlHints(modelPackage = {}) {
+  /**
+   * Check for uav flight control hints.
+   * Return case: the boolean match result.
+   * Delegates to getPackageHintText, UAV_FLIGHT_CONTROL_HINTS.some.
+   */
   const hintText = getPackageHintText(modelPackage);
   return UAV_FLIGHT_CONTROL_HINTS.some((hint) => hintText.includes(hint.toLowerCase()));
 }
@@ -92,6 +118,15 @@ function hasUavFlightControlHints(modelPackage = {}) {
  * 分支条件：hintText.includes('uav') || hintText.includes('flight-control') || hintText.includes('flight control')；满足时进入对应处理路径。
  */
 function inferCatalogLibraryId(catalog = {}) {
+  /**
+   * Coordinate infer catalog library id.
+   * Return case: the explicit value.
+   * Return case: the uav flight control fault library id value.
+   * Return case: "".
+   * Early exit when explicit: the explicit value.
+   * Early exit when hintText.includes('uav') || hintText.includes('flight-control') || hintText.includes('flight control: the uav flight control fault library id value.
+   * Delegates to normalizeText, hintText.includes.
+   */
   const explicit = normalizeText(catalog.libraryId);
   if (explicit) {
     return explicit;
@@ -123,6 +158,15 @@ function inferCatalogLibraryId(catalog = {}) {
  * 分支条件：hintText.includes('uav') || hintText.includes('flight-control') || hintText.includes('flight control')；满足时进入对应处理路径。
  */
 function inferCatalogSystemFamily(catalog = {}) {
+  /**
+   * Coordinate infer catalog system family.
+   * Return case: the explicit value.
+   * Return case: the uav flight control system family value.
+   * Return case: "".
+   * Early exit when explicit: the explicit value.
+   * Early exit when hintText.includes('uav') || hintText.includes('flight-control') || hintText.includes('flight control: the uav flight control system family value.
+   * Delegates to normalizeText, hintText.includes.
+   */
   const explicit = normalizeText(catalog.systemFamily);
   if (explicit) {
     return explicit;
@@ -153,6 +197,13 @@ function inferCatalogSystemFamily(catalog = {}) {
  * 分支条件：explicit；满足时进入对应处理路径。
  */
 export function getModelSystemFamily(modelPackage = {}) {
+  /**
+   * Resolve model system family.
+   * Return case: the explicit value.
+   * Return case: the uav flight control system family value or "".
+   * Early exit when explicit: the explicit value.
+   * Delegates to normalizeText, hasUavFlightControlHints.
+   */
   const explicit = normalizeText(modelPackage.systemFamily ?? modelPackage.modelFamily);
   if (explicit) {
     return explicit;
@@ -169,6 +220,13 @@ export function getModelSystemFamily(modelPackage = {}) {
  * 分支条件：Array.isArray(modelPackage.supportedFaultLibraries)；满足时进入对应处理路径。
  */
 export function getModelFaultLibraryIds(modelPackage = {}) {
+  /**
+   * Resolve model fault library ids.
+   * Return case: the result of normalizeStringArray.
+   * Return case: an array of 1 entries or an empty array.
+   * Early exit when Array.isArray(modelPackage.supportedFaultLibraries): the result of normalizeStringArray.
+   * Delegates to normalizeStringArray, getModelSystemFamily.
+   */
   if (Array.isArray(modelPackage.supportedFaultLibraries)) {
     return normalizeStringArray(modelPackage.supportedFaultLibraries);
   }
@@ -187,6 +245,13 @@ export function getModelFaultLibraryIds(modelPackage = {}) {
  * 分支条件：explicit；满足时进入对应处理路径。
  */
 export function getFaultLibraryId(faultOrCatalog = {}, parentCatalog = null) {
+  /**
+   * Resolve fault library id.
+   * Return case: the explicit value.
+   * Return case: the result of inferCatalogLibraryId.
+   * Early exit when explicit: the explicit value.
+   * Delegates to normalizeText, inferCatalogLibraryId.
+   */
   const explicit = normalizeText(faultOrCatalog.libraryId);
   if (explicit) {
     return explicit;
@@ -204,6 +269,13 @@ export function getFaultLibraryId(faultOrCatalog = {}, parentCatalog = null) {
  * 分支条件：explicit；满足时进入对应处理路径。
  */
 export function getFaultSystemFamily(faultOrCatalog = {}, parentCatalog = null) {
+  /**
+   * Resolve fault system family.
+   * Return case: the explicit value.
+   * Return case: the result of inferCatalogSystemFamily.
+   * Early exit when explicit: the explicit value.
+   * Delegates to normalizeText, inferCatalogSystemFamily.
+   */
   const explicit = normalizeText(faultOrCatalog.systemFamily ?? faultOrCatalog.modelFamily);
   if (explicit) {
     return explicit;
@@ -221,6 +293,14 @@ export function getFaultSystemFamily(faultOrCatalog = {}, parentCatalog = null) 
  * 分支条件：libraryId && modelLibraryIds.includes(libraryId)；满足时进入对应处理路径。
  */
 export function isFaultLibraryCompatibleWithModel(faultLibrary, modelPackage = {}) {
+  /**
+   * Determine fault library compatible with model.
+   * Return case: true.
+   * Return case: the result of Boolean.
+   * Early exit when libraryId && modelLibraryIds.includes(libraryId): true.
+   * Delegates to normalizeText, getFaultLibraryId, getFaultSystemFamily.
+   * Delegates to getModelFaultLibraryIds, getModelSystemFamily, modelLibraryIds.includes.
+   */
   const libraryId = typeof faultLibrary === 'string'
     ? normalizeText(faultLibrary)
     : getFaultLibraryId(faultLibrary);
@@ -247,6 +327,14 @@ export function isFaultLibraryCompatibleWithModel(faultLibrary, modelPackage = {
  * 分支条件：faultLibraryId && modelLibraryIds.includes(faultLibraryId)；满足时进入对应处理路径。
  */
 export function isFaultCompatibleWithModel(faultModel, modelPackage = {}, parentCatalog = null) {
+  /**
+   * Determine fault compatible with model.
+   * Return case: true.
+   * Return case: the result of Boolean.
+   * Early exit when faultLibraryId && modelLibraryIds.includes(faultLibraryId): true.
+   * Delegates to getFaultLibraryId, getFaultSystemFamily, getModelFaultLibraryIds.
+   * Delegates to getModelSystemFamily, modelLibraryIds.includes.
+   */
   const faultLibraryId = getFaultLibraryId(faultModel, parentCatalog);
   const faultSystemFamily = getFaultSystemFamily(faultModel, parentCatalog);
   const modelLibraryIds = getModelFaultLibraryIds(modelPackage);
@@ -268,6 +356,13 @@ export function isFaultCompatibleWithModel(faultModel, modelPackage = {}, parent
  * 分支条件：!Array.isArray(faultTypes)；满足时进入对应处理路径。
  */
 export function filterCompatibleFaultTypes(faultCatalogOrTypes, modelPackage = {}) {
+  /**
+   * Filter compatible fault types.
+   * Return case: an empty array.
+   * Return case: the entries that satisfy the filter.
+   * Early exit when !Array.isArray(faultTypes): an empty array.
+   * Delegates to faultTypes.filter.
+   */
   const faultTypes = Array.isArray(faultCatalogOrTypes)
     ? faultCatalogOrTypes
     : faultCatalogOrTypes?.faultTypes;
@@ -287,6 +382,11 @@ export function filterCompatibleFaultTypes(faultCatalogOrTypes, modelPackage = {
  * 返回字段：systemFamily（系统Family）、faultLibraryIds（故障库标识集合）、compatible（兼容性）、compatibleFaultTypes（兼容性故障类型集合）、reason（reason）。
  */
 export function describeModelFaultCompatibility(modelPackage = {}, faultCatalog = null) {
+  /**
+   * Coordinate describe model fault compatibility.
+   * Return case: an object with systemFamily, faultLibraryIds, compatible, compatibleFaultTypes, reason.
+   * Delegates to getModelFaultLibraryIds, getModelSystemFamily, filterCompatibleFaultTypes.
+   */
   const faultLibraryIds = getModelFaultLibraryIds(modelPackage);
   const systemFamily = getModelSystemFamily(modelPackage);
   const compatibleFaultTypes = faultCatalog

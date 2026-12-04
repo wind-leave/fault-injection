@@ -30,6 +30,8 @@ class ExecutableNode:
     # 提交初始化（__post_init__）。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：self.type == 'display_console' and len(set(output_names)) != len(output_names)；满足时执行对应分支。
+    # Coordinate post init.
+    # Delegates to object.__setattr__.
     def __post_init__(self):
         output_names = (
             tuple(port["name"] for port in self.input_ports)
@@ -92,6 +94,10 @@ class ExecutableGraph:
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：node.type == 'display_console'；满足时执行对应分支。
     # 分支条件：not edge.is_power and self.nodes[edge.target_node_id].type in {'instrument_scope', 'instrument_spectrum', 'instrument_logger', 'instrument_multimeter'；满足时执行对应分支。
+    # Coordinate post init.
+    # Updates member state: plans[], selected.
+    # Delegates to self.nodes.items, self.incoming.get, selected.add.
+    # Delegates to object.__setattr__, frozenset.
     def __post_init__(self):
         # Cache topology only; parameters and fault state remain live at each step.
         plans = {}
@@ -119,6 +125,13 @@ class ExecutableGraph:
 # 返回路径：0。
 # 返回路径：value。
 # 分支条件：isinstance(value, bool) or not isinstance(value, int) or value < 0；满足时执行对应分支。
+# Coordinate edge port.
+# Input edge: Compiled connection joining a source port to a target port.
+# Input key: Key supplied by the caller.
+# Return case: 0.
+# Return case: the value value.
+# Early exit when isinstance(value, bool) or not isinstance(value, int) or value < 0: 0.
+# Delegates to edge.get.
 def _edge_port(edge, key):
     value = edge.get(key, 0)
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -133,6 +146,13 @@ def _edge_port(edge, key):
 # 返回路径：max(index - 1, 0)。
 # 分支条件：isinstance(value, int) and (not isinstance(value, bool)) and (value >= 0)；满足时执行对应分支。
 # 分支条件：channel.startswith('ch')；满足时执行对应分支。
+# Coordinate measurement port.
+# Input point: Measurement-point metadata and endpoint bindings.
+# Return case: the value value.
+# Return case: 0.
+# Return case: the result of max.
+# Early exit when isinstance(value, int) and (not isinstance(value, bool)) and (value >= 0): the value value.
+# Delegates to point.get, channel.startswith.
 def _measurement_port(point):
     value = point.get("targetPortIndex")
     if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
@@ -152,6 +172,12 @@ def _measurement_port(point):
 # 返回路径：0。
 # 返回路径：max(0, int(value))。
 # 分支条件：isinstance(value, bool)；满足时执行对应分支。
+# Coordinate measurement vector index.
+# Input point: Measurement-point metadata and endpoint bindings.
+# Return case: 0.
+# Return case: the result of max.
+# Early exit when isinstance(value, bool): 0.
+# Delegates to point.get.
 def _measurement_vector_index(point):
     value = point.get("vectorIndex", 0)
     if isinstance(value, bool):
@@ -167,6 +193,12 @@ def _measurement_vector_index(point):
 # 参数 index：索引。
 # 参数 direction：方向。
 # 返回字段：id（标识）、name（名称）、dataType（数据类型）、vectorLength（向量长度）、collectionKind（集合类别）、allowsVector（allows向量）、unit（单位）、referenceFrequencyHz（reference频率Hz）、impedanceOhm（impedanceOhm）、voltage（电压）、supplyType（supply类型）。
+# Coordinate port definition.
+# Input port: Port supplied by the caller.
+# Input index: Index supplied by the caller.
+# Input direction: Direction supplied by the caller.
+# Return case: a dictionary with id, name, dataType, vectorLength, collectionKind, allowsVector, unit, referenceFrequencyHz, impedanceOhm, voltage, supplyType.
+# Delegates to port.get, normalize_port_data_type.
 def _port_definition(port, index, direction):
     name = str(port.get("name") or port.get("id") or f"{direction}-{index}")
     return {
@@ -191,6 +223,17 @@ def _port_definition(port, index, direction):
 # 分支条件：node['type'] == 'simulation_block'；满足时执行对应分支。
 # 分支条件：source_id not in nodes；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Coordinate compile graph.
+# Input package: Package supplied by the caller.
+# Input registry: Registry supplied by the caller.
+# Return case: the result of ExecutableGraph.
+# Updates member state: nodes[], occupied_inputs[], edges.
+# Updates member state: incoming, node.prepared_call.trusted_inputs, measurements.
+# Delegates to validate_executable_package, node.get, binding.get.
+# Delegates to registry.require, _port_definition, output.get.
+# Delegates to ExecutableNode, module.prepare, edge.get.
+# Raises SimulationBackendError('EDGE_ENDPOINT_NOT_FOUND', f'edges[{index}].sourceNodeId', f'source node not found: {source_id}').
+# Raises SimulationBackendError('EDGE_ENDPOINT_NOT_FOUND', f'edges[{index}].targetNodeId', f'target node not found: {target_id}').
 def compile_graph(package, registry):
     validate_executable_package(package)
     raw_nodes = package["nodes"]

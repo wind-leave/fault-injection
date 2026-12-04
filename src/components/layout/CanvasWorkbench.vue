@@ -13,6 +13,12 @@ const shell = ref(null);
 let layoutObserver;
 
 onMounted(() => {
+  /**
+   * Callback for onMounted.
+   * @returns undefined.
+   * Early exit when !canvas || !chrome || typeof ResizeObserver === 'undefined': undefined.
+   * Delegates to shell.value.querySelector, canvas.querySelector, layoutObserver.observe.
+   */
   const canvas = shell.value?.querySelector('.canvas-wrap');
   const chrome = canvas?.querySelector('.canvas-chrome');
   if (!canvas || !chrome || typeof ResizeObserver === 'undefined') return;
@@ -22,6 +28,11 @@ onMounted(() => {
    * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
    */
   const updateLayout = () => {
+    /**
+     * Update layout.
+     * Delegates to canvas.classList.toggle, canvas.getBoundingClientRect, canvas.style.setProperty.
+     * Delegates to chrome.getBoundingClientRect.
+     */
     canvas.classList.toggle('is-compact-toolbar', canvas.getBoundingClientRect().width < 1000);
     canvas.style.setProperty('--canvas-toolbar-height', `${Math.ceil(chrome.getBoundingClientRect().height)}px`);
   };

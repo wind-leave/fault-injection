@@ -156,12 +156,35 @@ const specificationFields = [
  * 返回字段：nodes（节点集合）、relations（relations）。
  */
 function withDeviceSpecificationNodes(source, selectedDeviceId = '') {
+  /**
+   * Coordinate with device specification nodes.
+   * Return case: an object with nodes, relations; spread fields preserve the supplied base record.
+   * Delegates to nodes.filter.
+   */
   const nodes = [...(Array.isArray(source.nodes) ? source.nodes : [])];
   const relations = [...(Array.isArray(source.relations) ? source.relations : [])];
   nodes.filter((node) => node.kind === 'component' && (!selectedDeviceId || node.id === selectedDeviceId))
     .forEach((device) => {
+      /**
+       * Callback within withDeviceSpecificationNodes for the enclosing operation.
+       * @param device Device supplied by the caller.
+       * Delegates to specificationFields.forEach.
+       */
       specificationFields.forEach(({ field, kind, relation }) => {
+        /**
+         * Callback for specificationFields.forEach within withDeviceSpecificationNodes.
+         * @param { field, kind, relation } { field, kind, relation } supplied by the caller.
+         */
         (Array.isArray(device[field]) ? device[field] : []).forEach((value, index) => {
+          /**
+           * Callback within withDeviceSpecificationNodes for the enclosing operation.
+           * @param value Value supplied for normalization, formatting or assignment.
+           * @param index Zero-based position in the current sequence.
+           * @returns undefined.
+           * Early exit when !label: undefined.
+           * Updates member state: nodes, relations.
+           * Delegates to nodes.push, relations.push.
+           */
           const label = String(value ?? '').trim();
           if (!label) return;
           const id = JSON.stringify([device.id, kind, index]);
@@ -181,11 +204,25 @@ function withDeviceSpecificationNodes(source, selectedDeviceId = '') {
  * 分支条件：!saved || !Array.isArray(source?.nodes)；满足时进入对应处理路径。
  */
 function applyDeviceSpecifications(source) {
+  /**
+   * Apply device specifications.
+   * Return case: the source value.
+   * Return case: an object with nodes; spread fields preserve the supplied base record.
+   * Early exit when !saved || !Array.isArray(source?.nodes): the source value.
+   * Delegates to source.nodes.map.
+   */
   const saved = window.__GZ_STATE__?.diagnosticModel?.deviceSpecifications;
   if (!saved || !Array.isArray(source?.nodes)) return source;
   return {
     ...source,
     nodes: source.nodes.map((node) => {
+      /**
+       * Callback for source.nodes.map within applyDeviceSpecifications.
+       * @param node Component or canvas-node record.
+       * @returns the node value.
+       * @returns an object with operationRequirements, allowedInstruments; spread fields preserve the supplied base record.
+       * Early exit when node?.kind !== 'component' || !saved[node.id]: the node value.
+       */
       if (node?.kind !== 'component' || !saved[node.id]) return node;
       const specification = saved[node.id];
       return {
@@ -210,6 +247,18 @@ function applyDeviceSpecifications(source) {
  * 成员写入：state.diagnosticModel、graph.value、state.diagnosticKnowledgeGraph；调用时需考虑这些状态变更。
  */
 function saveDeviceSpecificationDirectly(deviceId, field, entries) {
+  /**
+   * Save device specification directly.
+   * Return case: an object with ok, message.
+   * Return case: an object with ok, entries, persisted.
+   * Early exit when !state || !graph.value?.nodes?.some((node) => node.kind === 'component' && node.id === deviceId): an object with ok, message.
+   * Early exit when !specificationFields.some((item) => item.field === field): an object with ok, message.
+   * Early exit when normalized.some((entry) => entry.length > 160): an object with ok, message.
+   * Updates member state: state.diagnosticModel, graph.value, state.diagnosticKnowledgeGraph.
+   * Delegates to graph.value.nodes.some, specificationFields.some, entries.map.
+   * Delegates to normalized.some, window.localStorage.setItem, createWorkbenchSnapshot.
+   * Delegates to applyDeviceSpecifications, window.dispatchEvent.
+   */
   const state = window.__GZ_STATE__;
   if (!state || !graph.value?.nodes?.some((node) => node.kind === 'component' && node.id === deviceId)) {
     return { ok: false, message: '设备模型尚未就绪，请重新打开图谱。' };
@@ -265,6 +314,14 @@ const filterableNodeKinds = computed(() => KNOWLEDGE_GRAPH_NODE_KINDS.filter((ki
  * 初始化来源：computed；调用结果作为该变量的初始值。
  */
 const focusedGraph = computed(() => {
+  /**
+   * Callback for computed.
+   * @returns the result of withDeviceSpecificationNodes or the source value.
+   * @returns an object with nodes, relations; spread fields preserve the supplied base record.
+   * Early exit when viewMode.value === 'entity': an object with nodes, relations; spread fields preserve the supplied base record.
+   * Updates member state: relations.
+   * Delegates to withDeviceSpecificationNodes, sourceNodes.filter, baseNodes.filter.
+   */
   const source = graph.value && typeof graph.value === 'object' ? graph.value : { nodes: [], relations: [] };
   if (viewMode.value === 'propagation') {
     const selectedDeviceId = expandedSpecificationDeviceId.value;
@@ -319,7 +376,20 @@ const focusedGraph = computed(() => {
     const selectedFaultId = expandedMaintenanceFaultId.value;
     if (selectedFaultId) {
       relations.filter((relation) => relation.source.id === selectedFaultId).forEach((relation) => {
+        /**
+         * Callback for the enclosing operation.
+         * @param relation Relation supplied by the caller.
+         */
         (Array.isArray(relation.phenomena) ? relation.phenomena : []).forEach((value, index) => {
+          /**
+           * Callback for the enclosing operation.
+           * @param value Value supplied for normalization, formatting or assignment.
+           * @param index Zero-based position in the current sequence.
+           * @returns undefined.
+           * Early exit when !label: undefined.
+           * Updates member state: nodes, relations.
+           * Delegates to nodes.push, relations.push.
+           */
           const label = String(value ?? '').trim();
           if (!label) return;
           const phenomenonId = JSON.stringify([selectedFaultId, relation.target.id, index]);
@@ -365,6 +435,14 @@ const normalizedQuery = computed(() => query.value.trim().toLocaleLowerCase('zh-
  * 初始化来源：computed；调用结果作为该变量的初始值。
  */
 const visibleNodes = computed(() => layout.value.nodes.filter((node) => {
+  /**
+   * Callback for layout.value.nodes.filter.
+   * @param node Component or canvas-node record.
+   * @returns false.
+   * @returns true.
+   * Early exit when nodeKindFilter.value !== 'all' && node.kind !== nodeKindFilter.value: false.
+   * Delegates to getKnowledgeGraphNodeKindLabel.
+   */
   if (nodeKindFilter.value !== 'all' && node.kind !== nodeKindFilter.value) return false;
   if (!normalizedQuery.value) return true;
   return `${node.label} ${node.id} ${getKnowledgeGraphNodeKindLabel(node.kind)}`
@@ -381,6 +459,14 @@ const visibleNodeKeys = computed(() => new Set(visibleNodes.value.map((node) => 
  * 初始化来源：computed；调用结果作为该变量的初始值。
  */
 const visibleRelations = computed(() => layout.value.relations.filter((relation) => {
+  /**
+   * Callback for layout.value.relations.filter.
+   * @param relation Relation supplied by the caller.
+   * @returns false.
+   * @returns true.
+   * Early exit when !visibleNodeKeys.value.has(relation.sourceKey) || !visibleNodeKeys.value.has(relation.targetKey): false.
+   * Delegates to visibleNodeKeys.value.has.
+   */
   if (!visibleNodeKeys.value.has(relation.sourceKey) || !visibleNodeKeys.value.has(relation.targetKey)) return false;
   if (relationTypeFilter.value !== 'all' && relation.type !== relationTypeFilter.value) return false;
   if (relation.type === 'DETECTABILITY' && relation.detectable === false && !showNegativeDetectability.value) return false;
@@ -401,6 +487,13 @@ const selectedNode = computed(() => nodeByKey.value.get(selectedNodeKey.value) |
  * 初始化来源：computed；调用结果作为该变量的初始值。
  */
 const selectedRelations = computed(() => {
+  /**
+   * Callback for computed.
+   * @returns an empty array.
+   * @returns the entries that satisfy the filter.
+   * Early exit when !selectedNode.value: an empty array.
+   * Delegates to layout.value.relations.filter.
+   */
   if (!selectedNode.value) return [];
   return layout.value.relations.filter((relation) =>
     relation.sourceKey === selectedNode.value.key || relation.targetKey === selectedNode.value.key
@@ -411,6 +504,13 @@ const selectedRelations = computed(() => {
  * 初始化来源：computed；调用结果作为该变量的初始值。
  */
 const selectedMaintenancePoints = computed(() => {
+  /**
+   * Callback for computed.
+   * @returns an empty array.
+   * @returns layout.value.relations .filter((relation) => relation.type === 'DETECTABILITY' && relation.detectabl.
+   * Early exit when viewMode.value !== 'maintenance' || selectedNode.value?.kind !== 'fault': an empty array.
+   * Delegates to layout.value.relations.filter.
+   */
   if (viewMode.value !== 'maintenance' || selectedNode.value?.kind !== 'fault') return [];
   return layout.value.relations
     .filter((relation) => relation.type === 'DETECTABILITY'
@@ -427,6 +527,12 @@ const selectedMaintenancePoints = computed(() => {
  * 初始化来源：computed；调用结果作为该变量的初始值。
  */
 const selectedProperties = computed(() => {
+  /**
+   * Callback for computed.
+   * @returns an empty array.
+   * @returns Object.entries(selectedNode.value) .filter(([key, value]) => !ignored.has(key) && value !== '' && va.
+   * Early exit when !selectedNode.value: an empty array.
+   */
   if (!selectedNode.value) return [];
   const ignored = new Set(['id', 'kind', 'key', 'label', 'degree', 'x', 'y']);
   return Object.entries(selectedNode.value)
@@ -438,6 +544,13 @@ const selectedProperties = computed(() => {
  * 初始化来源：computed；调用结果作为该变量的初始值。
  */
 const connectedNodeKeys = computed(() => {
+  /**
+   * Callback for computed.
+   * @returns the keys value.
+   * Early exit when !selectedNode.value: the keys value.
+   * Updates member state: keys.
+   * Delegates to keys.add, selectedRelations.value.forEach, layout.value.relations.forEach.
+   */
   const keys = new Set();
   if (!selectedNode.value) return keys;
   keys.add(selectedNode.value.key);
@@ -492,6 +605,10 @@ const viewDescription = computed(() => viewMode.value === 'entity'
  * 返回路径：KNOWLEDGE_GRAPH_RELATION_LABELS[type] || type。
  */
 function relationLabel(type) {
+  /**
+   * Coordinate relation label.
+   * Return case: KNOWLEDGE_GRAPH_RELATION_LABELS[type] || type.
+   */
   return KNOWLEDGE_GRAPH_RELATION_LABELS[type] || type;
 }
 
@@ -501,6 +618,11 @@ function relationLabel(type) {
  * 返回路径：getKnowledgeGraphNodeKindLabel(kind)。
  */
 function nodeKindLabel(kind) {
+  /**
+   * Coordinate node kind label.
+   * Return case: the result of getKnowledgeGraphNodeKindLabel.
+   * Delegates to getKnowledgeGraphNodeKindLabel.
+   */
   return getKnowledgeGraphNodeKindLabel(kind);
 }
 
@@ -510,6 +632,10 @@ function nodeKindLabel(kind) {
  * 返回路径：({ fault: 'F', component: 'D', signalEdge: 'L', measurementPoint: 'M', phenomenon: '现', operationRequirement: '规', measu。
  */
 function nodeGlyph(kind) {
+  /**
+   * Coordinate node glyph.
+   * Return case: ({ fault: 'F', component: 'D', signalEdge: 'L', measurementPoint: 'M', phenomenon: '现', operationReq.
+   */
   return ({ fault: 'F', component: 'D', signalEdge: 'L', measurementPoint: 'M', phenomenon: '现', operationRequirement: '规', measurementInstrument: '仪' })[kind] || 'N';
 }
 
@@ -519,6 +645,10 @@ function nodeGlyph(kind) {
  * 返回路径：['phenomenon', 'operationRequirement', 'measurementInstrument'].includes(node?.kind) ? 110 : 72。
  */
 function nodeHalfWidth(node) {
+  /**
+   * Coordinate node half width.
+   * Return case: 110 or 72.
+   */
   return ['phenomenon', 'operationRequirement', 'measurementInstrument'].includes(node?.kind) ? 110 : 72;
 }
 
@@ -528,6 +658,11 @@ function nodeHalfWidth(node) {
  * 返回路径：(nodeHalfWidth(node) * 2) - 55。
  */
 function nodeLabelWidth(node) {
+  /**
+   * Coordinate node label width.
+   * Return case: (nodeHalfWidth(node) * 2) - 55.
+   * Delegates to nodeHalfWidth.
+   */
   return (nodeHalfWidth(node) * 2) - 55;
 }
 
@@ -542,6 +677,17 @@ function nodeLabelWidth(node) {
  * 后续分支条件：/[A-Z0-9]/.test(character)；按函数中的先后顺序参与处理。
  */
 function estimatedGlyphWidth(character) {
+  /**
+   * Coordinate estimated glyph width.
+   * Return case: 14.
+   * Return case: 11.
+   * Return case: 10.
+   * Return case: 8.
+   * Early exit when codePoint > 0xffff: 14.
+   * Early exit when codePoint > 0x2ff: 11.
+   * Early exit when /[MW@#%&]/.test(character): 10.
+   * Delegates to character.codePointAt.
+   */
   const codePoint = character.codePointAt(0);
   if (codePoint > 0xffff) return 14;
   if (codePoint > 0x2ff) return 11;
@@ -559,6 +705,15 @@ function estimatedGlyphWidth(character) {
  * 分支条件：usedWidth + nextWidth > width；满足时进入对应处理路径。
  */
 function nodeDisplayLabel(node) {
+  /**
+   * Coordinate node display label.
+   * Return case: the result of characters.join.
+   * Return case: formatted text assembled from the current values.
+   * Early exit when characters.reduce((total, character) => total + estimatedGlyphWidth(character), 0) <= width: the result of characters.join.
+   * Updates member state: displayed.
+   * Delegates to nodeLabelWidth, characters.reduce, characters.join.
+   * Delegates to estimatedGlyphWidth, displayed.push, displayed.join.
+   */
   const characters = Array.from(String(node.label ?? ''));
   const width = nodeLabelWidth(node);
   if (characters.reduce((total, character) => total + estimatedGlyphWidth(character), 0) <= width) {
@@ -583,6 +738,13 @@ function nodeDisplayLabel(node) {
  * 分支条件：!source || !target；满足时进入对应处理路径。
  */
 function relationPath(relation) {
+  /**
+   * Coordinate relation path.
+   * Return case: "".
+   * Return case: formatted text assembled from the current values.
+   * Early exit when !source || !target: "".
+   * Delegates to nodeByKey.value.get, nodeHalfWidth.
+   */
   const source = nodeByKey.value.get(relation.sourceKey);
   const target = nodeByKey.value.get(relation.targetKey);
   if (!source || !target) return '';
@@ -599,6 +761,11 @@ function relationPath(relation) {
  * 返回路径：source && target ? { x: (source.x + target.x) / 2, y: ((source.y + target.y) / 2) - 6 } : { x: 0, y: 0 }。
  */
 function relationMidpoint(relation) {
+  /**
+   * Coordinate relation midpoint.
+   * Return case: an object with x, y or an object with x, y.
+   * Delegates to nodeByKey.value.get.
+   */
   const source = nodeByKey.value.get(relation.sourceKey);
   const target = nodeByKey.value.get(relation.targetKey);
   return source && target
@@ -614,6 +781,13 @@ function relationMidpoint(relation) {
  * 分支条件：viewMode.value === 'maintenance' && selectedNode.value；满足时进入对应处理路径。
  */
 function isRelationDimmed(relation) {
+  /**
+   * Determine relation dimmed.
+   * Return case: !connectedNodeKeys.value.has(relation.sourceKey) || !connectedNodeKeys.value.has(relation.targetKey).
+   * Return case: Boolean(selectedNode.value) && relation.sourceKey !== selectedNode.value.key && relation.targetKey !.
+   * Early exit when viewMode.value === 'maintenance' && selectedNode.value: !connectedNodeKeys.value.has(relation.sourceKey) || !connectedNodeKeys.value.has(relation.targetKey).
+   * Delegates to connectedNodeKeys.value.has.
+   */
   if (viewMode.value === 'maintenance' && selectedNode.value) {
     return !connectedNodeKeys.value.has(relation.sourceKey) || !connectedNodeKeys.value.has(relation.targetKey);
   }
@@ -626,6 +800,11 @@ function isRelationDimmed(relation) {
  * 返回路径：Boolean(selectedNode.value) && !connectedNodeKeys.value.has(node.key)。
  */
 function isNodeDimmed(node) {
+  /**
+   * Determine node dimmed.
+   * Return case: Boolean(selectedNode.value) && !connectedNodeKeys.value.has(node.key).
+   * Delegates to connectedNodeKeys.value.has.
+   */
   return Boolean(selectedNode.value) && !connectedNodeKeys.value.has(node.key);
 }
 
@@ -635,6 +814,11 @@ function isNodeDimmed(node) {
  * 成员写入：viewport.value；调用时需考虑这些状态变更。
  */
 function resetViewport() {
+  /**
+   * Reset viewport.
+   * Updates member state: viewport.value.
+   * Delegates to cancelPan, viewportGroupRef.value.setAttribute.
+   */
   cancelPan();
   viewport.value = { x: 0, y: 0, scale: 1 };
   viewportGroupRef.value?.setAttribute('transform', 'translate(0 0) scale(1)');
@@ -646,6 +830,13 @@ function resetViewport() {
  * 成员写入：nodeKindFilter.value、relationTypeFilter.value、query.value、showNegativeDetectability.value、showRelationLabels.value、selectedNodeKey.value、expandedSpecificationDeviceId.value、expandedMaintenanceFaultId.value；调用时需考虑这些状态变更。
  */
 function resetFilters() {
+  /**
+   * Reset filters.
+   * Updates member state: nodeKindFilter.value, relationTypeFilter.value, query.value.
+   * Updates member state: showNegativeDetectability.value, showRelationLabels.value, selectedNodeKey.value.
+   * Updates member state: expandedSpecificationDeviceId.value, expandedMaintenanceFaultId.value.
+   * Delegates to resetViewport.
+   */
   nodeKindFilter.value = 'all';
   relationTypeFilter.value = 'all';
   query.value = '';
@@ -664,6 +855,12 @@ function resetFilters() {
  * 成员写入：viewMode.value、nodeKindFilter.value、relationTypeFilter.value、selectedNodeKey.value、expandedSpecificationDeviceId.value、expandedMaintenanceFaultId.value；调用时需考虑这些状态变更。
  */
 function setViewMode(mode) {
+  /**
+   * Set view mode.
+   * Updates member state: viewMode.value, nodeKindFilter.value, relationTypeFilter.value.
+   * Updates member state: selectedNodeKey.value, expandedSpecificationDeviceId.value, expandedMaintenanceFaultId.value.
+   * Delegates to resetViewport.
+   */
   viewMode.value = ['entity', 'maintenance', 'specification', 'propagation'].includes(mode) ? mode : 'entity';
   nodeKindFilter.value = 'all';
   relationTypeFilter.value = 'all';
@@ -681,6 +878,14 @@ function setViewMode(mode) {
  * 成员写入：graph.value、isOpen.value、viewMode.value；调用时需考虑这些状态变更。
  */
 function openPage(event) {
+  /**
+   * Open page.
+   * Return case: undefined.
+   * Early exit when !nextGraph || !Array.isArray(nextGraph.nodes) || !Array.isArray(nextGraph.relations): undefined.
+   * Updates member state: graph.value, isOpen.value, viewMode.value.
+   * Delegates to window.getDiagnosticKnowledgeGraph, applyDeviceSpecifications, resetFilters.
+   * Delegates to nextTick.
+   */
   const nextGraph = event?.detail?.graph || window.getDiagnosticKnowledgeGraph?.();
   if (!nextGraph || !Array.isArray(nextGraph.nodes) || !Array.isArray(nextGraph.relations)) return;
   graph.value = applyDeviceSpecifications(nextGraph);
@@ -700,6 +905,14 @@ function openPage(event) {
  * 成员写入：graph.value；调用时需考虑这些状态变更。
  */
 function updateOpenPage(event) {
+  /**
+   * Update open page.
+   * Return case: undefined.
+   * Early exit when !isOpen.value: undefined.
+   * Early exit when !nextGraph || !Array.isArray(nextGraph.nodes) || !Array.isArray(nextGraph.relations): undefined.
+   * Updates member state: graph.value.
+   * Delegates to applyDeviceSpecifications, focusedGraph.value.nodes.some, clearSelectedNode.
+   */
   if (!isOpen.value) return;
   const nextGraph = event?.detail?.graph;
   if (!nextGraph || !Array.isArray(nextGraph.nodes) || !Array.isArray(nextGraph.relations)) return;
@@ -714,6 +927,10 @@ function updateOpenPage(event) {
  * 成员写入：selectedNodeKey.value、expandedSpecificationDeviceId.value、expandedMaintenanceFaultId.value；调用时需考虑这些状态变更。
  */
 function clearSelectedNode() {
+  /**
+   * Clear selected node.
+   * Updates member state: selectedNodeKey.value, expandedSpecificationDeviceId.value, expandedMaintenanceFaultId.value.
+   */
   selectedNodeKey.value = '';
   expandedSpecificationDeviceId.value = '';
   expandedMaintenanceFaultId.value = '';
@@ -725,6 +942,11 @@ function clearSelectedNode() {
  * 成员写入：isOpen.value；调用时需考虑这些状态变更。
  */
 function closePage() {
+  /**
+   * Close page.
+   * Updates member state: isOpen.value.
+   * Delegates to cancelPan, clearSelectedNode.
+   */
   cancelPan();
   isOpen.value = false;
   clearSelectedNode();
@@ -737,6 +959,11 @@ function closePage() {
  * 成员写入：exportStatus.value；调用时需考虑这些状态变更。
  */
 function exportCurrentView() {
+  /**
+   * Export current view.
+   * Updates member state: exportStatus.value.
+   * Delegates to exportKnowledgeGraphSvg, window.setTimeout.
+   */
   const result = exportKnowledgeGraphSvg(svgRef.value);
   exportStatus.value = result.ok ? '当前视图已导出' : '导出失败，请稍后重试';
   window.setTimeout(() => {
@@ -751,6 +978,10 @@ function exportCurrentView() {
  * 分支条件：isOpen.value && event.key === 'Escape'；满足时进入对应处理路径。
  */
 function handleKeydown(event) {
+  /**
+   * Handle keydown.
+   * Delegates to closePage.
+   */
   if (isOpen.value && event.key === 'Escape') closePage();
 }
 
@@ -762,6 +993,13 @@ function handleKeydown(event) {
  * 分支条件：!rect?.width || !rect?.height；满足时进入对应处理路径。
  */
 function getSvgViewportMetrics(svg) {
+  /**
+   * Resolve svg viewport metrics.
+   * Return case: null.
+   * Return case: an object with scale, left, top.
+   * Early exit when !rect?.width || !rect?.height: null.
+   * Delegates to svg.getBoundingClientRect.
+   */
   const rect = svg?.getBoundingClientRect();
   if (!rect?.width || !rect?.height) return null;
   const scale = Math.min(rect.width / layout.value.width, rect.height / layout.value.height);
@@ -780,6 +1018,13 @@ function getSvgViewportMetrics(svg) {
  * 成员写入：viewport.value；调用时需考虑这些状态变更。
  */
 function handleWheel(event) {
+  /**
+   * Handle wheel.
+   * Return case: undefined.
+   * Early exit when !metrics: undefined.
+   * Updates member state: viewport.value.
+   * Delegates to getSvgViewportMetrics.
+   */
   const metrics = getSvgViewportMetrics(svgRef.value);
   if (!metrics) return;
   const pointerX = (event.clientX - metrics.left) / metrics.scale;
@@ -806,6 +1051,14 @@ function handleWheel(event) {
  * 分支条件：!metrics；满足时进入对应处理路径。
  */
 function startPan(event) {
+  /**
+   * Start pan.
+   * Return case: undefined.
+   * Early exit when event.button !== 0 || panState: undefined.
+   * Early exit when !metrics: undefined.
+   * Updates member state: svgRef.value.classList.
+   * Delegates to getSvgViewportMetrics, svgRef.value.classList.add, event.currentTarget.setPointerCapture.
+   */
   if (event.button !== 0 || panState) return;
   const metrics = getSvgViewportMetrics(svgRef.value);
   if (!metrics) return;
@@ -833,6 +1086,13 @@ function startPan(event) {
  * 成员写入：panState.frameId、panState.x、panState.y；调用时需考虑这些状态变更。
  */
 function renderPanFrame() {
+  /**
+   * Render pan frame.
+   * Return case: undefined.
+   * Early exit when !panState: undefined.
+   * Updates member state: panState.frameId, panState.x, panState.y.
+   * Delegates to viewportGroupRef.value.setAttribute.
+   */
   if (!panState) return;
   panState.frameId = 0;
   const x = panState.originX + ((panState.clientX - panState.startX) * panState.ratioX);
@@ -852,6 +1112,13 @@ function renderPanFrame() {
  * 成员写入：panState.clientX、panState.clientY、panState.frameId；调用时需考虑这些状态变更。
  */
 function movePan(event) {
+  /**
+   * Coordinate move pan.
+   * Return case: undefined.
+   * Early exit when !panState || event.pointerId !== panState.pointerId: undefined.
+   * Updates member state: panState.clientX, panState.clientY, panState.frameId.
+   * Delegates to window.requestAnimationFrame.
+   */
   if (!panState || event.pointerId !== panState.pointerId) return;
   panState.clientX = event.clientX;
   panState.clientY = event.clientY;
@@ -867,6 +1134,13 @@ function movePan(event) {
  * 成员写入：viewport.value；调用时需考虑这些状态变更。
  */
 function stopPan(event) {
+  /**
+   * Stop pan.
+   * Return case: undefined.
+   * Early exit when !panState || event.pointerId !== panState.pointerId: undefined.
+   * Updates member state: viewport.value.
+   * Delegates to window.cancelAnimationFrame, renderPanFrame, svgRef.value.classList.remove.
+   */
   if (!panState || event.pointerId !== panState.pointerId) return;
   if (panState.frameId) window.cancelAnimationFrame(panState.frameId);
   renderPanFrame();
@@ -881,6 +1155,10 @@ function stopPan(event) {
  * 分支条件：panState?.frameId；满足时进入对应处理路径。
  */
 function cancelPan() {
+  /**
+   * Cancel pan.
+   * Delegates to window.cancelAnimationFrame, svgRef.value.classList.remove.
+   */
   if (panState?.frameId) window.cancelAnimationFrame(panState.frameId);
   panState = null;
   svgRef.value?.classList.remove('is-panning');
@@ -897,6 +1175,15 @@ function cancelPan() {
  * 成员写入：selectedNodeKey.value、expandedSpecificationDeviceId.value、expandedMaintenanceFaultId.value、phenomenonDrafts.value、phenomenonNotices.value、specificationDrafts.value、specificationNotices.value；调用时需考虑这些状态变更。
  */
 function selectNode(node) {
+  /**
+   * Select node.
+   * Return case: undefined.
+   * Early exit when viewMode.value === 'specification' && node.kind !== 'component': undefined.
+   * Updates member state: selectedNodeKey.value, expandedSpecificationDeviceId.value, expandedMaintenanceFaultId.value.
+   * Updates member state: phenomenonDrafts.value, phenomenonNotices.value, specificationDrafts.value.
+   * Updates member state: specificationNotices.value.
+   * Delegates to resetViewport, specificationFields.forEach, layout.value.relations.filter.
+   */
   if (viewMode.value === 'specification' && node.kind !== 'component') return;
   const nextKey = selectedNodeKey.value === node.key ? '' : node.key;
   selectedNodeKey.value = nextKey;
@@ -935,6 +1222,13 @@ function selectNode(node) {
  * 成员写入：specificationNotices.value、specificationDrafts.value[field]；调用时需考虑这些状态变更。
  */
 function saveDeviceSpecification(field) {
+  /**
+   * Save device specification.
+   * Return case: undefined.
+   * Early exit when viewMode.value !== 'specification' || selectedNode.value?.kind !== 'component': undefined.
+   * Updates member state: specificationNotices.value, specificationDrafts.value[].
+   * Delegates to window.__GZ_DEVICE_SPECIFICATIONS__.save, saveDeviceSpecificationDirectly, result.entries.join.
+   */
   if (viewMode.value !== 'specification' || selectedNode.value?.kind !== 'component') return;
   const entries = String(specificationDrafts.value[field] || '').split(/\r?\n/);
   const deviceId = selectedNode.value.id;
@@ -964,6 +1258,13 @@ function saveDeviceSpecification(field) {
  * 成员写入：phenomenonNotices.value、phenomenonDrafts.value[pointId]；调用时需考虑这些状态变更。
  */
 function savePointPhenomena(pointId) {
+  /**
+   * Save point phenomena.
+   * Return case: undefined.
+   * Early exit when viewMode.value !== 'maintenance' || selectedNode.value?.kind !== 'fault': undefined.
+   * Updates member state: phenomenonNotices.value, phenomenonDrafts.value[].
+   * Delegates to window.__GZ_DIAGNOSTIC_PHENOMENA__.save, result.phenomena.join.
+   */
   if (viewMode.value !== 'maintenance' || selectedNode.value?.kind !== 'fault') return;
   const entries = String(phenomenonDrafts.value[pointId] || '').split(/\r?\n/);
   const result = window.__GZ_DIAGNOSTIC_PHENOMENA__?.save?.(selectedNode.value.id, pointId, entries);
@@ -983,17 +1284,30 @@ function savePointPhenomena(pointId) {
  * 返回路径：nodeByKey.value.get(key)?.label || key。
  */
 function relatedNodeLabel(relation, side) {
+  /**
+   * Coordinate related node label.
+   * Return case: nodeByKey.value.get(key)?.label || key.
+   * Delegates to nodeByKey.value.get.
+   */
   const key = side === 'source' ? relation.sourceKey : relation.targetKey;
   return nodeByKey.value.get(key)?.label || key;
 }
 
 onMounted(() => {
+  /**
+   * Callback for onMounted.
+   * Delegates to window.addEventListener.
+   */
   window.addEventListener('gz:open-knowledge-graph', openPage);
   window.addEventListener('gz:knowledge-graph-updated', updateOpenPage);
   window.addEventListener('keydown', handleKeydown);
 });
 
 onBeforeUnmount(() => {
+  /**
+   * Callback for onBeforeUnmount.
+   * Delegates to cancelPan, window.removeEventListener.
+   */
   cancelPan();
   window.removeEventListener('gz:open-knowledge-graph', openPage);
   window.removeEventListener('gz:knowledge-graph-updated', updateOpenPage);

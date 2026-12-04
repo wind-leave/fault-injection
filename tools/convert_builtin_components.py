@@ -60,6 +60,12 @@ console.log(JSON.stringify(definitions));
 """
 
 
+# Read frontend metadata.
+# Input root: Root supplied by the caller.
+# Input node: Node supplied by the caller. Defaults to 'node'.
+# Return case: the result of json.loads.
+# Delegates to subprocess.run, ValueError, json.loads.
+# Raises ValueError(f'Cannot read frontend interfaces with Node.js: {detail}. Use --frontend-json with an exported metadata file..
 def read_frontend_metadata(root, node="node"):
     try:
         result = subprocess.run(
@@ -72,6 +78,12 @@ def read_frontend_metadata(root, node="node"):
     return json.loads(result.stdout)
 
 
+# Coordinate convert port.
+# Input port: Port supplied by the caller.
+# Return case: the result value.
+# Updates member state: result[].
+# Delegates to port.get, ValueError, copy.deepcopy.
+# Raises ValueError(f"unsupported port type: {port['dataType']}").
 def _convert_port(port):
     result = {"varName": port["varName"], "name": port.get("displayName") or port.get("name") or port["varName"]}
     vector = port.get("collectionKind") == "vector" or port.get("type") == "vector" or port.get("dataType") == "vector"
@@ -88,6 +100,16 @@ def _convert_port(port):
     return result
 
 
+# Build metadata.
+# Input record: Record supplied by the caller.
+# Input template: Template supplied by the caller.
+# Input new_id: Stable identifier for new.
+# Return case: a tuple containing the metadata value, the warnings value.
+# Updates member state: metadata[], warnings, parameter[].
+# Delegates to template.get, record.get, ValueError.
+# Delegates to _convert_port, warnings.append, copy.deepcopy.
+# Delegates to parameters.items, display_parameters.get, display.get.
+# Raises ValueError(f'frontend and manifest disagree on {field}; supply corrected metadata with --overrides').
 def build_metadata(record, template, new_id):
     warnings = []
     metadata = {
@@ -133,6 +155,17 @@ def build_metadata(record, template, new_id):
     return metadata, warnings
 
 
+# Coordinate add declaration.
+# Input source: Source supplied by the caller.
+# Input metadata: Metadata supplied by the caller.
+# Input source_package: Source package supplied by the caller.
+# Return case: generated.rstrip() + '\n'.
+# Updates member state: replacements, lines[].
+# Delegates to ast.parse, source.splitlines, metadata.get.
+# Delegates to ValueError, ast.walk, importlib.util.resolve_name.
+# Delegates to [].decode, first.encode, last.encode.
+# Raises ValueError(f'source must have exactly one top-level {entry_name} function').
+# Raises ValueError('source already declares COMPONENT; convert it manually to avoid replacing existing metadata').
 def add_declaration(source, metadata, source_package):
     """Keep docstrings/future imports legal and resolve relative helper imports."""
     tree = ast.parse(source)
@@ -179,6 +212,24 @@ def add_declaration(source, metadata, source_package):
     return generated.rstrip() + "\n"
 
 
+# Coordinate convert components.
+# Input root: Root supplied by the caller. Defaults to PROJECT_ROOT.
+# Input output_dir: Output dir supplied by the caller. Defaults to None.
+# Input selected: Selected supplied by the caller. Defaults to None.
+# Input prefix: Prefix supplied by the caller. Defaults to ''.
+# Input overwrite: Overwrite supplied by the caller. Defaults to False.
+# Input frontend: Frontend supplied by the caller. Defaults to None.
+# Input overrides: Overrides supplied by the caller. Defaults to None.
+# Input node: Node supplied by the caller. Defaults to 'node'.
+# Return case: the report value.
+# Updates member state: registered_files, report[], item.
+# Updates member state: used_ids, used_files, template.
+# Updates member state: item[].
+# Delegates to Path, output_dir.is_relative_to, source_dir.resolve.
+# Delegates to ValueError, re.fullmatch, json.loads.
+# Delegates to read_frontend_metadata, frontend.values, overrides.values.
+# Raises ValueError('output directory must be outside builtin_modules').
+# Raises ValueError('non-empty prefix must start with an ASCII letter and contain only letters, digits, underscores').
 def convert_components(root=PROJECT_ROOT, output_dir=None, selected=None, prefix="", overwrite=False,
                        frontend=None, overrides=None, node="node"):
     root = Path(root).resolve()
@@ -282,6 +333,12 @@ def convert_components(root=PROJECT_ROOT, output_dir=None, selected=None, prefix
     return report
 
 
+# Coordinate main.
+# Input argv: Argv supplied by the caller. Defaults to None.
+# Return case: 1 or 0.
+# Delegates to argparse.ArgumentParser, parser.add_argument, parser.parse_args.
+# Delegates to json.loads, args.frontend_json.read_text, args.overrides.read_text.
+# Delegates to convert_components, parser.exit, print.
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--module", action="append", dest="selected", help="manifest module ID; repeat to select multiple; autoConvert=false entries remain excluded (default: all enabled entries)")

@@ -54,6 +54,10 @@ body{
 }
 
 /* Top command rail */
+/*
+ * 工作流导航：header。
+ * 尺寸约束 height=56px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 header{
   height:56px;
   border-bottom:1px solid #cfdbe8;
@@ -61,6 +65,10 @@ header{
   box-shadow:0 10px 26px rgba(18,36,58,0.07);
 }
 /* .logo：宽度=var(--workbench-left-w,192px)；内边距=0 14px；元素间距=10px。 */
+/*
+ * 工作流导航：.logo。
+ * 依赖令牌 --workbench-left-w；令牌取自当前元素及祖先的级联结果。
+ */
 .logo{
   /* 主题令牌：宽度使用 --workbench-left-w，修改对应令牌会影响此处取值。 */
   width:var(--workbench-left-w,192px);
@@ -69,6 +77,11 @@ header{
   gap:10px;
 }
 /* .logo-badge：宽度=30px；高度=30px；圆角=8px；背景=#2f73ff。 */
+/*
+ * 工作流导航：.logo-badge。
+ * 尺寸约束 width=30px，height=30px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=12px 共同决定文本占用空间和换行结果。
+ */
 .logo-badge{
   width:30px;
   height:30px;
@@ -79,6 +92,10 @@ header{
   letter-spacing:0.04em;
 }
 /* .logo-name：字号=17px；字重=900；文字颜色=#0f2037。 */
+/*
+ * 工作流导航：.logo-name。
+ * 依赖令牌 --font-ui；令牌取自当前元素及祖先的级联结果。
+ */
 .logo-name{
   /* 主题令牌：font-family使用 --font-ui，修改对应令牌会影响此处取值。 */
   font-family:var(--font-ui);
@@ -98,6 +115,10 @@ header{
   min-width:112px;
 }
 /* .step-pill：宽度=100%；主轴对齐=center；元素间距=8px；内边距=8px 12px。 */
+/*
+ * 工作流导航：.step-pill。
+ * 尺寸约束 width=100%；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .step-pill{
   width:100%;
   justify-content:center;
@@ -108,6 +129,10 @@ header{
   background:transparent;
 }
 /* .step-num：宽度=22px；高度=22px；背景=#e3ebf5；文字颜色=#62758d。 */
+/*
+ * 工作流导航：.step-num。
+ * 尺寸约束 width=22px，height=22px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .step-num{
   width:22px;
   height:22px;
@@ -157,6 +182,11 @@ header{
   border-left:1px solid #d7e2ee;
 }
 /* .tbtn：最小高度=34px；内边距=0 12px；圆角=8px；边框=1px solid #d6e1ee。 */
+/*
+ * 工作台界面：.tbtn。
+ * 尺寸约束 min-height=34px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=12px 共同决定文本占用空间和换行结果。
+ */
 .tbtn{
   min-height:34px;
   padding:0 12px;
@@ -169,6 +199,11 @@ header{
   box-shadow:0 3px 8px rgba(18,36,58,0.04);
 }
 /* .tbtn::before：布局方式=inline-flex；宽度=16px；主轴对齐=center；文字颜色=currentColor。 */
+/*
+ * 工作台界面：.tbtn::before。
+ * 弹性主轴为 row；主轴分配 center、交叉轴对齐 normal 共同约束子项位置。
+ * 伪元素不增加真实 DOM 节点，其内容、尺寸和可见性受本规则及 content 属性共同控制。
+ */
 .tbtn::before{
   display:inline-flex;
   width:16px;
@@ -189,6 +224,11 @@ header{
 /* .tbtn-save-res::before：content="▣"。 */
 .tbtn-save-res::before{content:"▣";}
 /* .tbtn:hover:not(.tbtn-disabled)：几何变换=translateY(-1px)；背景=#f8fbff；阴影=0 8px 18px rgba(18,36,58,0.08)。 */
+/*
+ * 工作台界面：.tbtn:hover:not(.tbtn-disabled)。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .tbtn:hover:not(.tbtn-disabled){
   transform:translateY(-1px);
   border-color:#afc6e4;
@@ -257,6 +297,10 @@ header{
   gap:2px;
 }
 /* .project-select__label, .simbar-title__kicker, .simbar-rt-lbl：文字颜色=#71839b；字号=10px；字重=900。 */
+/*
+ * 工作台界面：.project-select__label, .simbar-title__kicker, .simbar-rt-lbl。
+ * 文字排版 font-size=10px 共同决定文本占用空间和换行结果。
+ */
 .project-select__label,
 .simbar-title__kicker,
 .simbar-rt-lbl{
@@ -316,6 +360,10 @@ header{
   font-size:11px;
 }
 /* .sim-field-inp：高度=30px；圆角=7px；边框=1px solid #cfdbe8；背景=#f9fcff。 */
+/*
+ * 工作台界面：.sim-field-inp。
+ * 依赖令牌 --font-data；令牌取自当前元素及祖先的级联结果。
+ */
 .sim-field-inp{
   height:30px;
   border-radius:7px;
@@ -328,6 +376,10 @@ header{
 }
 /* .simbar-btns：高度=100%；布局方式=flex；交叉轴对齐=stretch。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/*
+ * 工作台界面：.simbar-btns。
+ * 弹性主轴为 row；主轴分配 normal、交叉轴对齐 stretch 共同约束子项位置。
+ */
 .simbar-btns{
   height:100%;
   display:flex;
@@ -335,6 +387,10 @@ header{
   border-left:1px solid #dbe5f1;
 }
 /* .sim-btn：最小宽度=74px；边框=0；圆角=0；背景=#fbfdff。 */
+/*
+ * 工作台界面：.sim-btn。
+ * 尺寸约束 min-width=74px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .sim-btn{
   min-width:74px;
   border:0;
@@ -404,6 +460,11 @@ header{
   padding:10px 10px 14px;
 }
 /* .lgroup-head：高度=30px；外边距=12px 0 7px；内边距=0 4px；边框=0。 */
+/*
+ * 工作台界面：.lgroup-head。
+ * 尺寸约束 height=30px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=12px 共同决定文本占用空间和换行结果。
+ */
 .lgroup-head{
   height:30px;
   margin:12px 0 7px;
@@ -419,6 +480,11 @@ header{
   margin-top:0;
 }
 /* .lgroup-icon：宽度=22px；高度=22px；圆角=8px；字号=11px。 */
+/*
+ * 工作台界面：.lgroup-icon。
+ * 尺寸约束 width=22px，height=22px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=11px 共同决定文本占用空间和换行结果。
+ */
 .lgroup-icon{
   width:22px;
   height:22px;
@@ -437,6 +503,10 @@ header{
   padding:0 0 3px;
 }
 /* .citem：最小高度=36px；内边距=7px 9px；边框=1px solid #dbe5f1；圆角=8px。 */
+/*
+ * 工作台界面：.citem。
+ * 尺寸约束 min-height=36px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .citem{
   min-height:36px;
   padding:7px 9px;
@@ -447,6 +517,11 @@ header{
   box-shadow:inset 0 1px 0 rgba(255,255,255,0.9);
 }
 /* .citem:hover：几何变换=translateX(2px)；背景=#f2f7ff；文字颜色=#215bd4；阴影=0 8px 16px rgba(18,36,58,0.08)。 */
+/*
+ * 工作台界面：.citem:hover。
+ * 变换只改变绘制坐标，不重排普通流中的邻接元素；测量坐标时需区分布局位置与视觉位置。
+ * 该规则仅在选择器指定的交互状态匹配时参与级联，默认外观仍由基础规则提供。
+ */
 .citem:hover{
   transform:translateX(2px);
   border-color:#abc4e6;
@@ -455,6 +530,11 @@ header{
   box-shadow:0 8px 16px rgba(18,36,58,0.08);
 }
 /* .citem-icon-badge：宽度=22px；高度=22px；圆角=7px；字号=11px。 */
+/*
+ * 工作台界面：.citem-icon-badge。
+ * 尺寸约束 width=22px，height=22px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=11px 共同决定文本占用空间和换行结果。
+ */
 .citem-icon-badge{
   width:22px;
   height:22px;
@@ -512,6 +592,11 @@ header{
   gap:8px;
 }
 /* .canvas-tab：最小宽度=88px；高度=36px；圆角=8px 8px 0 0；文字颜色=#4c5f78。 */
+/*
+ * 画布及拓扑元素：.canvas-tab。
+ * 尺寸约束 height=36px，min-width=88px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=12px 共同决定文本占用空间和换行结果。
+ */
 .canvas-tab{
   min-width:88px;
   height:36px;
@@ -531,6 +616,10 @@ header{
   padding:6px 16px;
 }
 /* .canvas-tool, .canvas-tools__zoom button：宽度=28px；高度=28px；圆角=7px；文字颜色=#243a57。 */
+/*
+ * 画布及拓扑元素：.canvas-tool, .canvas-tools__zoom button。
+ * 尺寸约束 width=28px，height=28px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .canvas-tool,
 .canvas-tools__zoom button{
   width:28px;
@@ -597,6 +686,11 @@ header{
   box-shadow:0 18px 38px rgba(18,36,58,0.10);
 }
 /* .diagram-placeholder-icon：最小宽度=52px；高度=28px；圆角=8px；背景=#edf4ff。 */
+/*
+ * 工作台界面：.diagram-placeholder-icon。
+ * 尺寸约束 height=28px，min-width=52px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ * 文字排版 font-size=12px 共同决定文本占用空间和换行结果。
+ */
 .diagram-placeholder-icon{
   min-width:52px;
   height:28px;
@@ -678,6 +772,10 @@ header{
   background:#f7faff;
 }
 /* .props-tab：内边距=11px 2px 9px；文字颜色=#52667f；字号=11px；字重=900。 */
+/*
+ * 工作台界面：.props-tab。
+ * 文字排版 font-size=11px 共同决定文本占用空间和换行结果。
+ */
 .props-tab{
   padding:11px 2px 9px;
   color:#52667f;
@@ -740,6 +838,10 @@ header{
   box-shadow:0 8px 20px rgba(18,36,58,0.07);
 }
 /* .sbar-log-head：最小高度=30px；背景=#fff。 */
+/*
+ * 状态及日志区域：.sbar-log-head。
+ * 尺寸约束 min-height=30px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .sbar-log-head{
   flex-basis:30px;
   min-height:30px;
@@ -780,6 +882,10 @@ header{
   flex-basis:clamp(268px,24vw,332px);
 }
 /* .sbar-card：高度=40px；最大高度=40px；圆角=8px；内边距=7px 9px 6px。 */
+/*
+ * 工作台界面：.sbar-card。
+ * 尺寸约束 height=40px，max-height=40px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .sbar-card{
   height:40px;
   max-height:40px;
@@ -909,6 +1015,12 @@ header{
 /* header：布局方式=grid；网格列分配=var(--workbench-left-w,192px) minmax(390px,1fr) auto；交叉轴对齐=center；最小宽度=0。 */
 /* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 工作流导航：header。
+ * 网格轨道控制子项的可用空间；列配置 var(--workbench-left-w,192px) minmax(390px,1fr) auto；未指定的轨道按网格自动布局规则计算。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 依赖令牌 --workbench-left-w；令牌取自当前元素及祖先的级联结果。
+ */
 header{
   display:grid;
   /* 主题令牌：网格列分配使用 --workbench-left-w，修改对应令牌会影响此处取值。 */
@@ -925,6 +1037,11 @@ header{
 /* header .stepbar：最小宽度=0；高度=100%；内边距=0 16px；主轴对齐=center。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/*
+ * 工作流导航：header .stepbar。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ */
 header .stepbar{
   min-width:0;
   height:100%;
@@ -969,6 +1086,12 @@ header .toolbar::-webkit-scrollbar{
 /* .canvas-sim-dock .simbar：定位方式=relative；几何变换=none；最大宽度=none；宽度=100%。 */
 /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/*
+ * 画布及拓扑元素：.canvas-sim-dock .simbar。
+ * 弹性主轴为 row；主轴分配 normal、交叉轴对齐 center 共同约束子项位置。
+ * 相对定位保留原布局位置，同时为绝对定位后代提供定位参照。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ */
 .canvas-sim-dock .simbar{
   position:relative;
   inset:auto;
@@ -986,6 +1109,10 @@ header .toolbar::-webkit-scrollbar{
   box-shadow:0 8px 20px rgba(18,36,58,0.07);
 }
 /* .canvas-sim-dock .simbar-title：弹性空间分配=0 0 132px；最小宽度=132px；高度=100%；主轴对齐=center。 */
+/*
+ * 画布及拓扑元素：.canvas-sim-dock .simbar-title。
+ * 尺寸约束 height=100%，min-width=132px；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .canvas-sim-dock .simbar-title{
   flex:0 0 132px;
   min-width:132px;
@@ -996,6 +1123,10 @@ header .toolbar::-webkit-scrollbar{
 }
 /* .canvas-sim-dock .simbar-params：弹性空间分配=1 1 auto；最小宽度=0；高度=100%；主轴对齐=center。 */
 /* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/*
+ * 画布及拓扑元素：.canvas-sim-dock .simbar-params。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .canvas-sim-dock .simbar-params{
   flex:1 1 auto;
   min-width:0;
@@ -1005,6 +1136,10 @@ header .toolbar::-webkit-scrollbar{
 }
 /* .canvas-sim-dock .sim-field：最小高度=0；高度=100%；交叉轴对齐=center；内边距=0 14px。 */
 /* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
+/*
+ * 画布及拓扑元素：.canvas-sim-dock .sim-field。
+ * 将自动最小尺寸放宽至零，使网格或弹性子项能够缩小，避免内容固有尺寸撑开相邻面板。
+ */
 .canvas-sim-dock .sim-field{
   min-height:0;
   height:100%;
@@ -1023,6 +1158,10 @@ header .toolbar::-webkit-scrollbar{
   white-space:nowrap;
 }
 /* .canvas-sim-dock .simbar-rt：弹性空间分配=0 0 132px；高度=100%；主轴对齐=center；内边距=0 14px。 */
+/*
+ * 画布及拓扑元素：.canvas-sim-dock .simbar-rt。
+ * 尺寸约束 height=100%；实际盒尺寸还受 box-sizing、内边距和边框影响。
+ */
 .canvas-sim-dock .simbar-rt{
   flex:0 0 132px;
   height:100%;
@@ -1113,6 +1252,10 @@ header .toolbar::-webkit-scrollbar{
     grid-row:1;
   }
     /* header .stepbar：网格列范围=2；网格行范围=1。 */
+  /*
+   * 工作流导航：header .stepbar。
+   * 生效条件：@media (max-width:1080px)。
+   */
   header .stepbar{
     grid-column:2;
     grid-row:1;
@@ -1189,6 +1332,12 @@ header .stepbar{
 /* header .toolbar：定位方式=relative；叠放顺序=2；最大宽度=100%；主轴对齐=flex-start。 */
 /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 /* 叠放层级设为 2；比较范围受所在层叠上下文限制。 */
+/*
+ * 工作流导航：header .toolbar。
+ * 相对定位保留原布局位置，同时为绝对定位后代提供定位参照。
+ * 溢出处理 auto 允许在受限尺寸内滚动；内容增加时由当前容器承接滚动。
+ * 层级 2 仅在所在层叠上下文内比较，不能单独跨越祖先层叠上下文。
+ */
 header .toolbar{
   position:relative;
   z-index:2;
@@ -1201,6 +1350,11 @@ header .toolbar{
 /* header .toolbar .tbtn：弹性空间分配=0 0 auto；最小宽度=88px；最大宽度=158px；溢出处理=hidden。 */
 /* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 /* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
+/*
+ * 工作流导航：header .toolbar .tbtn。
+ * 溢出处理 hidden 会裁剪边界外内容；浮层、阴影和焦点轮廓也可能受到裁剪。
+ * 省略号需要与受限宽度和溢出裁剪配合；单独设置 text-overflow 不会截断文本。
+ */
 header .toolbar .tbtn{
   flex:0 0 auto;
   min-width:88px;
@@ -1231,6 +1385,10 @@ header .toolbar .tbtn-disabled{
     grid-row:1;
   }
     /* header .stepbar：网格列范围=2；网格行范围=1；高度=100%；主轴对齐=center。 */
+  /*
+   * 工作流导航：header .stepbar。
+   * 生效条件：@media (max-width:1680px)。
+   */
   header .stepbar{
     grid-column:2;
     grid-row:1;
@@ -1240,6 +1398,10 @@ header .toolbar .tbtn-disabled{
     justify-content:center;
   }
     /* header .toolbar：网格列范围=2；网格行范围=2；高度=100%；背景=rgba(255,255,255,0.72)。 */
+  /*
+   * 工作流导航：header .toolbar。
+   * 生效条件：@media (max-width:1680px)。
+   */
   header .toolbar{
     grid-column:2;
     grid-row:2;
@@ -1275,6 +1437,10 @@ header .toolbar .tbtn-disabled{
     grid-row:1;
   }
     /* header .stepbar：网格列范围=1 / 3；网格行范围=2。 */
+  /*
+   * 工作流导航：header .stepbar。
+   * 生效条件：@media (max-width:1120px)。
+   */
   header .stepbar{
     grid-column:1 / 3;
     grid-row:2;
@@ -1282,6 +1448,10 @@ header .toolbar .tbtn-disabled{
     border-top:1px solid #d7e2ee;
   }
     /* header .toolbar：网格列范围=1 / 3；网格行范围=3。 */
+  /*
+   * 工作流导航：header .toolbar。
+   * 生效条件：@media (max-width:1120px)。
+   */
   header .toolbar{
     grid-column:1 / 3;
     grid-row:3;

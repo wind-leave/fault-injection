@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest",
     "audit:ui": "node tools/ui_quality_audit.mjs",
+    "audit:comments": "node tools/comment_coverage.mjs --minimum=40",
     "convert:display-console": "node tools/convert_display_console_config.mjs"
   },
   "dependencies": {

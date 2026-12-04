@@ -13,6 +13,11 @@ DEFAULT_RULES = {
 # 返回路径：''。
 # 返回路径：str(value).strip()。
 # 分支条件：value is None；满足时执行对应分支。
+# Normalize a text field and fall back when no nonempty value remains.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: ''.
+# Return case: str(value).strip().
+# Early exit when value is None: ''.
 def _text(value):
     if value is None:
         return ""
@@ -26,6 +31,11 @@ class PracticeActionRuleEngine:
     # 参数 simulation_session：仿真会话。
     # 参数 rules：rules；默认 None。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate init.
+    # Input simulation_session: Simulation session supplied by the caller.
+    # Input rules: Rules supplied by the caller. Defaults to None.
+    # Updates member state: self.simulation_session, self.rules.
+    # Delegates to self._merge_rules.
     def __init__(self, simulation_session, rules=None):
         # 实例状态 self.simulation_session：仿真会话。
         # 初始化值：simulation_session。
@@ -39,6 +49,11 @@ class PracticeActionRuleEngine:
     # 返回路径：merged。
     # 分支条件：isinstance(rules, dict)；满足时执行对应分支。
     # 分支条件：isinstance(rule, dict)；满足时执行对应分支。
+    # Coordinate merge rules.
+    # Input rules: Rules supplied by the caller.
+    # Return case: the merged value.
+    # Updates member state: merged.
+    # Delegates to DEFAULT_RULES.items, rules.items, merged.setdefault.
     def _merge_rules(self, rules):
         merged = {key: dict(value) for key, value in DEFAULT_RULES.items()}
         if isinstance(rules, dict):
@@ -51,6 +66,12 @@ class PracticeActionRuleEngine:
     # 参数 action：动作。
     # 返回字段：safetyPrerequisiteSatisfied（safetyPrerequisiteSatisfied）、safetyViolation（safetyViolation）。
     # 返回路径：None。
+    # Evaluate .
+    # Input action: Incoming practice action or normalized action record.
+    # Return case: a dictionary with safetyPrerequisiteSatisfied, safetyViolation.
+    # Return case: None.
+    # Delegates to _text, action.get, self.rules.get.
+    # Delegates to rule.get, safety_state.get.
     def evaluate(self, action):
         action_type = _text(action.get("actionType"))
         rule = self.rules.get(action_type, {})

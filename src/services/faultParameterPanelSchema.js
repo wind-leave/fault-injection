@@ -80,6 +80,10 @@ const FAULT_PARAMETER_CHOICES = {
  * 返回路径：String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"', '&quot;') .re。
  */
 function escapeHtml(value = '') {
+  /**
+   * Coordinate escape html.
+   * Return case: String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAl.
+   */
   return String(value)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -94,6 +98,10 @@ function escapeHtml(value = '') {
  * 返回路径：FAULT_PARAMETER_LABELS[key] || key。
  */
 export function getFaultParameterLabel(key) {
+  /**
+   * Resolve fault parameter label.
+   * Return case: FAULT_PARAMETER_LABELS[key] || key.
+   */
   return FAULT_PARAMETER_LABELS[key] || key;
 }
 
@@ -103,6 +111,10 @@ export function getFaultParameterLabel(key) {
  * 返回路径：FAULT_PARAMETER_CHOICES[key] || []。
  */
 export function getFaultParameterChoices(key) {
+  /**
+   * Resolve fault parameter choices.
+   * Return case: FAULT_PARAMETER_CHOICES[key] || [].
+   */
   return FAULT_PARAMETER_CHOICES[key] || [];
 }
 
@@ -113,6 +125,11 @@ export function getFaultParameterChoices(key) {
  * 返回路径：match?.label || String(value ?? '')。
  */
 export function getFaultParameterChoiceLabel(key, value) {
+  /**
+   * Resolve fault parameter choice label.
+   * Return case: match?.label || String(value ?? '').
+   * Delegates to getFaultParameterChoices.
+   */
   const match = getFaultParameterChoices(key).find((option) => String(option.value) === String(value));
   return match?.label || String(value ?? '');
 }
@@ -127,6 +144,12 @@ export function getFaultParameterChoiceLabel(key, value) {
  * 分支条件：choices.length；满足时进入对应处理路径。
  */
 export function renderFaultParameterControl(key, value, dataAttributeName = 'data-fault-param') {
+  /**
+   * Render fault parameter control.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to escapeHtml, getFaultParameterChoices, choices.some.
+   * Delegates to getFaultParameterChoiceLabel, choices.map, getFaultParameterLabel.
+   */
   const attrName = String(dataAttributeName || 'data-fault-param');
   const attrValue = escapeHtml(key);
   const choices = getFaultParameterChoices(key);
@@ -165,6 +188,13 @@ export function renderFaultParameterControl(key, value, dataAttributeName = 'dat
  * 分支条件：!entries.length；满足时进入对应处理路径。
  */
 export function renderFaultParameterRows(parameters = {}, options = {}) {
+  /**
+   * Render fault parameter rows.
+   * Return case: the empty html value.
+   * Return case: entries.map(([key, value]) => ` <label class="${escapeHtml(rowClassName)}"> <span>${escapeHtml(getFa.
+   * Early exit when !entries.length: the empty html value.
+   * Delegates to entries.map.
+   */
   const dataAttributeName = options.dataAttributeName || 'data-fault-param';
   const rowClassName = options.rowClassName || 'target-fault-param-row';
   const emptyHtml = options.emptyHtml || '<div class="target-fault-param-empty">No parameters</div>';
@@ -188,8 +218,19 @@ export function renderFaultParameterRows(parameters = {}, options = {}) {
  * 返回路径：draft。
  */
 export function readFaultParameterValuesFromPanel(host, dataAttributeName = 'data-fault-param') {
+  /**
+   * Read fault parameter values from panel.
+   * Return case: the draft value.
+   * Delegates to host.querySelectorAll.
+   */
   const draft = {};
   host?.querySelectorAll?.(`[${dataAttributeName}]`)?.forEach((input) => {
+    /**
+     * Callback within readFaultParameterValuesFromPanel for the enclosing operation.
+     * @param input Input supplied by the caller.
+     * Updates member state: draft[].
+     * Delegates to input.getAttribute.
+     */
     const key = input.getAttribute(dataAttributeName);
     if (key) {
       draft[key] = input.value;

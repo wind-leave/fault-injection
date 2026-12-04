@@ -32,6 +32,13 @@ STEP_DECISION_MAX_SCORE = 30
 # 返回路径：value。
 # 分支条件：isinstance(value, dict)；满足时执行对应分支。
 # 分支条件：isinstance(value, list)；满足时执行对应分支。
+# Copy nested dictionaries and lists without sharing their mutable containers.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the collection built from the matching entries.
+# Return case: the value value.
+# Early exit when isinstance(value, dict): the collection built from the matching entries.
+# Early exit when isinstance(value, list): the collection built from the matching entries.
+# Delegates to _clone, value.items.
 def _clone(value):
     if isinstance(value, dict):
         return {key: _clone(item) for key, item in value.items()}
@@ -47,6 +54,16 @@ def _clone(value):
 # 返回路径：result。
 # 分支条件：isinstance(value, list)；满足时执行对应分支。
 # 分支条件：not isinstance(value, dict)；满足时执行对应分支。
+# Coordinate without redundant step fields.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the collection built from the matching entries.
+# Return case: the value value.
+# Return case: the result value.
+# Updates member state: result.
+# Early exit when isinstance(value, list): the collection built from the matching entries.
+# Early exit when not isinstance(value, dict): the value value.
+# Delegates to _without_redundant_step_fields, value.items, result.get.
+# Delegates to result.pop.
 def _without_redundant_step_fields(value):
     """Remove report-only duplicates without changing the internal scoring data."""
     if isinstance(value, list):
@@ -76,6 +93,12 @@ def _without_redundant_step_fields(value):
 # 返回路径：_clone(path)。
 # 返回路径：{key: _clone(value) for key, value in path.items() if key not in {'candidateFaultSets', 'knowledgeGraph', 'pathGeneration', 'source', 'isCustomized'}}。
 # 分支条件：not isinstance(path, dict)；满足时执行对应分支。
+# Coordinate compact initial optimal path.
+# Input path: Path supplied by the caller.
+# Return case: the result of _clone.
+# Return case: the collection built from the matching entries.
+# Early exit when not isinstance(path, dict): the result of _clone.
+# Delegates to _clone, path.items.
 def _compact_initial_optimal_path(path):
     """Keep the authored path while omitting diagnostic implementation data."""
     if not isinstance(path, dict):
@@ -96,6 +119,9 @@ def _compact_initial_optimal_path(path):
 # arr（_arr）。
 # 参数 value：值。
 # 返回路径：value if isinstance(value, list) else []。
+# Accept list-shaped data and treat other input shapes as an empty collection.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the value value or an empty list.
 def _arr(value):
     return value if isinstance(value, list) else []
 
@@ -106,6 +132,12 @@ def _arr(value):
 # 返回路径：fallback。
 # 返回路径：result or fallback。
 # 分支条件：value is None；满足时执行对应分支。
+# Normalize a text field and fall back when no nonempty value remains.
+# Input value: Input value to normalize, inspect or transform.
+# Input fallback: Value returned when the preferred input is unavailable. Defaults to ''.
+# Return case: the fallback value.
+# Return case: result or fallback.
+# Early exit when value is None: the fallback value.
 def _text(value, fallback=""):
     if value is None:
         return fallback
@@ -116,6 +148,9 @@ def _text(value, fallback=""):
 # 评分（_score）。
 # 参数 value：值。
 # 返回路径：round(float(value or 0), 3)。
+# Coordinate score.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the result of round.
 def _score(value):
     return round(float(value or 0), 3)
 
@@ -123,6 +158,11 @@ def _score(value):
 # 评分details（_score_details）。
 # 参数 score_breakdown：评分breakdown。
 # 返回路径：details。
+# Coordinate score details.
+# Input score_breakdown: Score breakdown supplied by the caller.
+# Return case: the details value.
+# Updates member state: details.
+# Delegates to _score, details.append.
 def _score_details(score_breakdown):
     details = []
     for item, label, max_score in SCORE_ITEMS:
@@ -142,6 +182,10 @@ def _score_details(score_breakdown):
 # 返回字段：level（级别）、label（标签）、score（评分）、reason（reason）。
 # 分支条件：result.get('matched')；满足时执行对应分支。
 # 分支条件：level == 'unsafe'；满足时执行对应分支。
+# Coordinate student rating.
+# Input match_result: Match result supplied by the caller.
+# Return case: a dictionary with level, label, score, reason.
+# Delegates to result.get, RATING_LABELS.get, _score.
 def _student_rating(match_result):
     result = match_result if isinstance(match_result, dict) else {}
     level = result.get("matchQuality") or "unmatched"
@@ -163,6 +207,12 @@ def _student_rating(match_result):
 # 参数 reference：reference。
 # 返回路径：combinations。
 # 分支条件：not fault_ids or identity in seen；满足时执行对应分支。
+# Coordinate normalized candidate combinations.
+# Input reference: Reference supplied by the caller.
+# Return case: the combinations value.
+# Updates member state: seen, combinations.
+# Delegates to _arr, source.get, _text.
+# Delegates to seen.add, combinations.append.
 def _normalized_candidate_combinations(reference):
     combinations = []
     seen = set()
@@ -181,6 +231,11 @@ def _normalized_candidate_combinations(reference):
 # 参数 reference_before：referencebefore。
 # 参数 reference_after：referenceafter。
 # 返回字段：candidateFaultCombinationsBefore（candidate故障CombinationsBefore）、candidateFaultCombinationsAfter（candidate故障CombinationsAfter）、candidateCountBefore（candidate数量Before）、candidateCountAfter（candidate数量After）、removedCandidateCombinations（removedCandidateCombinations）、addedCandidateCombinations（addedCandidateCombinations）。
+# Coordinate candidate change.
+# Input reference_before: Reference before supplied by the caller.
+# Input reference_after: Reference after supplied by the caller.
+# Return case: a dictionary with candidateFaultCombinationsBefore, candidateFaultCombinationsAfter, candidateCountBefore, candidateCountAfter, removedCandidateCombinations, addedCandidateCombinations.
+# Delegates to _normalized_candidate_combinations.
 def _candidate_change(reference_before, reference_after):
     before = _normalized_candidate_combinations(reference_before)
     after = _normalized_candidate_combinations(reference_after)
@@ -201,6 +256,12 @@ def _candidate_change(reference_before, reference_after):
 # 返回路径：0.0。
 # 返回路径：{'optimal': 1.0, 'acceptable': 0.7, 'lowValue': 0.4}.get(action.get('recommendationTier'), 0.0)。
 # 分支条件：not isinstance(action, dict)；满足时执行对应分支。
+# Coordinate tier score.
+# Input action: Incoming practice action or normalized action record.
+# Return case: 0.0.
+# Return case: {'optimal': 1.0, 'acceptable': 0.7, 'lowValue': 0.4}.get(action.get('recommendationTier'), 0.0).
+# Early exit when not isinstance(action, dict): 0.0.
+# Delegates to action.get.
 def _tier_score(action):
     if not isinstance(action, dict):
         return 0.0
@@ -217,6 +278,14 @@ def _tier_score(action):
 # 参数 recommendations：recommendations。
 # 参数 candidate_change：candidatechange。
 # 返回字段：expectedInformationGain（预期Information增益）、bestAvailableInformationGain（best可用性Information增益）、candidateReductionCount（candidateReduction数量）、candidateReductionRatio（candidateReduction比例）、candidateSupportRatio（candidateSupport比例）。
+# Coordinate step information gain.
+# Input student_action: Student action supplied by the caller.
+# Input match_result: Match result supplied by the caller.
+# Input recommendations: Recommendations supplied by the caller.
+# Input candidate_change: Candidate change supplied by the caller.
+# Return case: a dictionary with expectedInformationGain, bestAvailableInformationGain, candidateReductionCount, candidateReductionRatio, candidateSupportRatio.
+# Delegates to action.get, _score, student_action.get.
+# Delegates to matched_action.get.
 def _step_information_gain(student_action, match_result, recommendations, candidate_change):
     matched_action = (match_result or {}).get("matchedAction")
     matched_action = matched_action if isinstance(matched_action, dict) else {}
@@ -250,6 +319,15 @@ def _step_information_gain(student_action, match_result, recommendations, candid
 # 返回路径：reasons。
 # 分支条件：match_quality == 'unsafe'；满足时执行对应分支。
 # 分支条件：not result.get('matched')；满足时执行对应分支。
+# Coordinate step deduction reasons.
+# Input student_action: Student action supplied by the caller.
+# Input match_result: Match result supplied by the caller.
+# Input reference_before: Reference before supplied by the caller.
+# Input information_gain: Information gain supplied by the caller.
+# Return case: the reasons value.
+# Delegates to student_action.get, result.get, add.
+# Delegates to _text, item.get, _arr.
+# Delegates to _score, matched_action.get.
 def _step_deduction_reasons(student_action, match_result, reference_before, information_gain):
     result = match_result if isinstance(match_result, dict) else {}
     action_type = student_action.get("actionType") or ""
@@ -263,6 +341,14 @@ def _step_deduction_reasons(student_action, match_result, reference_before, info
     # 参数 suggestion：suggestion。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：any((item['code'] == code for item in reasons))；满足时执行对应分支。
+    # Coordinate add.
+    # Input code: Code supplied by the caller.
+    # Input reason: Reason supplied by the caller.
+    # Input suggestion: Suggestion supplied by the caller.
+    # Return case: None.
+    # Updates member state: reasons.
+    # Early exit when any((item['code'] == code for item in reasons)): None.
+    # Delegates to reasons.append.
     def add(code, reason, suggestion):
         if any(item["code"] == code for item in reasons):
             return
@@ -318,6 +404,14 @@ def _step_deduction_reasons(student_action, match_result, reference_before, info
 # 参数 actual_steps：实际步数。
 # 参数 dynamic_reference_history：dynamicreference历史。
 # 返回路径：result。
+# Coordinate step evaluations.
+# Input actual_steps: Actual steps supplied by the caller.
+# Input dynamic_reference_history: Dynamic reference history supplied by the caller.
+# Return case: the result value.
+# Updates member state: result.
+# Delegates to step.get, _arr, entry.get.
+# Delegates to reference_before.get, _clone, actual_by_operation.get.
+# Delegates to _candidate_change, _step_information_gain, match_result.get.
 def _step_evaluations(actual_steps, dynamic_reference_history):
     actual_by_operation = {
         step.get("operationId"): step
@@ -368,6 +462,13 @@ def _step_evaluations(actual_steps, dynamic_reference_history):
 # 键节点报告（_key_node_report）。
 # 参数 path_evaluation：路径evaluation。
 # 返回字段：score（评分）、maxScore（最大值评分）、coveredNodeIds（covered节点标识集合）、missedNodeIds（missed节点标识集合）、nodes（节点集合）。
+# Coordinate key node report.
+# Input path_evaluation: Diagnostic path metrics computed before final scoring.
+# Return case: a dictionary with score, maxScore, coveredNodeIds, missedNodeIds, nodes.
+# Updates member state: item[], nodes.
+# Delegates to evaluation.get, _arr, coverage.get.
+# Delegates to _clone, item.get, nodes.append.
+# Delegates to _score.
 def _key_node_report(path_evaluation):
     evaluation = path_evaluation if isinstance(path_evaluation, dict) else {}
     coverage = evaluation.get("keyNodeCoverage") if isinstance(evaluation.get("keyNodeCoverage"), dict) else {}
@@ -393,6 +494,13 @@ def _key_node_report(path_evaluation):
 # 返回路径：descriptions。
 # 分支条件：not isinstance(node, dict)；满足时执行对应分支。
 # 分支条件：node_type == 'measurePoint'；满足时执行对应分支。
+# Coordinate missed key node descriptions.
+# Input path_evaluation: Diagnostic path metrics computed before final scoring.
+# Return case: the descriptions value.
+# Updates member state: descriptions.
+# Delegates to evaluation.get, _arr, coverage.get.
+# Delegates to _text, node.get, nodes_by_id.get.
+# Delegates to descriptions.append, target.get.
 def _missed_key_node_descriptions(path_evaluation):
     evaluation = path_evaluation if isinstance(path_evaluation, dict) else {}
     coverage = evaluation.get("keyNodeCoverage") if isinstance(evaluation.get("keyNodeCoverage"), dict) else {}
@@ -440,6 +548,18 @@ def _missed_key_node_descriptions(path_evaluation):
 # 返回路径：(f'部分步骤未采用当时更有价值的诊断动作，未匹配推荐步骤数：{unmatched}', '每一步先选择优先级和信息增益更高的系统推荐动作。')。
 # 分支条件：item == 'faultLocalization'；满足时执行对应分支。
 # 分支条件：item == 'diagnosticTreePath'；满足时执行对应分支。
+# Coordinate deduction reason.
+# Input item: Item supplied by the caller.
+# Input correct: Whether the final submitted target set exactly matches the expected set.
+# Input path_evaluation: Diagnostic path metrics computed before final scoring.
+# Input elapsed_seconds: Server-measured wall-clock seconds elapsed since the practice session began.
+# Input scoring_rules: Optional scoring overrides; missing settings use the platform defaults.
+# Return case: a tuple containing '学生最终定位目标集合与正确组件、连线集合不一致', '结合测点证据重新核对漏报及多报的组件或连线。'.
+# Return case: a tuple containing the reason value, '优先覆盖关键测点和维修目标，减少无效或重复更换。'.
+# Return case: a tuple containing f'部分步骤未采用当时更有价值的诊断动作，未匹配推荐步骤数：{unmatched}', '每一步先选择优先级和信息增益更高的系统推荐动作。'.
+# Return case: a tuple containing f'实践用时 {round(float(elapsed_seconds), 3)} 秒，超过效率满分阈值 {round(limit, 3)} 秒', '在保证证据充分的前提下减少停顿和重复操作。'.
+# Early exit when item == 'faultLocalization': a tuple containing '学生最终定位目标集合与正确组件、连线集合不一致', '结合测点证据重新核对漏报及多报的组件或连线。'.
+# Delegates to _missed_key_node_descriptions, evaluation.get.
 def _deduction_reason(item, correct, path_evaluation, elapsed_seconds, scoring_rules):
     evaluation = path_evaluation if isinstance(path_evaluation, dict) else {}
     if item == "faultLocalization":
@@ -470,6 +590,15 @@ def _deduction_reason(item, correct, path_evaluation, elapsed_seconds, scoring_r
 # 参数 scoring_rules：评分rules。
 # 返回路径：deductions。
 # 分支条件：detail['deductedPoints'] <= 0；满足时执行对应分支。
+# Coordinate deduction analysis.
+# Input score_details: Score details supplied by the caller.
+# Input correct: Whether the final submitted target set exactly matches the expected set.
+# Input path_evaluation: Diagnostic path metrics computed before final scoring.
+# Input elapsed_seconds: Server-measured wall-clock seconds elapsed since the practice session began.
+# Input scoring_rules: Optional scoring overrides; missing settings use the platform defaults.
+# Return case: the deductions value.
+# Updates member state: deductions.
+# Delegates to _deduction_reason, deductions.append.
 def _deduction_analysis(score_details, correct, path_evaluation, elapsed_seconds, scoring_rules):
     deductions = []
     for detail in score_details:
@@ -514,6 +643,30 @@ def _deduction_analysis(score_details, correct, path_evaluation, elapsed_seconds
 # 返回路径：_without_redundant_step_fields(report)。
 # 分支条件：suggestion not in suggestions；满足时执行对应分支。
 # 分支条件：not suggestions；满足时执行对应分支。
+# Build practice evaluation report.
+# Input score: Score supplied by the caller.
+# Input grade: Grade supplied by the caller.
+# Input score_breakdown: Score breakdown supplied by the caller.
+# Input correct: Whether the final submitted target set exactly matches the expected set.
+# Input expected_target_ids: Stable identifiers for expected target.
+# Input final_target_ids: Stable identifiers for final target.
+# Input set_accuracy: Set accuracy supplied by the caller.
+# Input precision: Precision supplied by the caller.
+# Input recall: Recall supplied by the caller.
+# Input matched_target_ids: Stable identifiers for matched target.
+# Input missed_target_ids: Stable identifiers for missed target.
+# Input extra_target_ids: Stable identifiers for extra target.
+# Input initial_optimal_path: Initial optimal path supplied by the caller.
+# Input actual_steps: Actual steps supplied by the caller.
+# Input dynamic_reference_history: Dynamic reference history supplied by the caller.
+# Input path_evaluation: Diagnostic path metrics computed before final scoring.
+# Input elapsed_seconds: Server-measured wall-clock seconds elapsed since the practice session began.
+# Input scoring_rules: Optional scoring overrides; missing settings use the platform defaults.
+# Return case: the result of _without_redundant_step_fields.
+# Updates member state: suggestions.
+# Delegates to _score_details, _deduction_analysis, suggestions.append.
+# Delegates to _score, _clone, _arr.
+# Delegates to _compact_initial_optimal_path, _step_evaluations, _key_node_report.
 def build_practice_evaluation_report(
     *,
     score,

@@ -18,6 +18,10 @@ import {
  * 返回路径：JSON.parse(JSON.stringify(value ?? null))。
  */
 function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value ?? null));
 }
 
@@ -27,6 +31,11 @@ function clone(value) {
  * 返回路径：Array.isArray(value) ? clone(value) : []。
  */
 function arrayOrEmpty(value) {
+  /**
+   * Coordinate array or empty.
+   * Return case: the result of clone or an empty array.
+   * Delegates to clone.
+   */
   return Array.isArray(value) ? clone(value) : [];
 }
 
@@ -37,6 +46,11 @@ function arrayOrEmpty(value) {
  * 返回路径：typeof value === 'string' && value.trim() ? value.trim() : fallback。
  */
 function text(value, fallback = '') {
+  /**
+   * Coordinate text.
+   * Return case: the result of value.trim or the fallback value.
+   * Delegates to value.trim.
+   */
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
@@ -46,6 +60,11 @@ function text(value, fallback = '') {
  * 返回路径：value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {}。
  */
 function objectOrEmpty(value) {
+  /**
+   * Coordinate object or empty.
+   * Return case: the result of clone or an object with .
+   * Delegates to clone.
+   */
   return value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {};
 }
 
@@ -54,6 +73,10 @@ function objectOrEmpty(value) {
  * 返回路径：window.__GZ_STATE__ ?? null。
  */
 function runtimeState() {
+  /**
+   * Coordinate runtime state.
+   * Return case: window.__GZ_STATE__ ?? null.
+   */
   return window.__GZ_STATE__ ?? null;
 }
 
@@ -64,6 +87,10 @@ function runtimeState() {
  * 返回路径：normalized || fallback。
  */
 function slug(value, fallback = 'item') {
+  /**
+   * Coordinate slug.
+   * Return case: normalized || fallback.
+   */
   const normalized = String(value ?? '')
     .trim()
     .toLowerCase()
@@ -79,6 +106,11 @@ function slug(value, fallback = 'item') {
  * 返回路径：id。
  */
 function nextUniqueId(prefix, existingIds) {
+  /**
+   * Coordinate next unique id.
+   * Return case: the id value.
+   * Delegates to existingIds.has.
+   */
   let index = 1;
   let id = `${prefix}-${index}`;
   while (existingIds.has(id)) {
@@ -94,6 +126,11 @@ function nextUniqueId(prefix, existingIds) {
  * 返回路径：arrayOrEmpty(state?.modelNodes?.length ? state.modelNodes : state?.nodes)。
  */
 function currentNodes(state) {
+  /**
+   * Coordinate current nodes.
+   * Return case: the result of arrayOrEmpty.
+   * Delegates to arrayOrEmpty.
+   */
   return arrayOrEmpty(state?.modelNodes?.length ? state.modelNodes : state?.nodes);
 }
 
@@ -103,6 +140,11 @@ function currentNodes(state) {
  * 返回路径：arrayOrEmpty(state?.modelEdges?.length ? state.modelEdges : state?.edges)。
  */
 function currentEdges(state) {
+  /**
+   * Coordinate current edges.
+   * Return case: the result of arrayOrEmpty.
+   * Delegates to arrayOrEmpty.
+   */
   return arrayOrEmpty(state?.modelEdges?.length ? state.modelEdges : state?.edges);
 }
 
@@ -112,6 +154,12 @@ function currentEdges(state) {
  * 返回字段：systemModel（系统模型）、faultTypeCatalog（故障类型目录）、faultCapabilityMap（故障Capability映射）、faultInstances（故障Instances）。
  */
 function ensureAuthoringPackage(state) {
+  /**
+   * Ensure authoring package.
+   * Return case: an object with systemModel, faultTypeCatalog, faultCapabilityMap, faultInstances; spread fields preserve the supplied base record.
+   * Delegates to normalizeAuthoringPackage, currentNodes, currentEdges.
+   * Delegates to arrayOrEmpty.
+   */
   const base = normalizeAuthoringPackage(state?.activeModelPackage ?? {
     modelInfo: {
       modelId: 'runtime-authored-model',
@@ -140,6 +188,13 @@ function ensureAuthoringPackage(state) {
  * 成员写入：state.activeModelPackage、state.modelNodes、state.modelEdges、state.nodes、state.edges、state.faultInstances、state.sysLoaded、state.systemSaved、state.workspaceSource、state.faultLibrary；调用时需考虑这些状态变更。
  */
 function commitPackage(state, modelPackage) {
+  /**
+   * Commit package.
+   * Updates member state: state.activeModelPackage, state.modelNodes, state.modelEdges.
+   * Updates member state: state.nodes, state.edges, state.faultInstances.
+   * Updates member state: state.sysLoaded, state.systemSaved, state.workspaceSource.
+   * Delegates to clone, arrayOrEmpty.
+   */
   state.activeModelPackage = clone(modelPackage);
   state.modelNodes = arrayOrEmpty(modelPackage.systemModel?.nodes);
   state.modelEdges = arrayOrEmpty(modelPackage.systemModel?.edges);
@@ -160,6 +215,11 @@ function commitPackage(state, modelPackage) {
  * 分支条件：selectedNodeId；满足时进入对应处理路径。
  */
 function refreshRuntime(selectedNodeId = '') {
+  /**
+   * Refresh runtime.
+   * Delegates to window.renderModelNodes, window.renderEdges, window.selectNode.
+   * Delegates to window.updateUI.
+   */
   window.renderModelNodes?.();
   window.renderEdges?.();
   if (selectedNodeId) {
@@ -175,6 +235,11 @@ function refreshRuntime(selectedNodeId = '') {
  * 返回字段：signalId（信号标识）、name（名称）。
  */
 function firstOutputSignal(parsedInterface, templateId) {
+  /**
+   * Coordinate first output signal.
+   * Return case: an object with signalId, name.
+   * Delegates to arrayOrEmpty, text.
+   */
   const output = arrayOrEmpty(parsedInterface?.outputs)[0];
   return {
     signalId: output?.signalId || `${text(parsedInterface?.moduleName, templateId)}.${text(output?.name, 'output')}`,
@@ -188,6 +253,11 @@ function firstOutputSignal(parsedInterface, templateId) {
  * 返回字段：fileName（文件名称）、moduleName（module名称）、description（说明）、entryFunction（条目Function）、inputs（输入集合）、outputs（输出集合）、middleVars（middleVars）、rawSource（原始源）。
  */
 function buildDefaultParsedInterface(form = {}) {
+  /**
+   * Build default parsed interface.
+   * Return case: an object with fileName, moduleName, description, entryFunction, inputs, outputs, middleVars, rawSource.
+   * Delegates to slug, text.
+   */
   const moduleName = slug(form.displayName, 'custom_component').replace(/-/g, '_');
   return {
     fileName: `${moduleName}.py`,
@@ -207,6 +277,11 @@ function buildDefaultParsedInterface(form = {}) {
  * 返回字段：targetKind（目标类别）、targetId（目标标识）、targetName（目标名称）、faultSlots（故障Slots）。
  */
 function makeCapabilityEntry(node) {
+  /**
+   * Coordinate make capability entry.
+   * Return case: an object with targetKind, targetId, targetName, faultSlots.
+   * Delegates to arrayOrEmpty.
+   */
   return {
     targetKind: 'node',
     targetId: node.id,
@@ -231,6 +306,15 @@ export function addAuthoredComponentToRuntime({
   x,
   y
 } = {}) {
+  /**
+   * Add authored component to runtime.
+   * Return case: an object with ok, error.
+   * Return case: an object with ok, node, template, package.
+   * Early exit when !state: an object with ok, error.
+   * Delegates to runtimeState, clone, buildDefaultParsedInterface.
+   * Delegates to slug, firstOutputSignal, addFaultSlotToComponentTemplate.
+   * Delegates to createComponentTemplateFromPython, text, currentNodes.
+   */
   const state = runtimeState();
   if (!state) {
     return { ok: false, error: 'missing-runtime-state' };
@@ -303,6 +387,16 @@ export function addAuthoredComponentToRuntime({
  * 后续分支条件：runtimeBehavior === 'tamper'；按函数中的先后顺序参与处理。
  */
 function defaultParameterSchema(runtimeBehavior, defaults = {}) {
+  /**
+   * Coordinate default parameter schema.
+   * Return case: an object with rate, start, duration.
+   * Return case: an object with amplitude, start, duration.
+   * Return case: an object with probability, start, duration.
+   * Return case: an object with lock_value, start, duration.
+   * Early exit when runtimeBehavior === 'drift': an object with rate, start, duration.
+   * Early exit when runtimeBehavior === 'noise': an object with amplitude, start, duration.
+   * Early exit when runtimeBehavior === 'intermittent': an object with probability, start, duration.
+   */
   const start = { type: 'number', default: Number(defaults.start ?? 0) };
   const duration = { type: 'number', default: defaults.duration ?? '' };
   if (runtimeBehavior === 'drift') {
@@ -330,6 +424,12 @@ function defaultParameterSchema(runtimeBehavior, defaults = {}) {
  * 返回字段：faultCapabilityMap（故障Capability映射）、systemModel（系统模型）。
  */
 function ensureCapabilityTarget(pkg, target) {
+  /**
+   * Ensure capability target.
+   * Return case: an object with faultCapabilityMap, systemModel; spread fields preserve the supplied base record.
+   * Delegates to arrayOrEmpty, capabilityMap.findIndex, capabilityMap.map.
+   * Delegates to targets.map.
+   */
   const targetKind = target.targetKind || 'node';
   const targetId = target.targetId;
   const slotId = target.slotId || 'default-fault-slot';
@@ -351,6 +451,15 @@ function ensureCapabilityTarget(pkg, target) {
       faultSlots: [slot]
     }]
     : capabilityMap.map((entry, index) => {
+      /**
+       * Callback for capabilityMap.map within ensureCapabilityTarget.
+       * @param entry Entry supplied by the caller.
+       * @param index Zero-based position in the current sequence.
+       * @returns the entry value.
+       * @returns an object with targetName, faultSlots; spread fields preserve the supplied base record.
+       * Early exit when index !== capabilityIndex: the entry value.
+       * Delegates to arrayOrEmpty, slots.some.
+       */
       if (index !== capabilityIndex) return entry;
       const slots = arrayOrEmpty(entry.faultSlots);
       return {
@@ -363,6 +472,14 @@ function ensureCapabilityTarget(pkg, target) {
   const section = targetKind === 'edge' ? 'edges' : 'nodes';
   const targets = arrayOrEmpty(pkg.systemModel?.[section]);
   const nextTargets = targets.map((item) => {
+    /**
+     * Callback for targets.map within ensureCapabilityTarget.
+     * @param item Item supplied by the caller.
+     * @returns the item value.
+     * @returns an object with faultSlots; spread fields preserve the supplied base record.
+     * Early exit when item.id !== targetId: the item value.
+     * Delegates to arrayOrEmpty, slots.some.
+     */
     if (item.id !== targetId) return item;
     const slots = arrayOrEmpty(item.faultSlots);
     return {
@@ -397,6 +514,16 @@ export function addAuthoredFaultToRuntime({
   runtimeBehavior = 'bias',
   parameters = {}
 } = {}) {
+  /**
+   * Add authored fault to runtime.
+   * Return case: an object with ok, error.
+   * Return case: an object with ok, faultType, package.
+   * Early exit when !state: an object with ok, error.
+   * Early exit when !target?.targetId || !target?.slotId: an object with ok, error.
+   * Delegates to runtimeState, slug, Date.now.
+   * Delegates to createFaultType, text, defaultParameterSchema.
+   * Delegates to ensureCapabilityTarget, ensureAuthoringPackage, objectOrEmpty.
+   */
   const state = runtimeState();
   if (!state) {
     return { ok: false, error: 'missing-runtime-state' };
@@ -444,6 +571,11 @@ export function addAuthoredFaultToRuntime({
  * 返回路径：arrayOrEmpty(state?.activeModelPackage?.faultCapabilityMap).find( (entry) => entry.targetKind === targetKind && entry.ta。
  */
 function findCapabilityEntry(state, targetKind, targetId) {
+  /**
+   * Find capability entry.
+   * Return case: arrayOrEmpty(state?.activeModelPackage?.faultCapabilityMap).find( (entry) => entry.targetKind === ta.
+   * Delegates to arrayOrEmpty.
+   */
   return arrayOrEmpty(state?.activeModelPackage?.faultCapabilityMap).find(
     (entry) => entry.targetKind === targetKind && entry.targetId === targetId
   ) ?? null;
@@ -459,6 +591,16 @@ function findCapabilityEntry(state, targetKind, targetId) {
  * 后续分支条件：!slot；按函数中的先后顺序参与处理。
  */
 function getSelectedTargetForFaultAuthoring() {
+  /**
+   * Resolve selected target for fault authoring.
+   * Return case: null.
+   * Return case: an object with targetKind, targetId, targetName, slotId, slotName, slotKind, signalId.
+   * Early exit when !state: null.
+   * Early exit when !targetId: null.
+   * Early exit when !target: null.
+   * Delegates to runtimeState, currentEdges, currentNodes.
+   * Delegates to findCapabilityEntry, arrayOrEmpty.
+   */
   const state = runtimeState();
   if (!state) return null;
   const targetKind = state.selEdge ? 'edge' : 'node';
@@ -491,6 +633,13 @@ function getSelectedTargetForFaultAuthoring() {
  * 外部交互：window.dispatchEvent。
  */
 export function openFaultAuthoringForSelectedTarget() {
+  /**
+   * Open fault authoring for selected target.
+   * Return case: false.
+   * Return case: true.
+   * Early exit when !target: false.
+   * Delegates to getSelectedTargetForFaultAuthoring, window.dispatchEvent.
+   */
   const target = getSelectedTargetForFaultAuthoring();
   if (!target) {
     return false;

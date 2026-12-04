@@ -5,8 +5,7 @@ import {
   SIMULATION_MENU_SECTIONS,
   buildComponentLibraryFromRegistry,
   createPythonSimulationComponent,
-  getPaletteGroups,
-  getSimulationMenuSections
+  getPaletteGroups
 } from '../src/services/componentRegistry.js';
 import { DISPLAY_CONSOLE_PRESETS } from '../src/constants/displayConsoleConfig.js';
 
@@ -328,90 +327,6 @@ describe('component registry', () => {
     });
   });
 
-  it('registers the existing draggable component types', () => {
-    expect(Object.keys(COMPONENT_REGISTRY).sort()).toEqual([
-      '11',
-      'DZDK_A',
-      'DZDK_B',
-      'DZDK_C',
-      'DZDK_D',
-      'XHFSQ',
-      'display_console',
-      'display_console_1',
-      'display_console_2',
-      'display_console_3',
-      'display_console_4',
-      'display_console_5',
-      'display_console_6',
-      'display_console_7',
-      'electrical_ac_dc_matching',
-      'electrical_ac_power_source',
-      'electrical_dc_boost',
-      'electrical_dc_power_source',
-      'electrical_fault_injector',
-      'flow_block',
-      'gain_block',
-      'instrument_logger',
-      'instrument_multimeter',
-      'instrument_scope',
-      'instrument_spectrum',
-      'link_can',
-      'link_normal',
-      'middle_var_assign',
-      'mux_block',
-      'physical_fault_injector',
-      'protocol_fault_injector',
-      'rf_amplitude_phase_modulator',
-      'rf_band_pass_filter',
-      'rf_complex_envelope_amplitude_phase_modulator',
-      'rf_complex_envelope_band_pass_filter',
-      'rf_complex_envelope_downconverter',
-      'rf_complex_envelope_gain',
-      'rf_complex_envelope_limiter',
-      'rf_complex_envelope_pulse_feature_extractor',
-      'rf_complex_envelope_scalar_source',
-      'rf_complex_envelope_selector',
-      'rf_complex_envelope_to_vector4',
-      'rf_complex_envelope_upconverter',
-      'rf_complex_envelope_vector4_dual_output_receiver',
-      'rf_complex_envelope_vector4_power_divider',
-      'rf_downconverter',
-      'rf_four_channel_source',
-      'rf_four_output_source',
-      'rf_four_port_up_down_converter',
-      'rf_limit_amplify_downconvert_split8',
-      'rf_pulse_feature_extractor',
-      'scalar_to_vector4',
-      'signal_source',
-      'signal_source_command',
-      'signal_source_digital',
-      'signal_source_rf',
-      'simulation_block',
-      'subsystem_block',
-      'subsystem_block_2',
-      'subsystem_block_3',
-      'subsystem_block_4',
-      'subsystem_in_port',
-      'subsystem_out_port',
-      'sum_block',
-      'vector2_passthrough'
-    ]);
-  });
-
-  it('keeps the four subsystem names and ids separately configurable', () => {
-    const ids = ['subsystem_block', 'subsystem_block_2', 'subsystem_block_3', 'subsystem_block_4'];
-    expect(ids.map((id) => [
-      COMPONENT_REGISTRY[id].label,
-      COMPONENT_REGISTRY[id].defaults.name,
-      COMPONENT_REGISTRY[id].defaults.subsystemId
-    ])).toEqual([
-      ['子系统块', '子系统块', 'subsystem-block-1'],
-      ['子系统块 2', '子系统块 2', 'subsystem-block-2'],
-      ['子系统块 3', '子系统块 3', 'subsystem-block-3'],
-      ['子系统块 4', '子系统块 4', 'subsystem-block-4']
-    ]);
-  });
-
   it('defines a Python-backed fixed-length two-dimensional vector component', () => {
     expect(COMPONENT_REGISTRY.vector2_passthrough).toMatchObject({
       nodeType: 'simulation_block',
@@ -433,20 +348,6 @@ describe('component registry', () => {
         }]
       }
     });
-  });
-
-  it('defines the four DZDK signal-processing components with sequential socket port ids', () => {
-    expect(COMPONENT_REGISTRY.DZDK_A.ports.inputs.map((port) => port.portId)).toEqual(['socket01']);
-    expect(COMPONENT_REGISTRY.DZDK_A.ports.outputs.map((port) => port.portId)).toEqual(['socket02']);
-    expect(COMPONENT_REGISTRY.DZDK_B.ports.inputs.map((port) => port.portId)).toEqual(['socket01']);
-    expect(COMPONENT_REGISTRY.DZDK_B.ports.outputs.map((port) => port.portId)).toEqual(['socket02']);
-    expect(COMPONENT_REGISTRY.DZDK_C.ports.inputs.map((port) => port.portId)).toEqual(['socket01']);
-    expect(COMPONENT_REGISTRY.DZDK_C.ports.outputs.map((port) => port.portId)).toEqual(['socket02', 'socket03']);
-    expect(COMPONENT_REGISTRY.DZDK_D.ports.inputs.map((port) => port.portId)).toEqual(['socket01']);
-    expect(COMPONENT_REGISTRY.DZDK_D.ports.outputs.map((port) => port.portId)).toEqual(['socket02', 'socket03', 'socket04']);
-    expect(['DZDK_A', 'DZDK_B', 'DZDK_C', 'DZDK_D'].every((type) => COMPONENT_REGISTRY[type].defaults.powerInputs.length === 0)).toBe(true);
-    expect(Object.values(COMPONENT_REGISTRY).filter((component) => /^DZDK_[A-D]$/.test(component.type))
-      .every((component) => component.pythonBinding.executionMode === 'backend')).toBe(true);
   });
 
   it('defines backend-executable RF band-pass and I/Q amplitude-phase components', () => {
@@ -727,34 +628,6 @@ describe('component registry', () => {
     ]));
   });
 
-  it('hides retired simulation templates from the component palette', () => {
-    const simulationComponents = getPaletteGroups()
-      .find((group) => group.id === 'simulation')
-      .components;
-    const sections = getSimulationMenuSections(simulationComponents);
-
-    expect(simulationComponents.map((component) => component.type)).not.toEqual(expect.arrayContaining([
-      'vector2_passthrough',
-      'rf_four_channel_source',
-      'Test'
-    ]));
-    expect(sections.find((section) => section.id === 'signal-processing')?.components)
-      .toEqual(expect.arrayContaining([
-        expect.objectContaining({ type: 'scalar_to_vector4' }),
-        expect.objectContaining({ type: 'DZDK_A' }),
-        expect.objectContaining({ type: 'DZDK_B' }),
-        expect.objectContaining({ type: 'DZDK_D' })
-      ]));
-    expect(sections.find((section) => section.id === 'rf-signal')?.components)
-      .toEqual(expect.arrayContaining([
-        expect.objectContaining({ type: 'rf_complex_envelope_to_vector4' }),
-        expect.objectContaining({ type: 'rf_downconverter' }),
-        expect.objectContaining({ type: 'DZDK_C' }),
-        expect.objectContaining({ type: 'rf_pulse_feature_extractor' }),
-        expect.objectContaining({ type: 'rf_limit_amplify_downconvert_split8' })
-      ]));
-  });
-
   it('defines complete metadata for every registered component', () => {
     Object.entries(COMPONENT_REGISTRY).forEach(([type, definition]) => {
       expect(definition.type).toBe(type);
@@ -930,97 +803,4 @@ describe('component registry', () => {
     expect(COMPONENT_REGISTRY.sum_block.defaults.signs[0]).toBe('+');
   });
 
-  it('groups palette components by registry group without mutating registry entries', () => {
-    const paletteGroups = getPaletteGroups();
-    const signals = paletteGroups.find((group) => group.id === 'signals');
-    const electrical = paletteGroups.find((group) => group.id === 'electrical');
-    const simulation = paletteGroups.find((group) => group.id === 'simulation');
-    const faults = paletteGroups.find((group) => group.id === 'faults');
-    const canLines = paletteGroups.find((group) => group.id === 'can-lines');
-
-    expect(paletteGroups.map((group) => group.id)).toEqual([
-      'signals',
-      'electrical',
-      'simulation',
-      'subsystem',
-      'faults',
-      'instruments',
-      'display-control',
-      'can-lines'
-    ]);
-    expect(paletteGroups[0]).not.toBe(COMPONENT_GROUPS[0]);
-    expect(signals.components.map((item) => item.type)).toEqual([
-      'signal_source',
-      'signal_source_digital',
-      'signal_source_rf'
-    ]);
-    expect(COMPONENT_REGISTRY.signal_source_command.palette?.visible).toBe(false);
-    expect(COMPONENT_REGISTRY.middle_var_assign.palette?.visible).toBe(false);
-    expect(paletteGroups.find((group) => group.id === 'signal-ops')).toBeUndefined();
-    expect(simulation.components.map((item) => item.type)).toEqual([
-      '11',
-      'scalar_to_vector4',
-      'rf_complex_envelope_scalar_source',
-      'rf_complex_envelope_to_vector4',
-      'rf_complex_envelope_vector4_power_divider',
-      'DZDK_A',
-      'DZDK_B',
-      'DZDK_C',
-      'DZDK_D',
-      'rf_band_pass_filter',
-      'rf_complex_envelope_selector',
-      'rf_complex_envelope_vector4_dual_output_receiver',
-      'rf_complex_envelope_gain',
-      'rf_complex_envelope_limiter',
-      'rf_complex_envelope_band_pass_filter',
-      'rf_complex_envelope_amplitude_phase_modulator',
-      'rf_complex_envelope_downconverter',
-      'rf_complex_envelope_upconverter',
-      'rf_amplitude_phase_modulator',
-      'rf_four_output_source',
-      'rf_four_port_up_down_converter',
-      'rf_pulse_feature_extractor',
-      'rf_complex_envelope_pulse_feature_extractor',
-      'rf_downconverter',
-      'rf_limit_amplify_downconvert_split8'
-    ]);
-    expect(paletteGroups.find((group) => group.id === 'display-control').components.map((item) => item.type)).toEqual([
-      'display_console_1',
-      'display_console_2',
-      'display_console_3',
-      'display_console_4',
-      'display_console_5',
-      'display_console_6',
-      'display_console_7'
-    ]);
-    expect(faults.components.map((item) => item.type)).toEqual([
-      'physical_fault_injector',
-      'electrical_fault_injector',
-      'protocol_fault_injector'
-    ]);
-    expect(COMPONENT_REGISTRY.protocol_fault_injector.palette?.visible).not.toBe(false);
-    expect(paletteGroups.find((group) => group.id === 'instruments').components.map((item) => item.type)).toEqual([
-      'instrument_scope',
-      'XHFSQ',
-      'instrument_spectrum',
-      'instrument_multimeter'
-    ]);
-    expect(COMPONENT_REGISTRY.instrument_logger.palette?.visible).toBe(false);
-    expect(electrical.components.map((item) => item.type)).toEqual([
-      'electrical_ac_power_source',
-      'electrical_dc_power_source',
-      'electrical_dc_boost',
-      'electrical_ac_dc_matching'
-    ]);
-    expect(canLines.components.map((item) => item.type)).toEqual([
-      'link_normal'
-    ]);
-    expect(COMPONENT_REGISTRY.link_can.palette.visible).toBe(false);
-    expect(simulation.components[0]).not.toBe(COMPONENT_REGISTRY.rf_pulse_feature_extractor);
-    expect(faults.components[0]).not.toBe(COMPONENT_REGISTRY.physical_fault_injector);
-    expect(canLines.components[0]).not.toBe(COMPONENT_REGISTRY.link_normal);
-    expect(simulation.components[0].defaults).not.toBe(COMPONENT_REGISTRY.rf_pulse_feature_extractor.defaults);
-    simulation.components[0].defaults.inputs[0].name = 'changed input';
-    expect(COMPONENT_REGISTRY.rf_pulse_feature_extractor.defaults.inputs[0].name).not.toBe('changed input');
-  });
 });

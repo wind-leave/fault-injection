@@ -10,6 +10,9 @@ from backend.schemas import SimulationBackendError
 # arr（_arr）。
 # 参数 value：值。
 # 返回路径：value if isinstance(value, list) else []。
+# Accept list-shaped data and treat other input shapes as an empty collection.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the value value or an empty list.
 def _arr(value):
     return value if isinstance(value, list) else []
 
@@ -20,6 +23,12 @@ def _arr(value):
 # 返回路径：fallback。
 # 返回路径：result or fallback。
 # 分支条件：value is None；满足时执行对应分支。
+# Normalize a text field and fall back when no nonempty value remains.
+# Input value: Input value to normalize, inspect or transform.
+# Input fallback: Value returned when the preferred input is unavailable. Defaults to ''.
+# Return case: the fallback value.
+# Return case: result or fallback.
+# Early exit when value is None: the fallback value.
 def _text(value, fallback=""):
     if value is None:
         return fallback
@@ -30,6 +39,10 @@ def _text(value, fallback=""):
 # 复制（_clone）。
 # 参数 value：值。
 # 返回路径：copy.deepcopy(value)。
+# Copy nested dictionaries and lists without sharing their mutable containers.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the result of copy.deepcopy.
+# Delegates to copy.deepcopy.
 def _clone(value):
     return copy.deepcopy(value)
 
@@ -37,6 +50,10 @@ def _clone(value):
 # 故障标识（_fault_id）。
 # 参数 row：行。
 # 返回路径：_text(row.get('faultId') or row.get('faultTypeId') or row.get('caseId') or row.get('id'))。
+# Coordinate fault id.
+# Input row: Row supplied by the caller.
+# Return case: the result of _text.
+# Delegates to _text, row.get.
 def _fault_id(row):
     return _text(row.get("faultId") or row.get("faultTypeId") or row.get("caseId") or row.get("id"))
 
@@ -47,6 +64,13 @@ def _fault_id(row):
 # 返回路径：'node'。
 # 分支条件：value in {'edge', 'wire', 'line', 'connection'}；满足时执行对应分支。
 # 分支条件：_text(row.get('targetEdgeId'))；满足时执行对应分支。
+# Coordinate target kind.
+# Input row: Row supplied by the caller.
+# Return case: 'edge'.
+# Return case: 'node'.
+# Early exit when value in {'edge', 'wire', 'line', 'connection'}: 'edge'.
+# Early exit when _text(row.get('targetEdgeId')): 'edge'.
+# Delegates to _text, row.get.
 def _target_kind(row):
     value = _text(row.get("targetKind")).lower()
     if value in {"edge", "wire", "line", "connection"}:
@@ -61,6 +85,11 @@ def _target_kind(row):
 # 返回路径：targets。
 # 分支条件：isinstance(target, dict)；满足时执行对应分支。
 # 分支条件：not targets；满足时执行对应分支。
+# Coordinate repair targets.
+# Input row: Row supplied by the caller.
+# Return case: the targets value.
+# Delegates to _arr, row.get, add_target.
+# Delegates to target.get, _target_kind.
 def _repair_targets(row):
     targets = []
     seen = set()
@@ -71,6 +100,14 @@ def _repair_targets(row):
     # 参数 label：标签。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：not normalized_id or (normalized_kind, normalized_id) in seen；满足时执行对应分支。
+    # Coordinate add target.
+    # Input kind: Kind supplied by the caller.
+    # Input target_id: Stable identifier for target.
+    # Input label: Label supplied by the caller.
+    # Return case: None.
+    # Updates member state: seen, targets.
+    # Early exit when not normalized_id or (normalized_kind, normalized_id) in seen: None.
+    # Delegates to _text, seen.add, targets.append.
     def add_target(kind, target_id, label):
         normalized_kind = "edge" if _text(kind).lower() in {"edge", "wire", "line", "connection"} else "node"
         normalized_id = _text(target_id)
@@ -95,6 +132,10 @@ def _repair_targets(row):
 # 点代码从操作（_point_code_from_operation）。
 # 参数 operation：操作。
 # 返回路径：_text(operation.get('pointCode') or operation.get('shortName') or operation.get('pointId'))。
+# Coordinate point code from operation.
+# Input operation: Operation supplied by the caller.
+# Return case: the result of _text.
+# Delegates to _text, operation.get.
 def _point_code_from_operation(operation):
     return _text(operation.get("pointCode") or operation.get("shortName") or operation.get("pointId"))
 
@@ -107,6 +148,16 @@ def _point_code_from_operation(operation):
 # 分支条件：normalized in {'abnormal', 'fault', 'faulty', '1', 'true', 'yes', 'y', '异常'}；满足时执行对应分支。
 # 分支条件：normalized in {'normal', 'healthy', '0', 'false', 'no', 'n', '正常'}；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Normalize observed.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: 'abnormal'.
+# Return case: 'normal'.
+# Return case: 'unknown'.
+# Early exit when normalized in {'abnormal', 'fault', 'faulty', '1', 'true', 'yes', 'y', '异常'}: 'abnormal'.
+# Early exit when normalized in {'normal', 'healthy', '0', 'false', 'no', 'n', '正常'}: 'normal'.
+# Early exit when normalized in {'unknown', 'uncertain', '', '未知'}: 'unknown'.
+# Delegates to _text, SimulationBackendError.
+# Raises SimulationBackendError('INVALID_SCHEMA', 'observed', 'observed must be normal, abnormal, or unknown').
 def _normalize_observed(value):
     normalized = _text(value).lower()
     if normalized in {"abnormal", "fault", "faulty", "1", "true", "yes", "y", "异常"}:
@@ -125,6 +176,13 @@ def _normalize_observed(value):
 # 返回路径：None。
 # 分支条件：observed == 'abnormal'；满足时执行对应分支。
 # 分支条件：observed == 'normal'；满足时执行对应分支。
+# Coordinate observed to detectable.
+# Input observed: Observed supplied by the caller.
+# Return case: True.
+# Return case: False.
+# Return case: None.
+# Early exit when observed == 'abnormal': True.
+# Early exit when observed == 'normal': False.
 def _observed_to_detectable(observed):
     if observed == "abnormal":
         return True
@@ -139,6 +197,12 @@ def _observed_to_detectable(observed):
 # 分支条件：not isinstance(d_matrix, dict)；满足时执行对应分支。
 # 分支条件：not isinstance(d_matrix.get('points'), list)；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Validate d matrix.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Return case: the d matrix value.
+# Delegates to SimulationBackendError, d_matrix.get.
+# Raises SimulationBackendError('INVALID_SCHEMA', 'dMatrix', 'dMatrix must be an object').
+# Raises SimulationBackendError('INVALID_SCHEMA', 'dMatrix.points', 'dMatrix.points must be an array').
 def _validate_d_matrix(d_matrix):
     if not isinstance(d_matrix, dict):
         raise SimulationBackendError("INVALID_SCHEMA", "dMatrix", "dMatrix must be an object")
@@ -153,6 +217,12 @@ def _validate_d_matrix(d_matrix):
 # 参数 row：行。
 # 参数 point_code：点代码。
 # 返回路径：next((cell for cell in _arr(row.get('cells')) if _text(cell.get('pointCode')) == point_code or _text(cell.get('pointId')) == point_code), None)。
+# Resolve matrix cell for point.
+# Input row: Row supplied by the caller.
+# Input point_code: Stable diagnostic measurement-point code.
+# Return case: the result of next.
+# Delegates to _arr, row.get, _text.
+# Delegates to cell.get.
 def get_matrix_cell_for_point(row, point_code):
     return next(
         (
@@ -167,6 +237,10 @@ def get_matrix_cell_for_point(row, point_code):
 # compact诊断点名称（compact_diagnostic_point_name）。
 # 参数 name：名称。
 # 返回路径：point_name[:-2] if point_name.endswith('测点') else point_name。
+# Coordinate compact diagnostic point name.
+# Input name: Name supplied by the caller.
+# Return case: point_name[:-2] or the point name value.
+# Delegates to _text, point_name.endswith.
 def compact_diagnostic_point_name(name):
     point_name = _text(name, "测点")
     return point_name[:-2] if point_name.endswith("测点") else point_name
@@ -178,6 +252,12 @@ def compact_diagnostic_point_name(name):
 # 返回路径：bonus。
 # 分支条件：re.search('残差|诊断|residual|diagnostic', name, re.IGNORECASE)；满足时执行对应分支。
 # 分支条件：re.search('频谱|spectrum', name, re.IGNORECASE)；满足时执行对应分支。
+# Resolve point priority bonus.
+# Input point: Measurement-point metadata and endpoint bindings.
+# Input cell: Cell supplied by the caller.
+# Return case: the bonus value.
+# Delegates to point.get, cell.get, re.search.
+# Delegates to re.sub, _text.
 def get_point_priority_bonus(point, cell):
     name = f"{point.get('name', '') if point else ''} {cell.get('pointName', '') if cell else ''} {point.get('role', '') if point else ''}"
     bonus = 0
@@ -199,6 +279,10 @@ def get_point_priority_bonus(point, cell):
 # 判断virtual点（_is_virtual_point）。
 # 参数 point：点。
 # 返回路径：point_type in {'', 'virtual'}。
+# Determine virtual point.
+# Input point: Measurement-point metadata and endpoint bindings.
+# Return case: the boolean comparison result.
+# Delegates to _text.
 def _is_virtual_point(point):
     point_type = _text((point or {}).get("pointType")).lower()
     # Existing task packages predating point types used active measurements as
@@ -215,6 +299,17 @@ def _is_virtual_point(point):
 # 返回路径：True。
 # 分支条件：not abnormal_physical_codes；满足时执行对应分支。
 # 分支条件：_fault_id(row) == target_fault_id；满足时执行对应分支。
+# Determine directly diagnosable from physical points.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Input target_row: Target row supplied by the caller.
+# Input candidate_rows: Candidate rows supplied by the caller. Defaults to None.
+# Return case: False.
+# Return case: True.
+# Early exit when not abnormal_physical_codes: False.
+# Early exit when all((bool((get_matrix_cell_for_point(row, point_code) or {}).get('detectable')) for point_code in ab: False.
+# Delegates to _text, point.get, _arr.
+# Delegates to d_matrix.get, target_row.get, cell.get.
+# Delegates to _is_virtual_point, points_by_code.get, _fault_id.
 def is_directly_diagnosable_from_physical_points(d_matrix, target_row, candidate_rows=None):
     """Whether the target fault has a unique abnormal physical-point signature.
 
@@ -256,6 +351,16 @@ def is_directly_diagnosable_from_physical_points(d_matrix, target_row, candidate
 # 返回路径：sorted(ranked, key=lambda item: (-item['score'], _text(item['cell'].get('pointCode'))))。
 # 分支条件：not cell.get('detectable') or not point_code or point_code in used；满足时执行对应分支。
 # 分支条件：not _is_virtual_point(point)；满足时执行对应分支。
+# Rank troubleshooting cells.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Input target_row: Target row supplied by the caller.
+# Input remaining_rows: Remaining rows supplied by the caller.
+# Input used_point_codes: Used point codes supplied by the caller. Defaults to None.
+# Return case: the result of sorted.
+# Updates member state: ranked.
+# Delegates to _text, point.get, _arr.
+# Delegates to d_matrix.get, target_row.get, cell.get.
+# Delegates to points_by_code.get, _is_virtual_point, _fault_id.
 def rank_troubleshooting_cells(d_matrix, target_row, remaining_rows, used_point_codes=None):
     used = set(used_point_codes or [])
     points_by_code = {_text(point.get("shortName")): point for point in _arr(d_matrix.get("points"))}
@@ -298,6 +403,20 @@ def rank_troubleshooting_cells(d_matrix, target_row, remaining_rows, used_point_
 # 返回路径：path。
 # 分支条件：target_row is None；满足时执行对应分支。
 # 分支条件：not ranked；满足时执行对应分支。
+# Build troubleshooting path.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Input target_fault_id: Stable identifier for target fault.
+# Input remaining_rows: Remaining rows supplied by the caller. Defaults to None.
+# Input used_point_codes: Used point codes supplied by the caller. Defaults to None.
+# Input max_steps: Max steps supplied by the caller. Defaults to 4.
+# Return case: a dictionary with ok, error, faultId, steps, summary.
+# Return case: the path value.
+# Updates member state: used, steps, repair_steps.
+# Updates member state: path[].
+# Early exit when target_row is None: a dictionary with ok, error, faultId, steps, summary.
+# Delegates to _validate_d_matrix, _arr, d_matrix.get.
+# Delegates to _fault_id, is_directly_diagnosable_from_physical_points, rank_troubleshooting_cells.
+# Delegates to _text, cell.get, used.add.
 def build_troubleshooting_path(d_matrix, target_fault_id, remaining_rows=None, used_point_codes=None, max_steps=4):
     d_matrix = _validate_d_matrix(d_matrix)
     rows = _arr(d_matrix.get("rows"))
@@ -417,6 +536,12 @@ def build_troubleshooting_path(d_matrix, target_fault_id, remaining_rows=None, u
 # 参数 target_fault_id：目标故障标识。
 # 参数 max_steps：最大值步数；默认 4。
 # 返回路径：build_troubleshooting_path(d_matrix, target_fault_id, max_steps=max_steps)。
+# Build troubleshooting plan.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Input target_fault_id: Stable identifier for target fault.
+# Input max_steps: Max steps supplied by the caller. Defaults to 4.
+# Return case: the result of build_troubleshooting_path.
+# Delegates to build_troubleshooting_path.
 def build_troubleshooting_plan(d_matrix, target_fault_id, max_steps=4):
     return build_troubleshooting_path(d_matrix, target_fault_id, max_steps=max_steps)
 
@@ -432,6 +557,18 @@ class TroubleshootingSession:
     # 分支条件：not self.target_fault_id；满足时执行对应分支。
     # 分支条件：self.target_row is None；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate init.
+    # Input d_matrix: Fault-to-measurement detectability matrix.
+    # Input target_fault_id: Stable identifier for target fault.
+    # Input max_steps: Max steps supplied by the caller. Defaults to 4.
+    # Updates member state: self.d_matrix, self.target_fault_id, self.max_steps.
+    # Updates member state: self.target_row, self.remaining_rows, self.used_point_codes.
+    # Updates member state: self.operations, self.path_steps.
+    # Delegates to _clone, _validate_d_matrix, _text.
+    # Delegates to SimulationBackendError, _arr, self.d_matrix.get.
+    # Delegates to _fault_id.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'targetFaultId', 'targetFaultId is required').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'targetFaultId', 'targetFaultId is not present in dMatrix.rows').
     def __init__(self, d_matrix, target_fault_id, max_steps=4):
         # 实例状态 self.d_matrix：d矩阵。
         # 初始化值：_clone(_validate_d_matrix(d_matrix))。
@@ -464,12 +601,18 @@ class TroubleshootingSession:
 
     # remaining故障标识集合（remaining_fault_ids）。
     # 返回路径：[_fault_id(row) for row in self.remaining_rows]。
+    # Coordinate remaining fault ids.
+    # Return case: the collection built from the matching entries.
+    # Delegates to _fault_id.
     @property
     def remaining_fault_ids(self):
         return [_fault_id(row) for row in self.remaining_rows]
 
     # 下一路径（_next_path）。
     # 返回路径：build_troubleshooting_path(self.d_matrix, self.target_fault_id, remaining_rows=self.remaining_rows, used_point_codes=self.used_point_codes, max_steps=。
+    # Coordinate next path.
+    # Return case: the result of build_troubleshooting_path.
+    # Delegates to build_troubleshooting_path.
     def _next_path(self):
         return build_troubleshooting_path(
             self.d_matrix,
@@ -481,6 +624,9 @@ class TroubleshootingSession:
 
     # 初始响应（initial_response）。
     # 返回字段：status（状态）、targetFaultId（目标故障标识）、currentPath（当前路径）、nextRecommendedStep（下一Recommended阶跃）、remainingFaultIds（remaining故障标识集合）、operations（operations）。
+    # Coordinate initial response.
+    # Return case: a dictionary with status, targetFaultId, currentPath, nextRecommendedStep, remainingFaultIds, operations.
+    # Delegates to self._next_path, path.get.
     def initial_response(self):
         path = self._next_path()
         return {
@@ -494,6 +640,9 @@ class TroubleshootingSession:
 
     # 当前路径（_current_path）。
     # 返回字段：ok（成功）、faultId（故障标识）、faultName（故障名称）、targetLabel（目标标签）、layer（层）、steps（步数）。
+    # Coordinate current path.
+    # Return case: a dictionary with ok, faultId, faultName, targetLabel, layer, steps.
+    # Delegates to _fault_id, self.target_row.get, _clone.
     def _current_path(self):
         return {
             "ok": True,
@@ -510,6 +659,15 @@ class TroubleshootingSession:
     # 分支条件：not isinstance(operation, dict)；满足时执行对应分支。
     # 分支条件：point_code；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Record operation.
+    # Input operation: Operation supplied by the caller.
+    # Return case: a dictionary with status, targetFaultId, currentPath, nextRecommendedStep, remainingFaultIds, operations, routeQuality.
+    # Updates member state: self.used_point_codes, self.remaining_rows, self.path_steps.
+    # Updates member state: self.operations.
+    # Delegates to SimulationBackendError, self._next_path, before_path.get.
+    # Delegates to _point_code_from_operation, _normalize_observed, operation.get.
+    # Delegates to _observed_to_detectable, get_matrix_cell_for_point, target_cell.get.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'operation', 'operation must be an object').
     def record_operation(self, operation):
         if not isinstance(operation, dict):
             raise SimulationBackendError("INVALID_SCHEMA", "operation", "operation must be an object")

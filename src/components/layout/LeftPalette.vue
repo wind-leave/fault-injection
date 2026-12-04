@@ -69,6 +69,11 @@ const paletteMenuOpen = reactive({});
 const paletteMenuSections = computed(() => {
   // 新建组件已注册到全局组件库；这里只借助目录的响应式变化重新读取组件库，
   // 不能再把 authoredCatalog.components 追加一次，否则会在左栏出现两份。
+  /**
+   * Callback for computed.
+   * @returns an object with electrical, simulation.
+   * Delegates to getPaletteGroups, groupSections.
+   */
   void authoredCatalog.components.length;
   void discoveredCatalog.components;
   const groups = getPaletteGroups();
@@ -80,6 +85,14 @@ const paletteMenuSections = computed(() => {
    * 分支条件：group?.componentsVisible === false；满足时进入对应处理路径。
    */
   const groupComponents = (groupId) => {
+    /**
+     * Coordinate group components.
+     * @param groupId Stable identifier for the group.
+     * @returns an empty array.
+     * @returns (group?.components ?? []).filter((component) => !group.externalOnly || component.palette?.source ===.
+     * Early exit when group?.componentsVisible === false: an empty array.
+     * Delegates to groups.find.
+     */
     const group = groups.find((item) => item.id === groupId);
     if (group?.componentsVisible === false) return [];
     return (group?.components ?? []).filter((component) => !group.externalOnly || component.palette?.source === 'external');
@@ -91,6 +104,14 @@ const paletteMenuSections = computed(() => {
    * 返回路径：getPaletteMenuSections(groupComponents(groupId), [ ...configured, ...defaults.filter((section) => !configuredIds.has(sec。
    */
   const groupSections = (groupId, defaults) => {
+    /**
+     * Coordinate group sections.
+     * @param groupId Stable identifier for the group.
+     * @param defaults Defaults supplied by the caller.
+     * @returns the result of getPaletteMenuSections.
+     * Delegates to configured.map, getPaletteMenuSections, groupComponents.
+     * Delegates to defaults.filter.
+     */
     const configured = props.menuConfig[groupId] ?? [];
     const configuredIds = new Set(configured.map((section) => section.id));
     return getPaletteMenuSections(groupComponents(groupId), [
@@ -110,6 +131,10 @@ const paletteMenuSections = computed(() => {
  * 返回路径：component.paletteKey || component.templateId || component.type。
  */
 function paletteKey(component) {
+  /**
+   * Coordinate palette key.
+   * Return case: component.paletteKey || component.templateId || component.type.
+   */
   return component.paletteKey || component.templateId || component.type;
 }
 
@@ -119,6 +144,11 @@ function paletteKey(component) {
  * 返回路径：component.palette?.repeatable === true || !isOneShotTemplate || !consumedPaletteKeys.has(paletteKey(component))。
  */
 function isPaletteComponentAvailable(component) {
+  /**
+   * Determine palette component available.
+   * Return case: component.palette?.repeatable === true || !isOneShotTemplate || !consumedPaletteKeys.has(paletteKey(.
+   * Delegates to consumedPaletteKeys.has, paletteKey.
+   */
   const isOneShotTemplate = ['simulation', 'electrical', 'display-control'].includes(component.group);
   return component.palette?.repeatable === true || !isOneShotTemplate || !consumedPaletteKeys.has(paletteKey(component));
 }
@@ -129,6 +159,10 @@ function isPaletteComponentAvailable(component) {
  * 返回路径：paletteMenuSections.value[group.id] ?? []。
  */
 function paletteMenuSectionsFor(group) {
+  /**
+   * Coordinate palette menu sections for.
+   * Return case: paletteMenuSections.value[group.id] ?? [].
+   */
   return paletteMenuSections.value[group.id] ?? [];
 }
 
@@ -138,6 +172,11 @@ function paletteMenuSectionsFor(group) {
  * 返回路径：section.components.filter(isPaletteComponentAvailable).length。
  */
 function availablePaletteMenuCount(section) {
+  /**
+   * Coordinate available palette menu count.
+   * Return case: section.components.filter(isPaletteComponentAvailable).length.
+   * Delegates to section.components.filter.
+   */
   return section.components.filter(isPaletteComponentAvailable).length;
 }
 
@@ -148,6 +187,11 @@ function availablePaletteMenuCount(section) {
  * 分支条件：key；满足时进入对应处理路径。
  */
 function handlePaletteComponentCreated(event) {
+  /**
+   * Handle palette component created.
+   * Updates member state: consumedPaletteKeys.
+   * Delegates to consumedPaletteKeys.add.
+   */
   const key = event.detail?.paletteKey;
   if (key) {
     consumedPaletteKeys.add(key);
@@ -161,6 +205,11 @@ function handlePaletteComponentCreated(event) {
  * 分支条件：key；满足时进入对应处理路径。
  */
 function handlePaletteComponentDeleted(event) {
+  /**
+   * Handle palette component deleted.
+   * Updates member state: consumedPaletteKeys.
+   * Delegates to consumedPaletteKeys.delete.
+   */
   const key = event.detail?.paletteKey;
   if (key) {
     consumedPaletteKeys.delete(key);
@@ -172,16 +221,29 @@ function handlePaletteComponentDeleted(event) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function handlePaletteComponentsReset() {
+  /**
+   * Handle palette components reset.
+   * Updates member state: consumedPaletteKeys.
+   * Delegates to consumedPaletteKeys.clear.
+   */
   consumedPaletteKeys.clear();
 }
 
 onMounted(() => {
+  /**
+   * Callback for onMounted.
+   * Delegates to window.addEventListener.
+   */
   window.addEventListener('gz:palette-component-created', handlePaletteComponentCreated);
   window.addEventListener('gz:palette-component-deleted', handlePaletteComponentDeleted);
   window.addEventListener('gz:palette-components-reset', handlePaletteComponentsReset);
 });
 
 onBeforeUnmount(() => {
+  /**
+   * Callback for onBeforeUnmount.
+   * Delegates to window.removeEventListener.
+   */
   window.removeEventListener('gz:palette-component-created', handlePaletteComponentCreated);
   window.removeEventListener('gz:palette-component-deleted', handlePaletteComponentDeleted);
   window.removeEventListener('gz:palette-components-reset', handlePaletteComponentsReset);
@@ -193,6 +255,10 @@ onBeforeUnmount(() => {
  * 返回路径：`g-${groupId}`。
  */
 function groupDomId(groupId) {
+  /**
+   * Coordinate group dom id.
+   * Return case: formatted text assembled from the current values.
+   */
   return `g-${groupId}`;
 }
 
@@ -202,6 +268,10 @@ function groupDomId(groupId) {
  * 返回路径：`lgroup-head--${tone}`。
  */
 function groupHeadClass(group) {
+  /**
+   * Coordinate group head class.
+   * Return case: formatted text assembled from the current values.
+   */
   const tone = ['fault', 'instrument', 'link'].includes(group.tone) ? group.tone : 'system';
   return `lgroup-head--${tone}`;
 }
@@ -212,6 +282,10 @@ function groupHeadClass(group) {
  * 返回字段：citem（citem）、citem-draggable（citemdraggable）、citem-fault（citem故障）、citem-scope（citem示波器）。
  */
 function componentClasses(component) {
+  /**
+   * Coordinate component classes.
+   * Return case: an object with citem, citem-draggable, citem-fault, citem-scope.
+   */
   return {
     citem: true,
     'citem-draggable': true,
@@ -226,6 +300,10 @@ function componentClasses(component) {
  * 返回路径：[ 'citem-icon-badge', `citem-icon-badge--${component.palette?.iconClass || 'source'}` ]。
  */
 function badgeClass(component) {
+  /**
+   * Coordinate badge class.
+   * Return case: an array of 2 entries.
+   */
   return [
     'citem-icon-badge',
     `citem-icon-badge--${component.palette?.iconClass || 'source'}`
@@ -238,6 +316,11 @@ function badgeClass(component) {
  * 返回路径：component.palette?.icon || component.badge?.slice(0, 1) || component.label?.slice(0, 1) || '?'。
  */
 function badgeIcon(component) {
+  /**
+   * Coordinate badge icon.
+   * Return case: component.palette?.icon || component.badge?.slice(0, 1) || component.label?.slice(0, 1) || '?'.
+   * Delegates to component.badge.slice, component.label.slice.
+   */
   return component.palette?.icon || component.badge?.slice(0, 1) || component.label?.slice(0, 1) || '?';
 }
 
@@ -247,6 +330,10 @@ function badgeIcon(component) {
  * 返回路径：Boolean(component.palette?.iconImage)。
  */
 function hasUploadedBadgeIcon(component) {
+  /**
+   * Check for uploaded badge icon.
+   * Return case: the result of Boolean.
+   */
   return Boolean(component.palette?.iconImage);
 }
 
@@ -256,6 +343,10 @@ function hasUploadedBadgeIcon(component) {
  * 返回路径：component.palette?.iconColor ? { backgroundColor: component.palette.iconColor, color: '#fff', boxShadow: 'none' } : unde。
  */
 function badgeStyle(component) {
+  /**
+   * Coordinate badge style.
+   * Return case: an object with backgroundColor, color, boxShadow or the undefined value.
+   */
   return component.palette?.iconColor
     ? { backgroundColor: component.palette.iconColor, color: '#fff', boxShadow: 'none' }
     : undefined;
@@ -269,6 +360,11 @@ function badgeStyle(component) {
  * 成员写入：event.dataTransfer.effectAllowed；调用时需考虑这些状态变更。
  */
 function handlePaletteDragStart(event, component) {
+  /**
+   * Handle palette drag start.
+   * Updates member state: event.currentTarget.classList, event.dataTransfer.effectAllowed.
+   * Delegates to paletteKey, event.currentTarget.classList.add, event.dataTransfer.setData.
+   */
   const componentPaletteKey = paletteKey(component);
   event.currentTarget?.classList.add('citem-dragging');
   event.dataTransfer.effectAllowed = 'copy';
@@ -282,6 +378,10 @@ function handlePaletteDragStart(event, component) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function handlePaletteDragEnd(event) {
+  /**
+   * Handle palette drag end.
+   * Delegates to event.currentTarget.classList.remove.
+   */
   event.currentTarget?.classList.remove('citem-dragging');
 }
 
@@ -291,6 +391,10 @@ function handlePaletteDragEnd(event) {
  * 返回字段：citem（citem）、citem-line-tool（citemlinetool）、citem-power（citem功率）、active（激活状态）。
  */
 function lineToolClasses(component) {
+  /**
+   * Coordinate line tool classes.
+   * Return case: an object with citem, citem-line-tool, citem-power, active.
+   */
   return {
     citem: true,
     'citem-line-tool': true,
@@ -306,6 +410,12 @@ function lineToolClasses(component) {
  * 分支条件：component.lineType === 'can'；满足时进入对应处理路径。
  */
 function lineSwatchStyle(component) {
+  /**
+   * Coordinate line swatch style.
+   * Return case: an object with width, height, background, borderRadius, flexShrink, border.
+   * Return case: an object with width, height, background, borderRadius, flexShrink.
+   * Early exit when component.lineType === 'can': an object with width, height, background, borderRadius, flexShrink, border.
+   */
   if (component.lineType === 'can') {
     return {
       width: '18px',
@@ -333,6 +443,10 @@ function lineSwatchStyle(component) {
  * 成员写入：groupOpen[groupId]；调用时需考虑这些状态变更。
  */
 function toggleGroup(groupId) {
+  /**
+   * Toggle group.
+   * Updates member state: groupOpen[].
+   */
   groupOpen[groupId] = !groupOpen[groupId];
 }
 
@@ -343,6 +457,10 @@ function toggleGroup(groupId) {
  * 返回路径：`${group.id}:${section.id}`。
  */
 function paletteMenuKey(group, section) {
+  /**
+   * Coordinate palette menu key.
+   * Return case: formatted text assembled from the current values.
+   */
   return `${group.id}:${section.id}`;
 }
 
@@ -353,6 +471,11 @@ function paletteMenuKey(group, section) {
  * 返回路径：paletteMenuOpen[key] ?? section.defaultOpen !== false。
  */
 function isPaletteMenuOpen(group, section) {
+  /**
+   * Determine palette menu open.
+   * Return case: paletteMenuOpen[key] ?? section.defaultOpen !== false.
+   * Delegates to paletteMenuKey.
+   */
   const key = paletteMenuKey(group, section);
   return paletteMenuOpen[key] ?? section.defaultOpen !== false;
 }
@@ -365,6 +488,11 @@ function isPaletteMenuOpen(group, section) {
  * 成员写入：paletteMenuOpen[key]；调用时需考虑这些状态变更。
  */
 function togglePaletteMenu(group, section) {
+  /**
+   * Toggle palette menu.
+   * Updates member state: paletteMenuOpen[].
+   * Delegates to paletteMenuKey, isPaletteMenuOpen.
+   */
   const key = paletteMenuKey(group, section);
   paletteMenuOpen[key] = !isPaletteMenuOpen(group, section);
 }
@@ -376,6 +504,10 @@ function togglePaletteMenu(group, section) {
  * 分支条件：typeof window.setConnectionTool === 'function'；满足时进入对应处理路径。
  */
 function handleLineToolClick(component) {
+  /**
+   * Handle line tool click.
+   * Delegates to window.setConnectionTool.
+   */
   if (typeof window.setConnectionTool === 'function') {
     window.setConnectionTool(component.lineType);
   }

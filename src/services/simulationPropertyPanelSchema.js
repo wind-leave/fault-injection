@@ -28,6 +28,10 @@ const DEFAULT_INTERFACE_LIMITS = {
  * 返回路径：String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"', '&quot;') .re。
  */
 function escapeHtml(value = '') {
+  /**
+   * Coordinate escape html.
+   * Return case: String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAl.
+   */
   return String(value)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -46,11 +50,24 @@ function escapeHtml(value = '') {
  * 分支条件：typeof helper === 'function'；满足时进入对应处理路径。
  */
 function buildSelectOptions(options, selected, helper) {
+  /**
+   * Build select options.
+   * Return case: the result of helper.
+   * Return case: options.map((option) => { const optionText = String(option); const selectedAttr = optionText === Str.
+   * Early exit when typeof helper === 'function': the result of helper.
+   * Delegates to helper, options.map.
+   */
   if (typeof helper === 'function') {
     return helper(options, selected);
   }
 
   return options.map((option) => {
+    /**
+     * Callback for options.map within buildSelectOptions.
+     * @param option Option supplied by the caller.
+     * @returns formatted text assembled from the current values.
+     * Delegates to escapeHtml.
+     */
     const optionText = String(option);
     const selectedAttr = optionText === String(selected) ? ' selected' : '';
     return `<option value="${escapeHtml(optionText)}"${selectedAttr}>${escapeHtml(optionText)}</option>`;
@@ -63,6 +80,10 @@ function buildSelectOptions(options, selected, helper) {
  * 返回路径：Array.isArray(value) ? value : []。
  */
 function list(value) {
+  /**
+   * Coordinate list.
+   * Return case: the value value or an empty array.
+   */
   return Array.isArray(value) ? value : [];
 }
 
@@ -73,6 +94,10 @@ function list(value) {
  * 返回路径：text || fallback。
  */
 function textValue(value, fallback = '') {
+  /**
+   * Coordinate text value.
+   * Return case: text || fallback.
+   */
   const text = String(value ?? '').trim();
   return text || fallback;
 }
@@ -84,6 +109,10 @@ function textValue(value, fallback = '') {
  * 返回路径：Number.isInteger(numeric) && numeric > 0 ? numeric : fallback。
  */
 function sidePosition(value, fallback = 1) {
+  /**
+   * Coordinate side position.
+   * Return case: the numeric value or the fallback value.
+   */
   const numeric = Number.parseInt(value, 10);
   return Number.isInteger(numeric) && numeric > 0 ? numeric : fallback;
 }
@@ -94,6 +123,10 @@ function sidePosition(value, fallback = 1) {
  * 返回路径：isVector && Number.isInteger(length) && length > 0 ? length : 0。
  */
 function vectorLength(item) {
+  /**
+   * Coordinate vector length.
+   * Return case: the length value or 0.
+   */
   const type = String(item?.dataType ?? item?.type ?? '').trim().toLowerCase();
   const length = Number(item?.vectorLength ?? item?.length ?? item?.shape?.[0]);
   // A complex-envelope port retains its RF data type while declaring that it
@@ -114,6 +147,10 @@ function vectorLength(item) {
  * 返回路径：Array.from({ length }, (_, index) => textValue(item?.vectorElementNames?.[index], `元素 ${index + 1}`))。
  */
 function vectorElementNames(item, length) {
+  /**
+   * Coordinate vector element names.
+   * Return case: the result of Array.from.
+   */
   return Array.from({ length }, (_, index) => textValue(item?.vectorElementNames?.[index], `元素 ${index + 1}`));
 }
 
@@ -123,6 +160,11 @@ function vectorElementNames(item, length) {
  * 返回路径：[textValue(configured, '元素 1')]。
  */
 function scalarElementNames(item) {
+  /**
+   * Coordinate scalar element names.
+   * Return case: an array of 1 entries.
+   * Delegates to textValue.
+   */
   const configured = Array.isArray(item?.elementNames) ? item.elementNames[0] : item?.elementName;
   return [textValue(configured, '元素 1')];
 }
@@ -134,6 +176,10 @@ function scalarElementNames(item) {
  * 返回路径：Math.min( Number.isFinite(Number(limits[1])) ? Number(limits[1]) : count, Math.max(fallback, count) )。
  */
 function clampInterfaceCount(value, limits = [0, 6]) {
+  /**
+   * Coordinate clamp interface count.
+   * Return case: the result of Math.min.
+   */
   const parsed = Number.parseInt(value, 10);
   const fallback = Number.isFinite(Number(limits[0])) ? Number(limits[0]) : 0;
   const count = Number.isFinite(parsed) ? parsed : fallback;
@@ -152,6 +198,12 @@ function clampInterfaceCount(value, limits = [0, 6]) {
  * 返回路径：base.slice(0, count)。
  */
 function normalizeSimulationInterfaceList(items, prefix, fallbackType = '标量', count = items.length) {
+  /**
+   * Normalize simulation interface list.
+   * Return case: the result of base.slice.
+   * Updates member state: base.
+   * Delegates to list, base.push, base.slice.
+   */
   const defaultSide = prefix === '输出' ? 'right' : 'left';
   const base = list(items).map((item, index) => ({
     name: textValue(item?.name, `${prefix} ${index + 1}`),
@@ -183,6 +235,13 @@ function normalizeSimulationInterfaceList(items, prefix, fallbackType = '标量'
  * 分支条件：!documentLike?.querySelectorAll；满足时进入对应处理路径。
  */
 function readSimulationInterfaceRows(documentLike, role, fallbackType = '标量') {
+  /**
+   * Read simulation interface rows.
+   * Return case: an empty array.
+   * Return case: [...documentLike.querySelectorAll(`.sim-intf-row[data-role="${role}"]`)].map((row, index) => ({ name.
+   * Early exit when !documentLike?.querySelectorAll: an empty array.
+   * Delegates to documentLike.querySelectorAll.
+   */
   if (!documentLike?.querySelectorAll) {
     return [];
   }
@@ -205,6 +264,11 @@ function readSimulationInterfaceRows(documentLike, role, fallbackType = '标量'
  * 返回路径：list(items).map((item, index) => ` <div class="sim-intf-row" data-role="${escape(prefix)}" data-index="${index}"> <div c。
  */
 function renderSimulationInterfaceRows(items, prefix, helpers = {}) {
+  /**
+   * Render simulation interface rows.
+   * Return case: list(items).map((item, index) => ` <div class="sim-intf-row" data-role="${escape(prefix)}" data-inde.
+   * Delegates to list.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const portFormats = helpers.portFormats || DEFAULT_PORT_FORMATS;
 
@@ -236,6 +300,11 @@ function renderSimulationInterfaceRows(items, prefix, helpers = {}) {
  * 返回字段：inputs（输入集合）、outputs（输出集合）。
  */
 function powerPorts(props = {}) {
+  /**
+   * Coordinate power ports.
+   * Return case: an object with inputs, outputs.
+   * Delegates to list.
+   */
   return {
     inputs: list(props.powerInputs).length
       ? list(props.powerInputs)
@@ -253,6 +322,11 @@ function powerPorts(props = {}) {
  * 返回路径：` <div class="pgroup"> <div class="pglbl">电源接口</div> <div class="props-help">上边为电源输入端口，下边为电源输出（地）端口；中间变量不会显示在画布边缘。</div>。
  */
 function renderPowerInterfaceGroup(props, helpers = {}) {
+  /**
+   * Render power interface group.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to powerPorts, ports.inputs.map, ports.outputs.map.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const ports = powerPorts(props);
   /**
@@ -289,6 +363,11 @@ function renderPowerInterfaceGroup(props, helpers = {}) {
  * 返回路径：` <div class="pgroup" data-simulation-supply-interface> <div class="pglbl">电源接口</div> <div class="props-help">只有接入类型和额定电。
  */
 function renderSupplyInterfaceGroup(props, helpers = {}) {
+  /**
+   * Render supply interface group.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to list, inputs.map.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const inputs = list(props.powerInputs).length
     ? list(props.powerInputs)
@@ -323,6 +402,14 @@ function renderSupplyInterfaceGroup(props, helpers = {}) {
  * 分支条件：typeof helpers.isElectricalComponent === 'function'；满足时进入对应处理路径。
  */
 function shouldRenderSupplyInterface(node, helpers = {}) {
+  /**
+   * Determine whether to render supply interface.
+   * Return case: false.
+   * Return case: a boolean indicating whether the condition is absent.
+   * Early exit when node?.props?.requiresPower === false || powerOptionalTemplates.has(String(node?.templateId || '')): false.
+   * Early exit when typeof helpers.isElectricalComponent === 'function': a boolean indicating whether the condition is absent.
+   * Delegates to powerOptionalTemplates.has, helpers.isElectricalComponent.
+   */
   const powerOptionalTemplates = new Set(['DZDK_A', 'DZDK_B', 'DZDK_C', 'DZDK_D']);
   if (node?.props?.requiresPower === false || powerOptionalTemplates.has(String(node?.templateId || ''))) {
     return false;
@@ -340,6 +427,13 @@ function shouldRenderSupplyInterface(node, helpers = {}) {
  * 返回路径：` <div class="pgroup"> <div class="pglbl">仿真接口</div> <div class="props-field"><label>模块名称</label><input id="prop-name" v。
  */
 function renderUnboundSimulationFields(node, helpers = {}) {
+  /**
+   * Render unbound simulation fields.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to list, escape, buildSelectOptions.
+   * Delegates to renderSimulationInterfaceRows, shouldRenderSupplyInterface, renderSupplyInterfaceGroup.
+   * Delegates to renderSimulationParameterFields.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const props = node?.props || {};
   const moduleTypes = helpers.moduleTypes || DEFAULT_MODULE_TYPES;
@@ -403,6 +497,13 @@ function renderUnboundSimulationFields(node, helpers = {}) {
  * 分支条件：!items.length；满足时进入对应处理路径。
  */
 function renderPythonPortRows(binding, kind, helpers) {
+  /**
+   * Render python port rows.
+   * Return case: "<div class=\"props-help\">当前没有可用端口</div>".
+   * Return case: formatted text assembled from the current values.
+   * Early exit when !items.length: "<div class=\"props-help\">当前没有可用端口</div>".
+   * Delegates to list, items.map.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const items = list(binding?.portMapping?.[kind]);
   const kindLabel = {
@@ -414,6 +515,13 @@ function renderPythonPortRows(binding, kind, helpers) {
     return '<div class="props-help">当前没有可用端口</div>';
   }
   return `<div class="props-port-list">${items.map((item, index) => {
+    /**
+     * Callback for items.map within renderPythonPortRows.
+     * @param item Item supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * @returns formatted text assembled from the current values.
+     * Delegates to vectorLength, vectorElementNames, escape.
+     */
     const fallbackName = item?.displayName || item?.varName || item?.name || `${kind} ${index + 1}`;
     const status = kind === 'inputs'
       ? (item?.connected ? '<span class="pv pv-ok">已连接</span>' : '<span class="pv pv-fault">未连接</span>')
@@ -462,8 +570,22 @@ function renderPythonPortRows(binding, kind, helpers) {
  * 返回路径：list(props.parameters) .map((item, index) => { const key = textValue(item?.key ?? item?.varName ?? item?.name, ''); if (。
  */
 function simulationParameters(props = {}) {
+  /**
+   * Coordinate simulation parameters.
+   * Return case: list(props.parameters) .map((item, index) => { const key = textValue(item?.key ?? item?.varName ?? i.
+   * Delegates to list.
+   */
   return list(props.parameters)
     .map((item, index) => {
+      /**
+       * Callback within simulationParameters for the enclosing operation.
+       * @param item Item supplied by the caller.
+       * @param index Zero-based position in the current sequence.
+       * @returns null.
+       * @returns an object with key, name, baseUnit, unit, value, min, max, step, control, options, index.
+       * Early exit when !key: null.
+       * Delegates to textValue, frequencyUnits, convertFrequencyValue.
+       */
       const key = textValue(item?.key ?? item?.varName ?? item?.name, '');
       if (!key) return null;
       const baseUnit = textValue(item?.unit, '');
@@ -510,6 +632,10 @@ const FREQUENCY_UNIT_FACTORS = {
  * 返回路径：Object.hasOwn(FREQUENCY_UNIT_FACTORS, normalized) ? normalized : ''。
  */
 function normalizeFrequencyUnit(value) {
+  /**
+   * Normalize frequency unit.
+   * Return case: the normalized value or "".
+   */
   const normalized = String(value ?? '').trim().toLowerCase();
   return Object.hasOwn(FREQUENCY_UNIT_FACTORS, normalized) ? normalized : '';
 }
@@ -520,6 +646,11 @@ function normalizeFrequencyUnit(value) {
  * 返回路径：normalizeFrequencyUnit(baseUnit) ? ['Hz', 'kHz', 'MHz', 'GHz'] : []。
  */
 function frequencyUnits(baseUnit) {
+  /**
+   * Coordinate frequency units.
+   * Return case: an array of 4 entries or an empty array.
+   * Delegates to normalizeFrequencyUnit.
+   */
   return normalizeFrequencyUnit(baseUnit)
     ? ['Hz', 'kHz', 'MHz', 'GHz']
     : [];
@@ -533,6 +664,11 @@ function frequencyUnits(baseUnit) {
  * 返回路径：Number.isFinite(numeric) && fromFactor && toFactor ? numeric * fromFactor / toFactor : value。
  */
 function convertFrequencyValue(value, fromUnit, toUnit) {
+  /**
+   * Coordinate convert frequency value.
+   * Return case: numeric * fromFactor / toFactor or the value value.
+   * Delegates to normalizeFrequencyUnit.
+   */
   const numeric = Number(value);
   const fromFactor = FREQUENCY_UNIT_FACTORS[normalizeFrequencyUnit(fromUnit)];
   const toFactor = FREQUENCY_UNIT_FACTORS[normalizeFrequencyUnit(toUnit)];
@@ -550,6 +686,13 @@ function convertFrequencyValue(value, fromUnit, toUnit) {
  * 分支条件：!parameters.length；满足时进入对应处理路径。
  */
 function renderSimulationParameterFields(node, helpers = {}) {
+  /**
+   * Render simulation parameter fields.
+   * Return case: "".
+   * Return case: formatted text assembled from the current values.
+   * Early exit when !parameters.length: "".
+   * Delegates to simulationParameters, parameters.map.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const parameters = simulationParameters(node?.props);
   if (!parameters.length) {
@@ -561,6 +704,12 @@ function renderSimulationParameterFields(node, helpers = {}) {
         <div class="pglbl">模型参数</div>
         <div class="props-help">修改后将在下一次初始化仿真时应用到后端模型。</div>
         ${parameters.map((parameter) => {
+          /**
+           * Callback for parameters.map within renderSimulationParameterFields.
+           * @param parameter Parameter supplied by the caller.
+           * @returns formatted text assembled from the current values.
+           * Delegates to escape, frequencyUnits, buildSelectOptions.
+           */
           const limits = [parameter.min !== undefined ? `min="${escape(parameter.min)}"` : '', parameter.max !== undefined ? `max="${escape(parameter.max)}"` : '', parameter.step !== undefined ? `step="${escape(parameter.step)}"` : 'step="any"'].filter(Boolean).join(' ');
           const units = frequencyUnits(parameter.baseUnit);
           const unit = units.length
@@ -591,12 +740,25 @@ function renderSimulationParameterFields(node, helpers = {}) {
  * 返回路径：values。
  */
 function readSimulationParameterValues(node, documentLike) {
+  /**
+   * Read simulation parameter values.
+   * Return case: the values value.
+   * Delegates to simulationParameters, documentLike.querySelectorAll.
+   */
   const existing = node?.props?.parameterValues && typeof node.props.parameterValues === 'object'
     ? node.props.parameterValues
     : {};
   const definitions = new Map(simulationParameters(node?.props).map((parameter) => [parameter.key, parameter]));
   const values = { ...existing };
   [...(documentLike?.querySelectorAll?.('[data-simulation-parameter]') || [])].forEach((element) => {
+    /**
+     * Callback within readSimulationParameterValues for the enclosing operation.
+     * @param element DOM element participating in the current interaction.
+     * @returns undefined.
+     * Early exit when !key || !parameter || !Number.isFinite(numeric): undefined.
+     * Updates member state: values[].
+     * Delegates to definitions.get, documentLike.querySelector, convertFrequencyValue.
+     */
     const key = String(element.dataset?.simulationParameter ?? '').trim();
     const parameter = definitions.get(key);
     const numeric = Number(element.value);
@@ -614,9 +776,20 @@ function readSimulationParameterValues(node, documentLike) {
  * 返回路径：units。
  */
 function readSimulationParameterUnits(node, documentLike) {
+  /**
+   * Read simulation parameter units.
+   * Return case: the units value.
+   * Delegates to simulationParameters, documentLike.querySelectorAll.
+   */
   const definitions = new Map(simulationParameters(node?.props).map((parameter) => [parameter.key, parameter]));
   const units = { ...(node?.props?.parameterUnits ?? {}) };
   [...(documentLike?.querySelectorAll?.('[data-simulation-parameter-unit]') || [])].forEach((element) => {
+    /**
+     * Callback within readSimulationParameterUnits for the enclosing operation.
+     * @param element DOM element participating in the current interaction.
+     * Updates member state: units[].
+     * Delegates to definitions.has, frequencyUnits, definitions.get.
+     */
     const key = String(element.dataset?.simulationParameterUnit ?? '').trim();
     if (key && definitions.has(key) && frequencyUnits(definitions.get(key).baseUnit).includes(element.value)) {
       units[key] = element.value;
@@ -633,6 +806,12 @@ function readSimulationParameterUnits(node, documentLike) {
  * 返回路径：` <div class="pgroup"> <div class="pglbl">仿真块设置</div> <div class="props-field"><label>模块名称</label><input id="prop-name" 。
  */
 function renderBoundSimulationFields(node, binding, helpers = {}) {
+  /**
+   * Render bound simulation fields.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to escape, renderPythonPortRows, shouldRenderSupplyInterface.
+   * Delegates to renderSupplyInterfaceGroup, renderSimulationParameterFields.
+   */
   const escape = helpers.escapeHtml || escapeHtml;
   const props = node?.props || {};
 
@@ -666,10 +845,22 @@ function renderBoundSimulationFields(node, binding, helpers = {}) {
  * 返回路径：current.map((item, index) => { const type = String(documentLike?.querySelector?.(`[data-simulation-power-type="${index}"。
  */
 function readPowerInputs(props, documentLike) {
+  /**
+   * Read power inputs.
+   * Return case: the mapped collection.
+   * Delegates to list, current.map.
+   */
   const current = list(props.powerInputs).length
     ? list(props.powerInputs)
     : [{ name: '电源输入', voltage: '28V', supplyType: 'DC' }];
   return current.map((item, index) => {
+    /**
+     * Callback for current.map within readPowerInputs.
+     * @param item Item supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * @returns an object with name, type, supplyType, voltage; spread fields preserve the supplied base record.
+     * Delegates to documentLike.querySelector.
+     */
     const type = String(documentLike?.querySelector?.(`[data-simulation-power-type="${index}"]`)?.value || item?.supplyType || 'DC').toUpperCase() === 'AC' ? 'AC' : 'DC';
     const voltageValue = Number(documentLike?.querySelector?.(`[data-simulation-power-voltage="${index}"]`)?.value);
     const fallback = Number.parseFloat(String(item?.voltage || '28'));
@@ -689,6 +880,13 @@ function readPowerInputs(props, documentLike) {
  * 分支条件：binding?.bound；满足时进入对应处理路径。
  */
 export function renderSimulationBlockFieldsFromSchema(node, helpers = {}) {
+  /**
+   * Render simulation block fields from schema.
+   * Return case: the result of renderBoundSimulationFields.
+   * Return case: the result of renderUnboundSimulationFields.
+   * Early exit when binding?.bound: the result of renderBoundSimulationFields.
+   * Delegates to renderBoundSimulationFields, renderUnboundSimulationFields.
+   */
   const binding = helpers.binding || null;
   if (binding?.bound) {
     return renderBoundSimulationFields(node, binding, helpers);
@@ -705,6 +903,14 @@ export function renderSimulationBlockFieldsFromSchema(node, helpers = {}) {
  * 分支条件：binding?.bound；满足时进入对应处理路径。
  */
 export function readSimulationBlockValuesFromPanel(node, documentLike, helpers = {}) {
+  /**
+   * Read simulation block values from panel.
+   * Return case: an object with values, portDisplayNames, shouldPruneInvalidEdges; spread fields preserve the supplied base record.
+   * Return case: an object with values, shouldPruneInvalidEdges.
+   * Delegates to shouldRenderSupplyInterface, readPowerInputs, textValue.
+   * Delegates to documentLike.getElementById, readSimulationParameterValues, readSimulationParameterUnits.
+   * Delegates to clampInterfaceCount, list, normalizeSimulationInterfaceList.
+   */
   const props = node?.props || {};
   const binding = helpers.binding || null;
   const supplyValues = shouldRenderSupplyInterface(node, helpers)
@@ -713,12 +919,37 @@ export function readSimulationBlockValuesFromPanel(node, documentLike, helpers =
 
   if (binding?.bound) {
     const portDisplayNames = ['inputs', 'outputs', 'middleVars'].reduce((result, kind) => {
+      /**
+       * Callback within readSimulationBlockValuesFromPanel for the enclosing operation.
+       * @param result Result produced by an earlier stage of the operation.
+       * @param kind Kind supplied by the caller.
+       * @returns the result value.
+       * Updates member state: result[].
+       * Delegates to documentLike.querySelectorAll.
+       */
       result[kind] = [...(documentLike?.querySelectorAll?.(`[data-python-port-display-name][data-python-port-kind="${kind}"]`) || [])]
         .map((element, index) => textValue(element.value, list(binding?.portMapping?.[kind])[index]?.displayName || ''));
       return result;
     }, {});
     const portVectorElementNames = ['inputs', 'outputs'].reduce((result, kind) => {
+      /**
+       * Callback within readSimulationBlockValuesFromPanel for the enclosing operation.
+       * @param result Result produced by an earlier stage of the operation.
+       * @param kind Kind supplied by the caller.
+       * @returns the result value.
+       * Updates member state: result[].
+       * Delegates to list.
+       */
       result[kind] = list(binding?.portMapping?.[kind]).map((port, portIndex) => {
+        /**
+         * Callback within readSimulationBlockValuesFromPanel for the enclosing operation.
+         * @param port Port metadata for the selected component interface.
+         * @param portIndex Zero-based port index.
+         * @returns an empty array.
+         * @returns the result of Array.from.
+         * Early exit when !length: an empty array.
+         * Delegates to vectorLength, vectorElementNames.
+         */
         const length = vectorLength(port);
         if (!length) return [];
         const currentNames = vectorElementNames(port, length);
@@ -731,7 +962,24 @@ export function readSimulationBlockValuesFromPanel(node, documentLike, helpers =
     }, {});
     const hasVectorElementNames = Object.values(portVectorElementNames).some((ports) => ports.some((names) => names.length));
     const portScalarElementNames = ['inputs', 'outputs'].reduce((result, kind) => {
+      /**
+       * Callback within readSimulationBlockValuesFromPanel for the enclosing operation.
+       * @param result Result produced by an earlier stage of the operation.
+       * @param kind Kind supplied by the caller.
+       * @returns the result value.
+       * Updates member state: result[].
+       * Delegates to list.
+       */
       result[kind] = list(binding?.portMapping?.[kind]).map((port, portIndex) => {
+        /**
+         * Callback within readSimulationBlockValuesFromPanel for the enclosing operation.
+         * @param port Port metadata for the selected component interface.
+         * @param portIndex Zero-based port index.
+         * @returns an empty array.
+         * @returns an array of 1 entries.
+         * Early exit when vectorLength(port): an empty array.
+         * Delegates to vectorLength, scalarElementNames, textValue.
+         */
         if (vectorLength(port)) return [];
         const currentName = scalarElementNames(port)[0];
         return [textValue(

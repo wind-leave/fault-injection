@@ -34,6 +34,12 @@ const BACKEND_VIEW_REFRESH_INTERVAL_MS = 100;
  * 分支条件：!Number.isFinite(requested)；满足时进入对应处理路径。
  */
 function getRequestedBackendStepBatch(sim, state = {}) {
+  /**
+   * Resolve requested backend step batch.
+   * Return case: 1.
+   * Return case: the result of Math.min.
+   * Early exit when !Number.isFinite(requested): 1.
+   */
   const requested = Number.parseInt(sim?.requestSteps ?? state?.simulationRequestSteps, 10);
   if (!Number.isFinite(requested)) {
     return 1;
@@ -47,6 +53,10 @@ function getRequestedBackendStepBatch(sim, state = {}) {
  * 返回路径：target.__GZ_BACKEND_SIMULATION__。
  */
 function getBackendApi(target) {
+  /**
+   * Resolve backend api.
+   * Return case: target.__GZ_BACKEND_SIMULATION__.
+   */
   return target.__GZ_BACKEND_SIMULATION__;
 }
 
@@ -56,6 +66,10 @@ function getBackendApi(target) {
  * 返回路径：target.__GZ_SIM__。
  */
 function getSimulationState(target) {
+  /**
+   * Resolve simulation state.
+   * Return case: target.__GZ_SIM__.
+   */
   return target.__GZ_SIM__;
 }
 
@@ -65,6 +79,10 @@ function getSimulationState(target) {
  * 返回路径：target.__GZ_STATE__ ?? {}。
  */
 function getWorkbenchState(target) {
+  /**
+   * Resolve workbench state.
+   * Return case: target.__GZ_STATE__ ?? {}.
+   */
   return target.__GZ_STATE__ ?? {};
 }
 
@@ -74,6 +92,11 @@ function getWorkbenchState(target) {
  * 返回路径：JSON.stringify(points)。
  */
 function observationSignature(state = {}) {
+  /**
+   * Coordinate observation signature.
+   * Return case: serialized JSON text.
+   * Delegates to pointLists.flatMap.
+   */
   const pointLists = [
     state.manualDiagnosticTestPoints,
     state.diagnosticTestPoints,
@@ -103,6 +126,11 @@ function observationSignature(state = {}) {
  * 分支条件：list.length > limit；满足时进入对应处理路径。
  */
 function pushLimitedSample(list, sample, limit = DEFAULT_SAMPLE_LIMIT) {
+  /**
+   * Coordinate push limited sample.
+   * Updates member state: list.
+   * Delegates to list.push, list.splice.
+   */
   list.push(sample);
   if (list.length > limit) {
     list.splice(0, list.length - limit);
@@ -119,6 +147,12 @@ function pushLimitedSample(list, sample, limit = DEFAULT_SAMPLE_LIMIT) {
  * 成员写入：list[start]；调用时需考虑这些状态变更。
  */
 function pushComplexSpectrumSample(list, sample, limit) {
+  /**
+   * Coordinate push complex spectrum sample.
+   * Return case: undefined.
+   * Updates member state: list, list[].
+   * Delegates to list.push.
+   */
   if (list.length < limit) {
     list.push(sample);
     return;
@@ -141,6 +175,10 @@ function pushComplexSpectrumSample(list, sample, limit) {
  * 返回路径：Math.min(Math.max(Number.isFinite(requested) ? requested : 1024, 16), 1048576)。
  */
 function spectrumAnalysisSampleLimit(node) {
+  /**
+   * Coordinate spectrum analysis sample limit.
+   * Return case: the result of Math.min.
+   */
   const requested = Math.round(Number(node?.props?.fftSize));
   // The spectrum analyzer keeps one FFT-sized ring capture.  This preserves
   // the original simulation timebase without allowing an unbounded history.
@@ -154,6 +192,11 @@ function spectrumAnalysisSampleLimit(node) {
  * 返回路径：Array.from(new Map(items.filter((item) => item?.id).map((item) => [item.id, item])).values())。
  */
 function workbenchItems(state, key) {
+  /**
+   * Coordinate workbench items.
+   * Return case: the result of Array.from.
+   * Delegates to items.filter.
+   */
   const fallbackKey = key === 'modelNodes' ? 'nodes' : key === 'modelEdges' ? 'edges' : key;
   const canvasKey = key === 'modelNodes' ? 'nodes' : key === 'modelEdges' ? 'edges' : key;
   const items = [
@@ -172,6 +215,11 @@ function workbenchItems(state, key) {
  * 返回路径：candidates.find((ports) => Array.isArray(ports) && ports.length) ?? []。
  */
 function outputPortsForNode(node) {
+  /**
+   * Coordinate output ports for node.
+   * Return case: candidates.find((ports) => Array.isArray(ports) && ports.length) ?? [].
+   * Delegates to candidates.find.
+   */
   const candidates = [
     node?.outputs,
     node?.props?.outputs,
@@ -186,6 +234,11 @@ function outputPortsForNode(node) {
  * 返回路径：Array.isArray(value) ? value.map(cloneRuntimeSignal) : value。
  */
 function cloneRuntimeSignal(value) {
+  /**
+   * Copy runtime signal.
+   * Return case: the mapped collection or the value value.
+   * Delegates to value.map.
+   */
   return Array.isArray(value)
     ? value.map(cloneRuntimeSignal)
     : value;
@@ -203,6 +256,16 @@ function cloneRuntimeSignal(value) {
  * 后续分支条件：Object.prototype.hasOwnProperty.call(outputs, key)；按函数中的先后顺序参与处理。
  */
 function outputSignalForPort(outputs, node, portIndex = 0) {
+  /**
+   * Coordinate output signal for port.
+   * Return case: the result of cloneRuntimeSignal or the undefined value.
+   * Return case: the undefined value.
+   * Return case: the result of cloneRuntimeSignal.
+   * Early exit when Array.isArray(outputs) || Number.isFinite(Number(outputs)): the result of cloneRuntimeSignal or the undefined value.
+   * Early exit when !outputs || typeof outputs !== 'object': the undefined value.
+   * Early exit when Object.prototype.hasOwnProperty.call(outputs, key): the result of cloneRuntimeSignal.
+   * Delegates to cloneRuntimeSignal, outputPortsForNode.
+   */
   const index = Math.max(0, Math.trunc(Number(portIndex) || 0));
   if (Array.isArray(outputs) || Number.isFinite(Number(outputs))) {
     return index === 0 ? cloneRuntimeSignal(outputs) : undefined;
@@ -245,6 +308,15 @@ function outputSignalForPort(outputs, node, portIndex = 0) {
  * 分支条件：!outputs || typeof outputs !== 'object'；满足时进入对应处理路径。
  */
 function orderedBackendNodeOutputs(outputs, node) {
+  /**
+   * Coordinate ordered backend node outputs.
+   * Return case: an array of 1 entries.
+   * Return case: an empty array.
+   * Return case: the result of Array.from.
+   * Early exit when Array.isArray(outputs) || Number.isFinite(Number(outputs)): an array of 1 entries.
+   * Early exit when !outputs || typeof outputs !== 'object': an empty array.
+   * Delegates to cloneRuntimeSignal, outputPortsForNode.
+   */
   if (Array.isArray(outputs) || Number.isFinite(Number(outputs))) {
     return [cloneRuntimeSignal(outputs)];
   }
@@ -266,6 +338,15 @@ function orderedBackendNodeOutputs(outputs, node) {
  * 成员写入：sim.actual、runtimeBucket.nodeStates、runtimeBucket.edgeStates；调用时需考虑这些状态变更。
  */
 function syncBackendRuntimeState(target, componentSteps) {
+  /**
+   * Synchronize backend runtime state.
+   * Return case: undefined.
+   * Early exit when !sim || !latestStep: undefined.
+   * Early exit when !stepOutputs || typeof stepOutputs !== 'object': undefined.
+   * Updates member state: sim.actual, runtimeBucket.nodeStates, runtimeBucket.edgeStates.
+   * Delegates to getSimulationState, componentSteps.at, getWorkbenchState.
+   * Delegates to workbenchItems, nodes.map, edges.forEach.
+   */
   const sim = getSimulationState(target);
   const latestStep = componentSteps.at(-1);
   if (!sim || !latestStep) {
@@ -286,6 +367,14 @@ function syncBackendRuntimeState(target, componentSteps) {
   }
 
   Object.entries(stepOutputs).forEach(([nodeId, outputs]) => {
+    /**
+     * Callback within syncBackendRuntimeState for the enclosing operation.
+     * @param [nodeId, outputs] [node id, outputs] supplied by the caller.
+     * @returns undefined.
+     * Early exit when !orderedOutputs.length: undefined.
+     * Updates member state: runtimeBucket.nodeStates[], nodeState.lastOutputs, nodeState.lastOutput.
+     * Delegates to orderedBackendNodeOutputs, nodesById.get, orderedOutputs.map.
+     */
     const orderedOutputs = orderedBackendNodeOutputs(outputs, nodesById.get(nodeId));
     if (!orderedOutputs.length) {
       return;
@@ -296,6 +385,14 @@ function syncBackendRuntimeState(target, componentSteps) {
   });
 
   edges.forEach((edge) => {
+    /**
+     * Callback for edges.forEach within syncBackendRuntimeState.
+     * @param edge Connection record joining source and target ports.
+     * @returns undefined.
+     * Early exit when value === undefined: undefined.
+     * Updates member state: runtimeBucket.edgeStates[], edgeState.lastOutput.
+     * Delegates to cloneRuntimeSignal.
+     */
     const sourceState = runtimeBucket.nodeStates[edge.sourceNodeId];
     const portIndex = Math.max(0, Math.trunc(Number(edge.sourcePortIndex) || 0));
     const value = sourceState?.lastOutputs?.[portIndex];
@@ -316,6 +413,11 @@ function syncBackendRuntimeState(target, componentSteps) {
  * 返回路径：Number.isFinite(value) ? value : NaN。
  */
 function outputValueForPort(outputs, node, portIndex = 0, vectorIndex = null) {
+  /**
+   * Coordinate output value for port.
+   * Return case: the value value or the na n value.
+   * Delegates to outputSignalForPort.
+   */
   const signal = outputSignalForPort(outputs, node, portIndex);
   const selected = Array.isArray(signal)
     ? signal[Math.max(0, Math.trunc(Number(vectorIndex) || 0))]
@@ -333,6 +435,11 @@ function outputValueForPort(outputs, node, portIndex = 0, vectorIndex = null) {
  * 返回路径：Array.isArray(signal) ? signal[Math.min(Math.max(0, Math.trunc(Number(vectorIndex) || 0)), Math.max(0, signal.length - 1。
  */
 function complexEnvelopeValueForPort(outputs, node, portIndex = 0, vectorIndex = 0) {
+  /**
+   * Coordinate complex envelope value for port.
+   * Return case: signal[Math.min(Math.max(0, Math.trunc(Number(vectorIndex) || 0)), Math.max(0, signal.length - 1))] or the signal value.
+   * Delegates to outputSignalForPort.
+   */
   const signal = outputSignalForPort(outputs, node, portIndex);
   return Array.isArray(signal)
     ? signal[Math.min(Math.max(0, Math.trunc(Number(vectorIndex) || 0)), Math.max(0, signal.length - 1))]
@@ -345,6 +452,10 @@ function complexEnvelopeValueForPort(outputs, node, portIndex = 0, vectorIndex =
  * 返回路径：Number.isFinite(selectedChannel) && selectedChannel > 0 ? selectedChannel - 1 : 0。
  */
 function selectedInstrumentVectorIndex(node) {
+  /**
+   * Coordinate selected instrument vector index.
+   * Return case: selectedChannel - 1 or 0.
+   */
   const selectedChannel = Math.trunc(Number(node?.props?.vectorChannel));
   return Number.isFinite(selectedChannel) && selectedChannel > 0 ? selectedChannel - 1 : 0;
 }
@@ -360,6 +471,14 @@ function selectedInstrumentVectorIndex(node) {
  * 后续分支条件：!mapping?.sourceNodeId；按函数中的先后顺序参与处理。
  */
 function resolveInstrumentOutputSource(edge, state, nodesById) {
+  /**
+   * Resolve instrument output source.
+   * Return case: an object with nodeId, node, portIndex.
+   * Early exit when node?.type !== 'subsystem_block': an object with nodeId, node, portIndex.
+   * Early exit when !mapping?.sourceNodeId: an object with nodeId, node, portIndex.
+   * Updates member state: visited.
+   * Delegates to visited.has, visited.add, nodesById.get.
+   */
   let nodeId = String(edge?.sourceNodeId ?? '');
   let portIndex = Math.max(0, Math.trunc(Number(edge?.sourcePortIndex) || 0));
   const visited = new Set();
@@ -410,6 +529,13 @@ function resolveInstrumentOutputSource(edge, state, nodesById) {
  * 分支条件：!binding.measurementTargetId；满足时进入对应处理路径。
  */
 function multimeterTargetFor(node, nodesById, edgesById) {
+  /**
+   * Coordinate multimeter target for.
+   * Return case: null.
+   * Return case: edgesById.get(binding.measurementTargetId) ?? null or nodesById.get(binding.measurementTargetId) ?? null.
+   * Early exit when !binding.measurementTargetId: null.
+   * Delegates to normalizeMultimeterBinding, edgesById.get, nodesById.get.
+   */
   const binding = normalizeMultimeterBinding(node?.props);
   if (!binding.measurementTargetId) return null;
   return binding.measurementTargetKind === 'edge'
@@ -431,6 +557,16 @@ function multimeterTargetFor(node, nodesById, edgesById) {
  * 分支条件：!incoming；满足时进入对应处理路径。
  */
 function multimeterNodeReading(stepOutputs, node, mode, incomingEdges = [], nodesById, state) {
+  /**
+   * Coordinate multimeter node reading.
+   * Return case: 1.
+   * Return case: the na n value.
+   * Return case: the result of outputValueForPort.
+   * Early exit when kind === 'resistance' || kind === 'continuity': 1.
+   * Early exit when !incoming: the na n value.
+   * Delegates to getMultimeterMeasurementKind, incomingEdges.filter, resolveInstrumentOutputSource.
+   * Delegates to outputValueForPort.
+   */
   const kind = getMultimeterMeasurementKind(mode);
   if (kind === 'resistance' || kind === 'continuity') {
     return 1;
@@ -455,6 +591,11 @@ function multimeterNodeReading(stepOutputs, node, mode, incomingEdges = [], node
  * 返回路径：evaluateMultimeterLeads({ positiveLead: node?.props?.positiveLead, negativeLead: node?.props?.negativeLead }, nodes, edg。
  */
 function multimeterLeadPairFor(node, nodes, edges) {
+  /**
+   * Coordinate multimeter lead pair for.
+   * Return case: the result of evaluateMultimeterLeads.
+   * Delegates to evaluateMultimeterLeads.
+   */
   return evaluateMultimeterLeads({
     positiveLead: node?.props?.positiveLead,
     negativeLead: node?.props?.negativeLead
@@ -478,6 +619,17 @@ function multimeterLeadPairFor(node, nodes, edges) {
  * 后续分支条件：kind === 'resistance' || kind === 'continuity'；按函数中的先后顺序参与处理。
  */
 function multimeterLeadReading(stepOutputs, pair, mode, nodesById, edges, state) {
+  /**
+   * Coordinate multimeter lead reading.
+   * Return case: the na n value.
+   * Return case: value * pair.polarity or the na n value.
+   * Return case: pair.polarity.
+   * Early exit when !pair?.valid: the na n value.
+   * Early exit when pair.targetKind !== 'edge': the na n value.
+   * Early exit when pair.targetKind !== 'component': the na n value.
+   * Delegates to getMultimeterMeasurementKind, edges.find, resolveInstrumentOutputSource.
+   * Delegates to outputValueForPort, edges.filter.
+   */
   if (!pair?.valid) return NaN;
   const kind = getMultimeterMeasurementKind(mode);
   if (kind === 'current') {
@@ -511,6 +663,16 @@ function multimeterLeadReading(stepOutputs, pair, mode, nodesById, edges, state)
  * 成员写入：sim.actual.instrumentSamples；调用时需考虑这些状态变更。
  */
 function appendBackendInstrumentSamples(target, componentSteps, componentTimes, curveTimes, sampleLimit) {
+  /**
+   * Append backend instrument samples.
+   * Return case: undefined.
+   * Early exit when !sim || !componentSteps.length: undefined.
+   * Early exit when !instruments.length: undefined.
+   * Updates member state: sim.actual.instrumentSamples.
+   * Delegates to getSimulationState, getWorkbenchState, workbenchItems.
+   * Delegates to nodes.map, edges.map, nodes.filter.
+   * Delegates to instruments.forEach.
+   */
   const sim = getSimulationState(target);
   const state = getWorkbenchState(target);
   if (!sim || !componentSteps.length) {
@@ -531,6 +693,12 @@ function appendBackendInstrumentSamples(target, componentSteps, componentTimes, 
       target: node.type === 'instrument_multimeter' ? multimeterLeadPairFor(node, nodes, edges) : null
     }))
     .filter(({ node, incoming, target }) => {
+      /**
+       * Callback within appendBackendInstrumentSamples for the enclosing operation.
+       * @param { node, incoming, target } { node, incoming, target } supplied by the caller.
+       * @returns activeEdges.length > 0 || Boolean(target?.valid) or the comparison result.
+       * Delegates to incoming.filter.
+       */
       const activeEdges = incoming.filter((edge) => nodesById.has(edge.sourceNodeId));
       return node.type === 'instrument_multimeter'
         ? activeEdges.length > 0 || Boolean(target?.valid)
@@ -544,12 +712,26 @@ function appendBackendInstrumentSamples(target, componentSteps, componentTimes, 
   sim.actual.instrumentSamples ??= {};
 
   instruments.forEach(({ node, incoming: incomingEdges, target }) => {
+    /**
+     * Callback for instruments.forEach within appendBackendInstrumentSamples.
+     * @param { node, incoming: incomingEdges, target } { node, incoming: incoming edges, target } supplied by the caller.
+     * Updates member state: sim.actual.instrumentSamples[].
+     * Delegates to resolveInstrumentOutputSource, componentSteps.forEach.
+     */
     const incoming = incomingEdges[0];
     const source = resolveInstrumentOutputSource(incoming, state, nodesById);
     const actualSamples = sim.actual.instrumentSamples[node.id] ??= [];
     const spectrumOnly = node.type === 'instrument_spectrum';
 
     componentSteps.forEach((step, index) => {
+      /**
+       * Callback for componentSteps.forEach within appendBackendInstrumentSamples.
+       * @param step Step supplied by the caller.
+       * @param index Zero-based position in the current sequence.
+       * @returns undefined.
+       * Early exit when actualSamples.at(-1)?.t === time: undefined.
+       * Delegates to actualSamples.at, incomingEdges.some, multimeterNodeReading.
+       */
       const time = Number.isFinite(Number(step?.time))
         ? Number(step.time)
         : Number.isFinite(Number(componentTimes[index]))
@@ -617,6 +799,10 @@ function appendBackendInstrumentSamples(target, componentSteps, componentTimes, 
  * 返回字段：time（时间）、actual（实际）。
  */
 function cloneComponentOutputStep(step) {
+  /**
+   * Copy component output step.
+   * Return case: an object with time, actual; spread fields preserve the supplied base record.
+   */
   return {
     time: Number(step?.time ?? 0),
     actual: JSON.parse(JSON.stringify(step?.actual ?? {})),
@@ -634,6 +820,11 @@ function cloneComponentOutputStep(step) {
  * 成员写入：sim.componentOutputs、sim.componentOutputs.time、sim.componentOutputs.steps；调用时需考虑这些状态变更。
  */
 function ensureComponentOutputTrace(sim) {
+  /**
+   * Ensure component output trace.
+   * Return case: sim.componentOutputs.
+   * Updates member state: sim.componentOutputs, sim.componentOutputs.time, sim.componentOutputs.steps.
+   */
   if (!sim.componentOutputs || typeof sim.componentOutputs !== 'object') {
     sim.componentOutputs = { time: [], steps: [] };
   }
@@ -656,6 +847,12 @@ function ensureComponentOutputTrace(sim) {
  * 成员写入：runtimeBucket.scopeSamples、runtimeBucket.scopeSamples[scopeId]、current.ch1、current.ch2；调用时需考虑这些状态变更。
  */
 function ensureScopeChannelBucket(runtimeBucket, scopeId) {
+  /**
+   * Ensure scope channel bucket.
+   * Return case: runtimeBucket.scopeSamples[scopeId].
+   * Updates member state: runtimeBucket.scopeSamples, runtimeBucket.scopeSamples[], current.ch1.
+   * Updates member state: current.ch2.
+   */
   if (!runtimeBucket.scopeSamples) {
     runtimeBucket.scopeSamples = {};
   }
@@ -679,6 +876,16 @@ function ensureScopeChannelBucket(runtimeBucket, scopeId) {
  * 后续分支条件：!scopeId || !['ch1', 'ch2'].includes(channel)；按函数中的先后顺序参与处理。
  */
 function parseChannelKey(key) {
+  /**
+   * Parse channel key.
+   * Return case: null.
+   * Return case: an object with scopeId, channel.
+   * Early exit when !key.endsWith('.actual'): null.
+   * Early exit when separatorIndex < 0: null.
+   * Early exit when !scopeId || !['ch1', 'ch2'].includes(channel): null.
+   * Delegates to key.endsWith, key.slice, measurementId.lastIndexOf.
+   * Delegates to measurementId.slice.
+   */
   if (!key.endsWith('.actual')) {
     return null;
   }
@@ -702,6 +909,12 @@ function parseChannelKey(key) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function refreshRuntimeViews(target, status = 'stepped') {
+  /**
+   * Refresh runtime views.
+   * Delegates to syncSimulationControls, target.renderScopeWindows, target.renderMultimeterWindow.
+   * Delegates to target.renderSpectrumInstrument, target.refreshDisplayConsolePanel, target.renderSimulationViewPanel.
+   * Delegates to target.updateUI, target.publishSimulationRuntimeSummary.
+   */
   syncSimulationControls(target);
   target.renderScopeWindows?.();
   target.renderMultimeterWindow?.();
@@ -721,6 +934,12 @@ function refreshRuntimeViews(target, status = 'stepped') {
  * 分支条件：!element；满足时进入对应处理路径。
  */
 function setButtonEnabled(target, id, enabled) {
+  /**
+   * Set button enabled.
+   * Return case: undefined.
+   * Early exit when !element: undefined.
+   * Delegates to target.document.getElementById, element.classList.toggle.
+   */
   const element = target.document?.getElementById?.(id);
   if (!element) {
     return;
@@ -738,6 +957,13 @@ function setButtonEnabled(target, id, enabled) {
  * 后续分支条件：sim.inited；按函数中的先后顺序参与处理。
  */
 function syncSimulationControls(target) {
+  /**
+   * Synchronize simulation controls.
+   * Return case: undefined.
+   * Early exit when !sim || !state.sysLoaded: undefined.
+   * Delegates to getSimulationState, getWorkbenchState, setButtonEnabled.
+   * Delegates to target.document.getElementById.
+   */
   const sim = getSimulationState(target);
   const state = getWorkbenchState(target);
   if (!sim || !state.sysLoaded) {
@@ -781,6 +1007,14 @@ function syncSimulationControls(target) {
  * 成员写入：sim.actual.scopeSamples、sim.actual.instrumentSamples、sim.reference.scopeSamples、sim.reference.instrumentSamples、sim.componentOutputs、sim.spectrumSampling、sim.hasSamples；调用时需考虑这些状态变更。
  */
 function resetBackendRuntimeSamples(sim) {
+  /**
+   * Reset backend runtime samples.
+   * Return case: undefined.
+   * Early exit when !sim: undefined.
+   * Updates member state: sim.actual.scopeSamples, sim.actual.instrumentSamples, sim.reference.scopeSamples.
+   * Updates member state: sim.reference.instrumentSamples, sim.componentOutputs, sim.spectrumSampling.
+   * Updates member state: sim.hasSamples.
+   */
   if (!sim) {
     return;
   }
@@ -806,6 +1040,13 @@ function resetBackendRuntimeSamples(sim) {
  * 成员写入：sim.backendRunGeneration、sim.backendStepPending；调用时需考虑这些状态变更。
  */
 function beginBackendRunGeneration(sim) {
+  /**
+   * Coordinate begin backend run generation.
+   * Return case: 0.
+   * Return case: sim.backendRunGeneration.
+   * Early exit when !sim: 0.
+   * Updates member state: sim.backendRunGeneration, sim.backendStepPending.
+   */
   if (!sim) {
     return 0;
   }
@@ -822,6 +1063,11 @@ function beginBackendRunGeneration(sim) {
  * 异步接口：返回 Promise，调用方需等待完成后读取结果。
  */
 async function waitForBackendSessionCleanup(sim) {
+  /**
+   * Coordinate wait for backend session cleanup.
+   * Return case: undefined.
+   * Early exit when !cleanup || typeof cleanup.then !== 'function': undefined.
+   */
   const cleanup = sim?.backendSessionCleanup;
   if (!cleanup || typeof cleanup.then !== 'function') {
     return;
@@ -845,6 +1091,14 @@ async function waitForBackendSessionCleanup(sim) {
  * 成员写入：sim.backendSessionCleanup；调用时需考虑这些状态变更。
  */
 function queueBackendSessionCleanup(sim, api, sessionId, options = {}) {
+  /**
+   * Coordinate queue backend session cleanup.
+   * Return case: the result of Promise.resolve.
+   * Return case: the cleanup value.
+   * Early exit when !sim || !sessionId || !api?.deleteSession: the result of Promise.resolve.
+   * Updates member state: sim.backendSessionCleanup.
+   * Delegates to Promise.resolve, previousCleanup.then, cleanup.finally.
+   */
   if (!sim || !sessionId || !api?.deleteSession) {
     return Promise.resolve();
   }
@@ -856,6 +1110,10 @@ function queueBackendSessionCleanup(sim, api, sessionId, options = {}) {
     });
   sim.backendSessionCleanup = cleanup;
   cleanup.finally(() => {
+    /**
+     * Callback for cleanup.finally within queueBackendSessionCleanup.
+     * Updates member state: sim.backendSessionCleanup.
+     */
     if (sim.backendSessionCleanup === cleanup) {
       sim.backendSessionCleanup = null;
     }
@@ -878,6 +1136,16 @@ function queueBackendSessionCleanup(sim, api, sessionId, options = {}) {
  * 成员写入：sim.time、sim.stepIndex、sim.hasSamples、getWorkbenchState(target).step、getWorkbenchState(target).simDone；调用时需考虑这些状态变更。
  */
 export function appendBackendSimulationChunk(target, chunk, { sampleLimit = DEFAULT_SAMPLE_LIMIT } = {}) {
+  /**
+   * Append backend simulation chunk.
+   * Return case: false.
+   * Return case: the comparison result.
+   * Early exit when !sim || chunk?.status === 'error': false.
+   * Updates member state: sim.time, sim.stepIndex, sim.hasSamples.
+   * Delegates to getSimulationState, ensureComponentOutputTrace, componentSteps.forEach.
+   * Delegates to syncBackendRuntimeState, appendBackendInstrumentSamples, times.at.
+   * Delegates to getWorkbenchState.
+   */
   const sim = getSimulationState(target);
   if (!sim || chunk?.status === 'error') {
     return false;
@@ -890,12 +1158,25 @@ export function appendBackendSimulationChunk(target, chunk, { sampleLimit = DEFA
   const componentSteps = Array.isArray(componentOutputs.steps) ? componentOutputs.steps : [];
 
   Object.entries(channels).forEach(([key, values]) => {
+    /**
+     * Callback within appendBackendSimulationChunk for the enclosing operation.
+     * @param [key, values] [key, values] supplied by the caller.
+     * @returns undefined.
+     * Early exit when !parsed || !Array.isArray(values): undefined.
+     * Delegates to parseChannelKey, ensureScopeChannelBucket, values.forEach.
+     */
     const parsed = parseChannelKey(key);
     if (!parsed || !Array.isArray(values)) {
       return;
     }
     const scopeBucket = ensureScopeChannelBucket(sim.actual, parsed.scopeId);
     values.forEach((value, index) => {
+      /**
+       * Callback for values.forEach within appendBackendSimulationChunk.
+       * @param value Value supplied for normalization, formatting or assignment.
+       * @param index Zero-based position in the current sequence.
+       * Delegates to reconstructRealRfSample, pushLimitedSample.
+       */
       const time = Number.isFinite(Number(times[index])) ? Number(times[index]) : Number(sim.time || 0);
       const waveformValue = reconstructRealRfSample(value, time);
       pushLimitedSample(scopeBucket[parsed.channel], { t: time, actual: Number(waveformValue) }, sampleLimit);
@@ -903,6 +1184,13 @@ export function appendBackendSimulationChunk(target, chunk, { sampleLimit = DEFA
   });
 
   componentSteps.forEach((step, index) => {
+    /**
+     * Callback for componentSteps.forEach within appendBackendSimulationChunk.
+     * @param step Step supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * Updates member state: componentOutputTrace.time, componentOutputTrace.steps.
+     * Delegates to componentOutputTrace.time.push, componentOutputTrace.steps.push, cloneComponentOutputStep.
+     */
     const time = Number.isFinite(Number(step?.time))
       ? Number(step.time)
       : Number.isFinite(Number(componentTimes[index]))
@@ -948,6 +1236,11 @@ export function appendBackendSimulationChunk(target, chunk, { sampleLimit = DEFA
  * 返回路径：Boolean( api?.buildExecutablePackage && api?.createSession && api?.stepSession && api?.deleteSession )。
  */
 function isBackendRuntimeAvailable(target) {
+  /**
+   * Determine backend runtime available.
+   * Return case: the result of Boolean.
+   * Delegates to getBackendApi.
+   */
   const api = getBackendApi(target);
   return Boolean(
     api?.buildExecutablePackage
@@ -965,6 +1258,12 @@ function isBackendRuntimeAvailable(target) {
  * 返回路径：undefined。
  */
 function callLegacy(options, callback) {
+  /**
+   * Coordinate call legacy.
+   * Return case: the result of callback.
+   * Return case: the undefined value.
+   * Delegates to callback, options.onError.
+   */
   try {
     return callback?.();
   } catch (error) {
@@ -984,6 +1283,11 @@ function callLegacy(options, callback) {
  * 成员写入：sim.backendSessionId、sim.backendRunId、sim.staleBackendSessionId；调用时需考虑这些状态变更。
  */
 async function discardBackendSession(sim, api, options = {}) {
+  /**
+   * Coordinate discard backend session.
+   * Updates member state: sim.backendSessionId, sim.backendRunId, sim.staleBackendSessionId.
+   * Delegates to waitForBackendSessionCleanup, queueBackendSessionCleanup.
+   */
   const sessionId = sim?.backendSessionId || sim?.staleBackendSessionId;
   if (sim) {
     sim.backendSessionId = '';
@@ -1010,6 +1314,18 @@ async function discardBackendSession(sim, api, options = {}) {
  * 成员写入：sim.backendSessionId、sim.backendRunId、sim.backendObservationSignature；调用时需考虑这些状态变更。
  */
 async function ensureBackendSession(target, legacy, options = {}) {
+  /**
+   * Ensure backend session.
+   * Return case: null.
+   * Return case: sim.backendSessionId.
+   * Early exit when !sim || !isBackendRuntimeAvailable(target): null.
+   * Early exit when !sim.inited: null.
+   * Early exit when sim.backendSessionId: sim.backendSessionId.
+   * Updates member state: sim.backendSessionId, sim.backendRunId, sim.backendObservationSignature.
+   * Delegates to getSimulationState, getWorkbenchState, getBackendApi.
+   * Delegates to isBackendRuntimeAvailable, waitForBackendSessionCleanup, observationSignature.
+   * Delegates to discardBackendSession, beginBackendRunGeneration, legacy.simInit.
+   */
   const sim = getSimulationState(target);
   const state = getWorkbenchState(target);
   const api = getBackendApi(target);
@@ -1070,6 +1386,11 @@ async function ensureBackendSession(target, legacy, options = {}) {
  * 成员写入：sim.timer、sim.backendViewTimer、sim.backendViewsDirty；调用时需考虑这些状态变更。
  */
 function clearBackendTimer(target, sim) {
+  /**
+   * Clear backend timer.
+   * Updates member state: sim.timer, sim.backendViewTimer, sim.backendViewsDirty.
+   * Delegates to target.clearInterval.
+   */
   if (sim?.timer != null) {
     target.clearInterval?.(sim.timer);
     sim.timer = null;
@@ -1100,6 +1421,19 @@ function clearBackendTimer(target, sim) {
  * 后续分支条件：generation !== Number(sim.backendRunGeneration || 0) || sim.backendSessionId !== sessionId；按函数中的先后顺序参与处理。
  */
 async function runBackendStep(target, legacy, steps = 1, options = {}, autoRun = false) {
+  /**
+   * Coordinate run backend step.
+   * Return case: an object with fallback or the result of callLegacy.
+   * Return case: an object with completed.
+   * Return case: an object with completed, stale.
+   * Return case: an object with completed, stale, chunk.
+   * Early exit when !sim: an object with fallback or the result of callLegacy.
+   * Early exit when sim.time >= sim.duration: an object with completed.
+   * Early exit when requestedGeneration !== Number(sim.backendRunGeneration || 0): an object with completed, stale.
+   * Delegates to getSimulationState, callLegacy, ensureBackendSession.
+   * Delegates to getBackendApi, api.stepSession, appendBackendSimulationChunk.
+   * Delegates to refreshRuntimeViews.
+   */
   const sim = getSimulationState(target);
   if (!sim) {
     return autoRun ? { fallback: true } : callLegacy(options, () => legacy.simStep?.());
@@ -1150,6 +1484,17 @@ async function runBackendStep(target, legacy, steps = 1, options = {}, autoRun =
  * 成员写入：sim.backendStepPending、sim.backendViewsDirty；调用时需考虑这些状态变更。
  */
 async function runBackendBatches(target, legacy, sim, generation, options) {
+  /**
+   * Coordinate run backend batches.
+   * Return case: undefined.
+   * Early exit when sim.backendStepPending: undefined.
+   * Early exit when generation !== Number(sim.backendRunGeneration || 0) || !sim.running || result?.stale: undefined.
+   * Early exit when generation !== Number(sim.backendRunGeneration || 0): undefined.
+   * Updates member state: sim.backendStepPending, sim.backendViewsDirty.
+   * Delegates to runBackendStep, getRequestedBackendStepBatch, getWorkbenchState.
+   * Delegates to clearBackendTimer, callLegacy, target.simStop.
+   * Delegates to refreshRuntimeViews, options.onError.
+   */
   if (sim.backendStepPending) {
     return;
   }
@@ -1204,7 +1549,19 @@ async function runBackendBatches(target, legacy, sim, generation, options) {
  * 成员写入：sim.backendViewTimer；调用时需考虑这些状态变更。
  */
 function startBackendViewTimer(target, sim, generation) {
+  /**
+   * Start backend view timer.
+   * Updates member state: sim.backendViewTimer.
+   * Delegates to target.setInterval.
+   */
   sim.backendViewTimer = target.setInterval?.(() => {
+    /**
+     * Callback within startBackendViewTimer for the enclosing operation.
+     * @returns undefined.
+     * Early exit when generation !== Number(sim.backendRunGeneration || 0) || !sim.running || sim.paused || !sim.backendVi: undefined.
+     * Updates member state: sim.backendViewsDirty.
+     * Delegates to refreshRuntimeViews.
+     */
     if (
       generation !== Number(sim.backendRunGeneration || 0)
       || !sim.running
@@ -1228,6 +1585,14 @@ function startBackendViewTimer(target, sim, generation) {
  * 成员写入：target.__GZ_BACKEND_STEP_RUNTIME_INSTALLED__、target.simInit、target.simStep、target.simRun、target.simPause、target.simStop；调用时需考虑这些状态变更。
  */
 export function installBackendStepSimulationRuntime(target = globalThis, options = {}) {
+  /**
+   * Install backend step simulation runtime.
+   * Return case: false.
+   * Return case: true.
+   * Early exit when !target || options.enabled === false || target.__GZ_BACKEND_STEP_RUNTIME_INSTALLED__: false.
+   * Updates member state: target.__GZ_BACKEND_STEP_RUNTIME_INSTALLED__, target.simInit, target.simStep.
+   * Updates member state: target.simRun, target.simPause, target.simStop.
+   */
   if (!target || options.enabled === false || target.__GZ_BACKEND_STEP_RUNTIME_INSTALLED__) {
     return false;
   }
@@ -1242,6 +1607,15 @@ export function installBackendStepSimulationRuntime(target = globalThis, options
   };
 
   target.simInit = function backendSimInit(silent = false) {
+    /**
+     * Coordinate backend sim init.
+     * @param silent Silent supplied by the caller. Defaults to false.
+     * @returns the result value.
+     * Updates member state: sim.backendSessionId, sim.backendRunId, sim.staleBackendSessionId.
+     * Updates member state: sim.componentOutputs.
+     * Delegates to getSimulationState, getBackendApi, clearBackendTimer.
+     * Delegates to beginBackendRunGeneration, legacy.simInit, queueBackendSessionCleanup.
+     */
     const sim = getSimulationState(target);
     const api = getBackendApi(target);
     const staleSessionId = sim?.backendSessionId || sim?.staleBackendSessionId;
@@ -1261,6 +1635,14 @@ export function installBackendStepSimulationRuntime(target = globalThis, options
   };
 
   target.simStep = async function backendSimStep() {
+    /**
+     * Coordinate backend sim step.
+     * @returns the result of callLegacy.
+     * @returns the result value.
+     * Early exit when !isBackendRuntimeAvailable(target) || !sim: the result of callLegacy.
+     * Delegates to getSimulationState, isBackendRuntimeAvailable, callLegacy.
+     * Delegates to runBackendStep, target.simStop, options.onError.
+     */
     const sim = getSimulationState(target);
     if (!isBackendRuntimeAvailable(target) || !sim) {
       return callLegacy(options, () => legacy.simStep?.());
@@ -1278,6 +1660,18 @@ export function installBackendStepSimulationRuntime(target = globalThis, options
   };
 
   target.simRun = async function backendSimRun() {
+    /**
+     * Coordinate backend sim run.
+     * @returns the result of callLegacy.
+     * @returns the undefined value.
+     * Early exit when !isBackendRuntimeAvailable(target) || !sim: the result of callLegacy.
+     * Early exit when sim.running && !sim.paused && sim.backendViewTimer != null: the undefined value.
+     * Early exit when !sim.inited: the undefined value.
+     * Updates member state: sim.running, sim.paused.
+     * Delegates to getSimulationState, isBackendRuntimeAvailable, callLegacy.
+     * Delegates to target.__GZ_STATUS_BAR__.beginLiveStatus, discardBackendSession, getBackendApi.
+     * Delegates to target.simInit, clearBackendTimer, startBackendViewTimer.
+     */
     const sim = getSimulationState(target);
     if (!isBackendRuntimeAvailable(target) || !sim) {
       return callLegacy(options, () => legacy.simRun?.());
@@ -1315,6 +1709,16 @@ export function installBackendStepSimulationRuntime(target = globalThis, options
   };
 
   target.simPause = function backendSimPause() {
+    /**
+     * Coordinate backend sim pause.
+     * @returns the result of callLegacy.
+     * @returns the undefined value.
+     * Early exit when !isBackendRuntimeAvailable(target) || !sim: the result of callLegacy.
+     * Early exit when !sim.running: the undefined value.
+     * Updates member state: sim.paused.
+     * Delegates to getSimulationState, isBackendRuntimeAvailable, callLegacy.
+     * Delegates to clearBackendTimer, target.simRun, refreshRuntimeViews.
+     */
     const sim = getSimulationState(target);
     if (!isBackendRuntimeAvailable(target) || !sim) {
       return callLegacy(options, () => legacy.simPause?.());
@@ -1333,6 +1737,18 @@ export function installBackendStepSimulationRuntime(target = globalThis, options
   };
 
   target.simStop = async function backendSimStop(mode = 'manual') {
+    /**
+     * Coordinate backend sim stop.
+     * @param mode Execution or display mode selected by the caller. Defaults to 'manual'.
+     * @returns the result of callLegacy.
+     * @returns the undefined value.
+     * Early exit when !isBackendRuntimeAvailable(target) || !sim: the result of callLegacy.
+     * Updates member state: sim.backendSessionId, sim.backendRunId, sim.running.
+     * Updates member state: sim.paused.
+     * Delegates to getSimulationState, getBackendApi, isBackendRuntimeAvailable.
+     * Delegates to callLegacy, clearBackendTimer, beginBackendRunGeneration.
+     * Delegates to getWorkbenchState, refreshRuntimeViews, queueBackendSessionCleanup.
+     */
     const sim = getSimulationState(target);
     const api = getBackendApi(target);
     if (!isBackendRuntimeAvailable(target) || !sim) {

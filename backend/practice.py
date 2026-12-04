@@ -41,6 +41,11 @@ DEFAULT_MAX_LIFETIME_SECONDS = 86400.0
 
 _TIME_UNIT_SECONDS = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "ns": 1e-9, "ps": 1e-12}
 
+# Normalize time unit.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: 'us'.
+# Return case: the unit value or 's'.
+# Early exit when unit in {'µs', 'μs'}: 'us'.
 def _normalize_time_unit(value):
     unit = str(value or "s").strip().lower()
     if unit in {"µs", "μs"}:
@@ -102,6 +107,13 @@ FIXED_SCORE_PRACTICE_TYPES = {
 # 返回路径：value。
 # 分支条件：isinstance(value, dict)；满足时执行对应分支。
 # 分支条件：isinstance(value, list)；满足时执行对应分支。
+# Copy nested dictionaries and lists without sharing their mutable containers.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the collection built from the matching entries.
+# Return case: the value value.
+# Early exit when isinstance(value, dict): the collection built from the matching entries.
+# Early exit when isinstance(value, list): the collection built from the matching entries.
+# Delegates to _clone, value.items.
 def _clone(value):
     if isinstance(value, dict):
         return {key: _clone(item) for key, item in value.items()}
@@ -113,6 +125,9 @@ def _clone(value):
 # arr（_arr）。
 # 参数 value：值。
 # 返回路径：value if isinstance(value, list) else []。
+# Accept list-shaped data and treat other input shapes as an empty collection.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the value value or an empty list.
 def _arr(value):
     return value if isinstance(value, list) else []
 
@@ -124,6 +139,16 @@ def _arr(value):
 # 返回路径：None。
 # 分支条件：isinstance(value, list)；满足时执行对应分支。
 # 分支条件：isinstance(value, dict)；满足时执行对应分支。
+# Coordinate public signal value.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the collection built from the matching entries.
+# Return case: a dictionary with i, q, referenceFrequencyHz.
+# Return case: None.
+# Return case: the value value.
+# Early exit when isinstance(value, list): the collection built from the matching entries.
+# Early exit when all((isinstance(item, (int, float)) and (not isinstance(item, bool)) and math.isfinite(item) for ite: a dictionary with i, q, referenceFrequencyHz.
+# Early exit when isinstance(value, (int, float)) and (not isinstance(value, bool)) and math.isfinite(value): the value value.
+# Delegates to _public_signal_value, value.get, math.isfinite.
 def _public_signal_value(value):
     """Use the same scalar, vector and I/Q envelope values as the task export."""
     if isinstance(value, list):
@@ -148,6 +173,13 @@ def _public_signal_value(value):
 # 返回路径：compact。
 # 分支条件：len(samples) < 3；满足时执行对应分支。
 # 分支条件：samples[index][value_key] != samples[index - 1][value_key]；满足时执行对应分支。
+# Coordinate compact measurement samples.
+# Input samples: Samples supplied by the caller.
+# Input value_key: Value key supplied by the caller. Defaults to 'actual'.
+# Return case: the samples value.
+# Return case: the compact value.
+# Early exit when len(samples) < 3: the samples value.
+# Delegates to append_run.
 def _compact_measurement_samples(samples, value_key="actual"):
     if len(samples) < 3:
         return samples
@@ -158,6 +190,11 @@ def _compact_measurement_samples(samples, value_key="actual"):
     # 参数 end：结束。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：start == end；满足时执行对应分支。
+    # Append run.
+    # Input start: Start supplied by the caller.
+    # Input end: End supplied by the caller.
+    # Updates member state: compact.
+    # Delegates to compact.append.
     def append_run(start, end):
         if start == end:
             compact.append({**samples[start], "constantRangeBoundary": "single"})
@@ -180,6 +217,12 @@ def _compact_measurement_samples(samples, value_key="actual"):
 # 返回路径：fallback。
 # 返回路径：result or fallback。
 # 分支条件：value is None；满足时执行对应分支。
+# Normalize a text field and fall back when no nonempty value remains.
+# Input value: Input value to normalize, inspect or transform.
+# Input fallback: Value returned when the preferred input is unavailable. Defaults to ''.
+# Return case: the fallback value.
+# Return case: result or fallback.
+# Early exit when value is None: the fallback value.
 def _text(value, fallback=""):
     if value is None:
         return fallback
@@ -190,6 +233,10 @@ def _text(value, fallback=""):
 # 故障标识（_fault_id）。
 # 参数 row：行。
 # 返回路径：_text(row.get('faultId') or row.get('faultTypeId') or row.get('caseId') or row.get('id'))。
+# Coordinate fault id.
+# Input row: Row supplied by the caller.
+# Return case: the result of _text.
+# Delegates to _text, row.get.
 def _fault_id(row):
     return _text(row.get("faultId") or row.get("faultTypeId") or row.get("caseId") or row.get("id"))
 
@@ -199,6 +246,11 @@ def _fault_id(row):
 # 返回路径：_text(row.get('targetEdgeId') or row.get('targetId'))。
 # 返回路径：_text(row.get('targetNodeId') or row.get('targetId'))。
 # 分支条件：target_kind in {'edge', 'wire', 'line', 'connection'} or _text(row.get('targetEdgeId'))；满足时执行对应分支。
+# Coordinate fault target id.
+# Input row: Row supplied by the caller.
+# Return case: the result of _text.
+# Early exit when target_kind in {'edge', 'wire', 'line', 'connection'} or _text(row.get('targetEdgeId')): the result of _text.
+# Delegates to _text, row.get.
 def _fault_target_id(row):
     """Return the canvas component or wire id on which a fault occurs."""
     target_kind = _text(row.get("targetKind")).lower()
@@ -210,6 +262,10 @@ def _fault_target_id(row):
 # Return the public component ID declared by a compiled node.
 # 参数 node：节点。
 # 返回路径：_text(getattr(getattr(node, 'module', None), 'module_id', '') or getattr(node, 'component_id', ''))。
+# Coordinate component module id.
+# Input node: Node supplied by the caller.
+# Return case: the result of _text.
+# Delegates to _text.
 def _component_module_id(node):
     """Return the public component ID declared by a compiled node."""
     return _text(
@@ -221,6 +277,10 @@ def _component_module_id(node):
 # 点代码（_point_code）。
 # 参数 point：点。
 # 返回路径：_text(point.get('shortName') or point.get('pointCode') or point.get('pointId'))。
+# Coordinate point code.
+# Input point: Measurement-point metadata and endpoint bindings.
+# Return case: the result of _text.
+# Delegates to _text, point.get.
 def _point_code(point):
     return _text(point.get("shortName") or point.get("pointCode") or point.get("pointId"))
 
@@ -229,6 +289,12 @@ def _point_code(point):
 # 参数 row：行。
 # 参数 point_code：点代码。
 # 返回路径：next((cell for cell in _arr(row.get('cells')) if _text(cell.get('pointCode')) == point_code or _text(cell.get('pointId')) == point_code), None)。
+# Coordinate matrix cell.
+# Input row: Row supplied by the caller.
+# Input point_code: Stable diagnostic measurement-point code.
+# Return case: the result of next.
+# Delegates to _arr, row.get, _text.
+# Delegates to cell.get.
 def _matrix_cell(row, point_code):
     return next(
         (
@@ -244,6 +310,11 @@ def _matrix_cell(row, point_code):
 # 参数 d_matrix：d矩阵。
 # 参数 point_code：点代码。
 # 返回路径：next((point for point in _arr((d_matrix or {}).get('points')) if _point_code(point) == point_code), {})。
+# Coordinate point by code.
+# Input d_matrix: Fault-to-measurement detectability matrix.
+# Input point_code: Stable diagnostic measurement-point code.
+# Return case: the result of next.
+# Delegates to _arr, _point_code.
 def _point_by_code(d_matrix, point_code):
     return next(
         (
@@ -258,6 +329,9 @@ def _point_by_code(d_matrix, point_code):
 # round评分（_round_score）。
 # 参数 value：值。
 # 返回路径：round(float(value), 3)。
+# Round an individual score component to the precision expected by the report.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the result of round.
 def _round_score(value):
     return round(float(value), 3)
 
@@ -271,6 +345,16 @@ def _round_score(value):
 # 分支条件：value is None；满足时执行对应分支。
 # 分支条件：isinstance(value, bool) or not isinstance(value, (int, float))；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Coordinate lifecycle seconds.
+# Input config: Config supplied by the caller.
+# Input field: Field supplied by the caller.
+# Input default: Default supplied by the caller.
+# Return case: the default value.
+# Return case: the result of float.
+# Early exit when value is None: the default value.
+# Delegates to config.get, SimulationBackendError.
+# Raises SimulationBackendError('INVALID_SCHEMA', f'lifecycle.{field}', f'lifecycle.{field} must be a number').
+# Raises SimulationBackendError('INVALID_SCHEMA', f'lifecycle.{field}', f'lifecycle.{field} must be non-negative').
 def _lifecycle_seconds(config, field, default):
     value = config.get(field)
     if value is None:
@@ -291,6 +375,16 @@ def _lifecycle_seconds(config, field, default):
 # 分支条件：value is None；满足时执行对应分支。
 # 分支条件：isinstance(value, bool) or not isinstance(value, int)；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Coordinate resource limit int.
+# Input config: Config supplied by the caller.
+# Input field: Field supplied by the caller.
+# Input default: Default supplied by the caller.
+# Return case: the default value.
+# Return case: the value value.
+# Early exit when value is None: the default value.
+# Delegates to config.get, SimulationBackendError.
+# Raises SimulationBackendError('INVALID_SCHEMA', f'resourceLimits.{field}', f'resourceLimits.{field} must be an integer').
+# Raises SimulationBackendError('INVALID_SCHEMA', f'resourceLimits.{field}', f'resourceLimits.{field} must be non-negative').
 def _resource_limit_int(config, field, default):
     value = config.get(field)
     if value is None:
@@ -307,6 +401,11 @@ def _resource_limit_int(config, field, default):
 # 返回路径：practice_type。
 # 分支条件：practice_type not in SUPPORTED_PRACTICE_TYPES；满足时执行对应分支。
 # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Normalize practice type.
+# Input value: Input value to normalize, inspect or transform.
+# Return case: the practice type value.
+# Delegates to _text, SimulationBackendError.
+# Raises SimulationBackendError('INVALID_SCHEMA', 'practiceType', 'practiceType must be one of: ' + ', '.join(sorted(SUPPORTED_PR.
 def normalize_practice_type(value):
     practice_type = _text(value, PRACTICE_TYPE_TROUBLESHOOTING)
     if practice_type not in SUPPORTED_PRACTICE_TYPES:
@@ -336,6 +435,21 @@ class SequencePracticeSession:
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：self.practice_type == PRACTICE_TYPE_TROUBLESHOOTING；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate init.
+    # Input practice_session_id: Stable identifier for practice session.
+    # Input practice_type: Practice type supplied by the caller.
+    # Input lifecycle: Lifecycle supplied by the caller. Defaults to None.
+    # Input resource_limits: Resource limits supplied by the caller. Defaults to None.
+    # Input default_max_actions: Default max actions supplied by the caller. Defaults to 200.
+    # Input studentid: Learner identifier supplied by the practice-task caller. Defaults to ''.
+    # Input jobid: External practice-task identifier used in the final result. Defaults to ''.
+    # Updates member state: self.practice_session_id, self.simulation_session_id, self.practice_type.
+    # Updates member state: self.student_action_sequence, self.student_action_correctness, self.studentid.
+    # Updates member state: self.jobid, self.lock, self.started_at.
+    # Delegates to normalize_practice_type, SimulationBackendError, _text.
+    # Delegates to threading.RLock, time.time, _lifecycle_seconds.
+    # Delegates to _resource_limit_int.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'practiceType', 'sequence practice requires an inspection or power-on self-test.
     def __init__(
         self,
         practice_session_id,
@@ -410,6 +524,12 @@ class SequencePracticeSession:
     # 返回路径：False。
     # 返回路径：checked_at - self.created_at >= self.max_lifetime_seconds。
     # 分支条件：self.lifecycle_state != 'active'；满足时执行对应分支。
+    # Determine expired.
+    # Input now: Wall-clock timestamp override for lifecycle calculations. Defaults to None.
+    # Return case: False.
+    # Return case: the boolean comparison result.
+    # Early exit when self.lifecycle_state != 'active': False.
+    # Delegates to time.time.
     def is_expired(self, now=None):
         if self.lifecycle_state != "active":
             return False
@@ -420,6 +540,12 @@ class SequencePracticeSession:
     # 参数 state：状态。
     # 参数 now：now；默认 None。
     # 返回路径：self.lifecycle_summary(now=self.ended_at)。
+    # Close .
+    # Input state: Mutable state owned by the current session or component.
+    # Input now: Wall-clock timestamp override for lifecycle calculations. Defaults to None.
+    # Return case: the result of self.lifecycle_summary.
+    # Updates member state: self.lifecycle_state, self.ended_at, self.last_activity_at.
+    # Delegates to time.time, self.lifecycle_summary.
     def close(self, state, now=None):
         self.lifecycle_state = state
         self.ended_at = time.time() if now is None else float(now)
@@ -429,6 +555,10 @@ class SequencePracticeSession:
     # lifecyclesummary（lifecycle_summary）。
     # 参数 now：now；默认 None。
     # 返回字段：state（状态）、actionCount（动作数量）、maxActions（最大值动作集合）、durationSeconds（持续时间Seconds）。
+    # Coordinate lifecycle summary.
+    # Input now: Wall-clock timestamp override for lifecycle calculations. Defaults to None.
+    # Return case: a dictionary with state, actionCount, maxActions, durationSeconds.
+    # Delegates to time.time.
     def lifecycle_summary(self, now=None):
         checked_at = time.time() if now is None else float(now)
         duration_until = self.ended_at if self.ended_at is not None else checked_at
@@ -441,6 +571,8 @@ class SequencePracticeSession:
 
     # 初始响应（initial_response）。
     # 返回字段：status（状态）、sessionId（会话标识）、practiceSessionId（实训会话标识）、practiceType（实训类型）。
+    # Coordinate initial response.
+    # Return case: a dictionary with status, sessionId, practiceSessionId, practiceType.
     def initial_response(self):
         return {
             "status": "success",
@@ -451,6 +583,9 @@ class SequencePracticeSession:
 
     # 状态响应（status_response）。
     # 返回字段：status（状态）、practiceSessionId（实训会话标识）、practiceType（实训类型）、lifecycle（lifecycle）。
+    # Coordinate status response.
+    # Return case: a dictionary with status, practiceSessionId, practiceType, lifecycle.
+    # Delegates to self.lifecycle_summary.
     def status_response(self):
         return {
             "status": "success",
@@ -466,6 +601,15 @@ class SequencePracticeSession:
     # 分支条件：self.practice_type in FIXED_SCORE_PRACTICE_TYPES；满足时执行对应分支。
     # 分支条件：not isinstance(action, dict)；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Record action.
+    # Input action: Incoming practice action or normalized action record.
+    # Input steps: Steps supplied by the caller. Defaults to 1.
+    # Return case: a dictionary with status.
+    # Updates member state: self.student_action_sequence, self.student_action_correctness, self.last_activity_at.
+    # Delegates to SimulationBackendError, action.get, self.student_action_sequence.append.
+    # Delegates to self.student_action_correctness.append, time.time.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'actionNumber', f'{self.practice_type} does not accept practice actions').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'action', 'action must be an object').
     def record_action(self, action, steps=1):
         if self.practice_type in FIXED_SCORE_PRACTICE_TYPES:
             raise SimulationBackendError(
@@ -508,6 +652,14 @@ class SequencePracticeSession:
     # 分支条件：not isinstance(payload, dict)；满足时执行对应分支。
     # 分支条件：self.practice_type in FIXED_SCORE_PRACTICE_TYPES；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Submit .
+    # Input payload: Incoming request data to validate and process.
+    # Return case: a dictionary with studentId, jobId, totalScore.
+    # Updates member state: self.submitted_at.
+    # Delegates to SimulationBackendError, time.time, self.close.
+    # Delegates to round_practice_total_score.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'submission', 'submission must be an object').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'actionNumber', f'{self.practice_type} requires exactly {len(expected)} actions.
     def submit(self, payload):
         if not isinstance(payload, dict):
             raise SimulationBackendError("INVALID_SCHEMA", "submission", "submission must be an object")
@@ -547,6 +699,12 @@ class SequencePracticeSession:
 # 返回路径：[binding for binding in grouped.values() if binding['backingEdgeIds']]。
 # 分支条件：not isinstance(binding, dict)；满足时执行对应分支。
 # 分支条件：not all(endpoints)；满足时执行对应分支。
+# Normalize connection bindings.
+# Input bindings: Bindings supplied by the caller.
+# Return case: the collection built from the matching entries.
+# Updates member state: grouped, current[].
+# Delegates to _arr, _text, binding.get.
+# Delegates to grouped.setdefault, current[].append, grouped.values.
 def _normalize_connection_bindings(bindings):
     grouped = {}
     for binding in _arr(bindings):
@@ -602,6 +760,34 @@ class PracticeSession:
     # 分支条件：normalized_fault_id and normalized_fault_id not in normalized_target_fault_ids；满足时执行对应分支。
     # 分支条件：missing_target_fault_ids；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate init.
+    # Input practice_session_id: Stable identifier for practice session.
+    # Input simulation_session_id: Stable identifier for simulation session.
+    # Input simulation_session: Simulation session supplied by the caller.
+    # Input d_matrix: Fault-to-measurement detectability matrix.
+    # Input target_fault_id: Stable identifier for target fault.
+    # Input target_fault_ids: Stable identifiers for target fault. Defaults to None.
+    # Input initial_point_states: Initial point states supplied by the caller. Defaults to None.
+    # Input initial_recommended_path: Initial recommended path supplied by the caller. Defaults to None.
+    # Input scoring_rules: Optional scoring overrides; missing settings use the platform defaults. Defaults to None.
+    # Input lifecycle: Lifecycle supplied by the caller. Defaults to None.
+    # Input action_rules: Action rules supplied by the caller. Defaults to None.
+    # Input resource_limits: Resource limits supplied by the caller. Defaults to None.
+    # Input display_console_controls: Display console controls supplied by the caller. Defaults to None.
+    # Input connection_bindings: Connection bindings supplied by the caller. Defaults to None.
+    # Input diagnostic_conditions: Diagnostic conditions supplied by the caller. Defaults to None.
+    # Input model_graph: Model graph supplied by the caller. Defaults to None.
+    # Input default_max_actions: Default max actions supplied by the caller. Defaults to 200.
+    # Input studentid: Learner identifier supplied by the practice-task caller. Defaults to ''.
+    # Input jobid: External practice-task identifier used in the final result. Defaults to ''.
+    # Input display_console_devices: Display console devices supplied by the caller. Defaults to None.
+    # Updates member state: self.practice_session_id, self.simulation_session_id, self.simulation_session.
+    # Updates member state: self.model_graph, self.time_unit, self.connection_bindings.
+    # Updates member state: self.display_console_devices, self.studentid, self.jobid.
+    # Delegates to _clone, self.model_graph.get, _normalize_time_unit.
+    # Delegates to time_config.get, _normalize_connection_bindings, _arr.
+    # Delegates to device.get, _text, PracticeActionRuntime.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'targetFaultIds', f"targetFaultIds contains faults that are not present in dMat.
     def __init__(
         self,
         practice_session_id,
@@ -835,6 +1021,12 @@ class PracticeSession:
     # 返回路径：False。
     # 返回路径：checked_at - self.created_at >= self.max_lifetime_seconds。
     # 分支条件：self.lifecycle_state != 'active'；满足时执行对应分支。
+    # Determine expired.
+    # Input now: Wall-clock timestamp override for lifecycle calculations. Defaults to None.
+    # Return case: False.
+    # Return case: the boolean comparison result.
+    # Early exit when self.lifecycle_state != 'active': False.
+    # Delegates to time.time.
     def is_expired(self, now=None):
         if self.lifecycle_state != "active":
             return False
@@ -845,6 +1037,12 @@ class PracticeSession:
     # 参数 state：状态。
     # 参数 now：now；默认 None。
     # 返回路径：self.lifecycle_summary(now=self.ended_at)。
+    # Close .
+    # Input state: Mutable state owned by the current session or component.
+    # Input now: Wall-clock timestamp override for lifecycle calculations. Defaults to None.
+    # Return case: the result of self.lifecycle_summary.
+    # Updates member state: self.lifecycle_state, self.ended_at, self.last_activity_at.
+    # Delegates to time.time, self.lifecycle_summary.
     def close(self, state, now=None):
         self.lifecycle_state = state
         self.ended_at = time.time() if now is None else now
@@ -854,6 +1052,10 @@ class PracticeSession:
     # lifecyclesummary（lifecycle_summary）。
     # 参数 now：now；默认 None。
     # 返回字段：state（状态）、createdAt（createdAt）、lastActivityAt（末尾ActivityAt）、submittedAt（submittedAt）、endedAt（已结束At）、durationSeconds（持续时间Seconds）、idleSeconds（空闲Seconds）、actionCount（动作数量）、maxLifetimeSeconds（最大值LifetimeSeconds）、idleTimeoutSeconds（空闲TimeoutSeconds）、maxActions（最大值动作集合）。
+    # Coordinate lifecycle summary.
+    # Input now: Wall-clock timestamp override for lifecycle calculations. Defaults to None.
+    # Return case: a dictionary with state, createdAt, lastActivityAt, submittedAt, endedAt, durationSeconds, idleSeconds, actionCount, maxLifetimeSeconds, idleTimeoutSeconds, maxActions.
+    # Delegates to time.time.
     def lifecycle_summary(self, now=None):
         checked_at = time.time() if now is None else now
         ended_at = self.ended_at
@@ -874,6 +1076,9 @@ class PracticeSession:
 
     # 状态响应（status_response）。
     # 返回字段：status（状态）、sessionId（会话标识）、practiceSessionId（实训会话标识）、simulationSessionId（仿真会话标识）、targetFaultId（目标故障标识）、lifecycle（lifecycle）、troubleshootingState（troubleshooting状态）。
+    # Coordinate status response.
+    # Return case: a dictionary with status, sessionId, practiceSessionId, simulationSessionId, targetFaultId, lifecycle, troubleshootingState.
+    # Delegates to self.lifecycle_summary, self._build_troubleshooting_state.
     def status_response(self):
         return {
             "status": "success",
@@ -887,6 +1092,11 @@ class PracticeSession:
 
     # 构建troubleshooting状态（_build_troubleshooting_state）。
     # 返回字段：virtualMeasurements（virtualMeasurements）、repairAttempts（repairAttempts）、faultCandidates（故障Candidates）、faultCandidateCombinations（故障CandidateCombinations）、continuousPath（连续路径）、nextContinuousAction（下一连续动作）、diagnosticContext（诊断上下文）、status（状态）。
+    # Build troubleshooting state.
+    # Return case: a dictionary with virtualMeasurements, repairAttempts, faultCandidates, faultCandidateCombinations, continuousPath, nextContinuousAction, diagnosticContext, status.
+    # Delegates to self._candidate_fault_id_combinations_from_current_evidence, self._build_dynamic_reference, _clone.
+    # Delegates to self._flatten_candidate_fault_ids, dynamic_reference.get, self._current_condition_values.
+    # Delegates to _arr.
     def _build_troubleshooting_state(self):
         candidate_combinations = self._candidate_fault_id_combinations_from_current_evidence()
         dynamic_reference = self._build_dynamic_reference()
@@ -908,6 +1118,11 @@ class PracticeSession:
     # 返回路径：(source_node_id, source_device_id, source_port, channel, edge)。
     # 分支条件：edge is None；满足时执行对应分支。
     # 分支条件：all(endpoints)；满足时执行对应分支。
+    # Coordinate measurement source for point.
+    # Input point: Measurement-point metadata and endpoint bindings.
+    # Return case: a tuple containing the source node id value, the source device id value, the source port value, the channel value.
+    # Delegates to _text, point.get, graph.nodes.items.
+    # Delegates to _component_module_id, self._simulation_result_device_id, graph.nodes.get.
     def _measurement_source_for_point(self, point):
         graph = self.simulation_session.graph
         edge_id = _text(point.get("edgeId") or point.get("edgeID") or point.get("targetEdgeId") or point.get("targetId"))
@@ -990,6 +1205,11 @@ class PracticeSession:
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：source_node_id in graph.nodes；满足时执行对应分支。
     # 分支条件：isinstance(channels, dict)；满足时执行对应分支。
+    # Record measurement source nodes.
+    # Updates member state: source_ids, self.simulation_session.graph.
+    # Delegates to _arr, self._measurement_source_for_point, source_ids.add.
+    # Delegates to device.get, source_ids.update, _text.
+    # Delegates to channel.get, channels.values, source_ids.intersection_update.
     def _record_measurement_source_nodes(self):
         """Record the sources used by the public measurement and console results."""
         graph = self.simulation_session.graph
@@ -1017,6 +1237,13 @@ class PracticeSession:
     # 返回字段：source（源）、target（目标）。
     # 分支条件：separator and channel_component and channel_port；满足时执行对应分支。
     # 分支条件：edge is not None；满足时执行对应分支。
+    # Coordinate measurement endpoint pairs by direction.
+    # Input point: Measurement-point metadata and endpoint bindings.
+    # Return case: a dictionary with source, target.
+    # Updates member state: target_pairs, source_pairs.
+    # Delegates to self._measurement_source_for_point, _text, point.get.
+    # Delegates to channel.rpartition, channel_port.lower, channel_port.upper.
+    # Delegates to target_pairs.add, graph.nodes.get, source_pairs.add.
     def _measurement_endpoint_pairs_by_direction(self, point):
         source_node_id, source_device_id, source_port, channel, edge = self._measurement_source_for_point(point)
         graph = self.simulation_session.graph
@@ -1056,6 +1283,10 @@ class PracticeSession:
     # 测量端点pairs面向点（_measurement_endpoint_pairs_for_point）。
     # 参数 point：点。
     # 返回路径：directional_pairs['source'] | directional_pairs['target']。
+    # Coordinate measurement endpoint pairs for point.
+    # Input point: Measurement-point metadata and endpoint bindings.
+    # Return case: directional_pairs['source'] | directional_pairs['target'].
+    # Delegates to self._measurement_endpoint_pairs_by_direction.
     def _measurement_endpoint_pairs_for_point(self, point):
         directional_pairs = self._measurement_endpoint_pairs_by_direction(point)
         return directional_pairs["source"] | directional_pairs["target"]
@@ -1066,6 +1297,13 @@ class PracticeSession:
     # 返回路径：names。
     # 分支条件：uses_source；满足时执行对应分支。
     # 分支条件：uses_target；满足时执行对应分支。
+    # Coordinate measurement element names for point.
+    # Input point: Measurement-point metadata and endpoint bindings.
+    # Input requested_pair: Requested pair supplied by the caller.
+    # Return case: the names value.
+    # Delegates to add, point.get, self._measurement_endpoint_pairs_by_direction.
+    # Delegates to self._measurement_source_for_point, _text, node.get.
+    # Delegates to _arr, self.model_graph.get, nodes.get.
     def _measurement_element_names_for_point(self, point, requested_pair):
         names = []
 
@@ -1073,6 +1311,10 @@ class PracticeSession:
         # 参数 value：值。
         # 无显式返回数据；主要通过状态更新或下游调用完成处理。
         # 分支条件：name and name not in names；满足时执行对应分支。
+        # Coordinate add.
+        # Input value: Input value to normalize, inspect or transform.
+        # Updates member state: names.
+        # Delegates to _text, names.append.
         def add(value):
             name = _text(value)
             if name and name not in names:
@@ -1098,6 +1340,11 @@ class PracticeSession:
         # 无显式返回数据；主要通过状态更新或下游调用完成处理。
         # 分支条件：not isinstance(port, dict)；满足时执行对应分支。
         # 分支条件：isinstance(element_names, list)；满足时执行对应分支。
+        # Coordinate add port names.
+        # Input port: Port supplied by the caller.
+        # Return case: None.
+        # Early exit when not isinstance(port, dict): None.
+        # Delegates to port.get, add.
         def add_port_names(port):
             if not isinstance(port, dict):
                 return
@@ -1134,6 +1381,15 @@ class PracticeSession:
     # 分支条件：not candidates；满足时执行对应分支。
     # 分支条件：len(candidates) > 1；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Resolve measurement point action.
+    # Input action_record: Normalized action together with its operation identity.
+    # Return case: the resolved value.
+    # Updates member state: resolved[].
+    # Delegates to _text, action_record.get, _arr.
+    # Delegates to point_type, _point_code, self._measurement_endpoint_pairs_for_point.
+    # Delegates to self._measurement_element_names_for_point, SimulationBackendError, _clone.
+    # Raises SimulationBackendError('TARGET_NOT_FOUND', 'elementName', f'no virtual measurement point matches {component_id}:{port_id.
+    # Raises SimulationBackendError('INVALID_ACTION_SCHEMA', 'elementName', f'measurement endpoint and element name map to multiple v.
     def _resolve_measurement_point_action(self, action_record):
         requested_element_name = _text(action_record.get("elementName"))
 
@@ -1189,6 +1445,12 @@ class PracticeSession:
     # 返回路径：node_id。
     # 返回路径：module_id if module_count == 1 else node_id。
     # 分支条件：not module_id；满足时执行对应分支。
+    # Coordinate simulation result device id.
+    # Input node_id: Stable identifier for node.
+    # Return case: the node id value.
+    # Return case: the module id value or the node id value.
+    # Early exit when not module_id: the node id value.
+    # Delegates to graph.nodes.get, _component_module_id, graph.nodes.values.
     def _simulation_result_device_id(self, node_id):
         graph = self.simulation_session.graph
         node = graph.nodes.get(node_id)
@@ -1216,12 +1478,35 @@ class PracticeSession:
     # 返回路径：next((value for raw in outputs.values() if (value := selected_value(raw)) is not None), None)。
     # 分支条件：isinstance(curve_values, list) and sample_index < len(curve_values)；满足时执行对应分支。
     # 分支条件：value is not None；满足时执行对应分支。
+    # Coordinate measurement actual value.
+    # Input simulation_result: Simulation output containing sample times, component outputs and metrics.
+    # Input sample_index: Sample index supplied by the caller.
+    # Input channel: Channel supplied by the caller.
+    # Input source_node_id: Stable identifier for source node.
+    # Input source_device_id: Stable identifier for source device.
+    # Input source_port: Source port supplied by the caller.
+    # Input edge: Compiled connection joining a source port to a target port.
+    # Input point: Measurement-point metadata and endpoint bindings.
+    # Return case: the value value.
+    # Return case: None.
+    # Return case: the result of next.
+    # Updates member state: keys.
+    # Early exit when value is not None: the value value.
+    # Early exit when sample_index >= len(steps) or not (source_node_id or source_device_id): None.
+    # Delegates to channels.get, selected_value, steps[].get.
+    # Delegates to actual_outputs.get, self.simulation_session.graph.nodes.get, keys.append.
+    # Delegates to keys.extend, outputs.get, outputs.values.
     def _measurement_actual_value(self, simulation_result, sample_index, channel, source_node_id, source_device_id, source_port, edge, point):
         # 所选值（selected_value）。
         # 参数 raw：原始。
         # 返回路径：value[max(0, min(index, len(value) - 1))] if value else None。
         # 返回路径：value。
         # 分支条件：isinstance(value, list)；满足时执行对应分支。
+        # Coordinate selected value.
+        # Input raw: Raw supplied by the caller.
+        # Return case: value[max(0, min(index, len(value) - 1))] or None.
+        # Return case: the value value.
+        # Delegates to _public_signal_value, point.get.
         def selected_value(raw):
             value = _public_signal_value(raw)
             if isinstance(value, list):
@@ -1262,12 +1547,24 @@ class PracticeSession:
             None,
         )
 
+    # Convert runtime seconds into the time unit selected for public measurement results.
+    # Input seconds: Seconds supplied by the caller.
+    # Return case: the seconds value.
+    # Return case: the result of float.
+    # Early exit when not isinstance(seconds, (int, float)) or not math.isfinite(seconds): the seconds value.
+    # Delegates to math.isfinite, format.
     def _display_time(self, seconds):
         if not isinstance(seconds, (int, float)) or not math.isfinite(seconds):
             return seconds
         scale = _TIME_UNIT_SECONDS[getattr(self, "time_unit", "s")]
         return float(format(seconds / scale, ".15g"))
 
+    # Locate a wire binding and determine whether any of its backing edges has an enabled fault.
+    # Input edge: Compiled connection joining a source port to a target port.
+    # Return case: a tuple containing False, None.
+    # Return case: a tuple containing the result of any, the binding value.
+    # Early exit when edge is None: a tuple containing False, None.
+    # Delegates to fault.get.
     def _wire_fault_context(self, edge):
         if edge is None:
             return False, None
@@ -1279,6 +1576,18 @@ class PracticeSession:
         return any(fault.get("enabled", True) and fault.get("targetId") in edge_ids
                    for fault in faults), binding
 
+    # Build one measurement point with separate upstream and downstream samples for a faulty connection.
+    # Input base: Base supplied by the caller.
+    # Input point: Measurement-point metadata and endpoint bindings.
+    # Input edge: Compiled connection joining a source port to a target port.
+    # Input binding: Binding supplied by the caller.
+    # Input simulation_result: Simulation output containing sample times, component outputs and metrics.
+    # Input times: Times supplied by the caller.
+    # Return case: the measurement value.
+    # Updates member state: measurement[], element_names[], samples.
+    # Delegates to node.get, raw_nodes.get, _arr.
+    # Delegates to source_node.get, target_node.get, graph.nodes.get.
+    # Delegates to compiled_inputs[].get, _text, point.get.
     def _wire_endpoint_measurement(self, base, point, edge, binding, simulation_result, times):
         graph = self.simulation_session.graph
         raw_nodes = {node.get("id"): node for node in getattr(self, "model_graph", {}).get("nodes", [])}
@@ -1354,6 +1663,13 @@ class PracticeSession:
         return measurement
 
     # Public sample axes use the task's saved unit; runtime values remain in seconds.
+    # Build measurement result.
+    # Input simulation_result: Simulation output containing sample times, component outputs and metrics.
+    # Return case: a dictionary with status, simulationConfig, physicalMeasurements, virtualMeasurements, summary, diagnosticContext.
+    # Updates member state: bucket.
+    # Delegates to _arr, _point_code, self._measurement_source_for_point.
+    # Delegates to self._display_time, self._measurement_actual_value, _compact_measurement_samples.
+    # Delegates to _text, point.get, self._wire_fault_context.
     def _build_measurement_result(self, simulation_result):
         times = _arr(((simulation_result or {}).get("curves") or {}).get("time"))
         points_by_type = {"physical": [], "virtual": []}
@@ -1426,6 +1742,18 @@ class PracticeSession:
     # 返回路径：_compact_measurement_samples(samples, value_key='value')。
     # 分支条件：not channel.get('connected')；满足时执行对应分支。
     # 分支条件：any((type(index) is not int or index < 0 for index in (port_index, input_index)))；满足时执行对应分支。
+    # Coordinate display console channel series.
+    # Input console_id: Stable identifier for console.
+    # Input channel: Channel supplied by the caller.
+    # Input steps: Steps supplied by the caller.
+    # Return case: an empty list.
+    # Return case: the result of _compact_measurement_samples.
+    # Updates member state: samples.
+    # Early exit when not channel.get('connected'): an empty list.
+    # Early exit when any((type(index) is not int or index < 0 for index in (port_index, input_index))): an empty list.
+    # Delegates to channel.get, type, graph.nodes.get.
+    # Delegates to _text, source.output_port_ids.index, step.get.
+    # Delegates to outputs.get, samples.append, self._display_time.
     def _display_console_channel_series(self, console_id, channel, steps):
         if not channel.get("connected"):
             return []
@@ -1470,6 +1798,14 @@ class PracticeSession:
     # 返回路径：None。
     # 分支条件：isinstance(value, list)；满足时执行对应分支。
     # 分支条件：isinstance(value, (int, float)) and math.isfinite(value)；满足时执行对应分支。
+    # Coordinate display console series value.
+    # Input value: Input value to normalize, inspect or transform.
+    # Return case: the collection built from the matching entries.
+    # Return case: the value value.
+    # Return case: None.
+    # Early exit when isinstance(value, list): the collection built from the matching entries.
+    # Early exit when isinstance(value, (int, float)) and math.isfinite(value): the value value.
+    # Delegates to PracticeSession._display_console_series_value, math.isfinite.
     @staticmethod
     def _display_console_series_value(value):
         if isinstance(value, list):
@@ -1483,6 +1819,14 @@ class PracticeSession:
     # 返回字段：devices（devices）。
     # 分支条件：not isinstance(channel, dict)；满足时执行对应分支。
     # 分支条件：isinstance(control_state, dict)；满足时执行对应分支。
+    # Build display console render data.
+    # Input simulation_result: Simulation output containing sample times, component outputs and metrics.
+    # Return case: a dictionary with devices, timeUnit.
+    # Updates member state: device[], device[][], parameter[].
+    # Updates member state: devices.
+    # Delegates to _arr, simulation_result.get, _clone.
+    # Delegates to definition.get, channels.items, self._display_console_channel_series.
+    # Delegates to device.get, control_state.get, self.simulation_session.graph.nodes.get.
     def _build_display_console_render_data(self, simulation_result):
         steps = _arr((simulation_result.get("componentOutputs") or {}).get("steps"))
         devices = []
@@ -1527,6 +1871,13 @@ class PracticeSession:
     # 返回路径：value * base / display。
     # 返回路径：value。
     # 分支条件：base and display and isinstance(value, (int, float))；满足时执行对应分支。
+    # Coordinate display console parameter value.
+    # Input parameter: Parameter supplied by the caller.
+    # Input value: Input value to normalize, inspect or transform.
+    # Return case: value * base / display.
+    # Return case: the value value.
+    # Early exit when base and display and isinstance(value, (int, float)): value * base / display.
+    # Delegates to frequency_factors.get, _text, parameter.get.
     @staticmethod
     def _display_console_parameter_value(parameter, value):
         frequency_factors = {"hz": 1, "khz": 1e3, "mhz": 1e6, "ghz": 1e9}
@@ -1541,6 +1892,13 @@ class PracticeSession:
     # 返回路径：_text(node.get('name'), component_id)。
     # 返回路径：component_id。
     # 分支条件：_text(node.get('id')) == component_id；满足时执行对应分支。
+    # Coordinate component display name.
+    # Input component_id: Stable component identifier used by the model or practice task.
+    # Return case: the result of _text.
+    # Return case: the component id value.
+    # Early exit when _text(node.get('id')) == component_id: the result of _text.
+    # Delegates to _text, _arr, self.model_graph.get.
+    # Delegates to node.get.
     def _component_display_name(self, component_id):
         component_id = _text(component_id)
         for node in _arr(self.model_graph.get("nodes")):
@@ -1551,6 +1909,10 @@ class PracticeSession:
     # wire显示名称（_wire_display_name）。
     # 参数 wire_id：wire标识。
     # 返回路径：edge_endpoint_display_name(self.model_graph, wire_id)。
+    # Coordinate wire display name.
+    # Input wire_id: Stable identifier for wire.
+    # Return case: the result of edge_endpoint_display_name.
+    # Delegates to _text, edge_endpoint_display_name.
     def _wire_display_name(self, wire_id):
         wire_id = _text(wire_id)
         return edge_endpoint_display_name(self.model_graph, wire_id)
@@ -1567,6 +1929,21 @@ class PracticeSession:
     # 返回路径：f'更换设备：{self._component_display_name(target_id)}。'。
     # 分支条件：action_type in {'measure', 'measurePoint'}；满足时执行对应分支。
     # 分支条件：action_type == 'replaceWire'；满足时执行对应分支。
+    # Coordinate path step text.
+    # Input action_type: Action type supplied by the caller.
+    # Input target: Target supplied by the caller. Defaults to None.
+    # Input point_code: Stable diagnostic measurement-point code. Defaults to ''.
+    # Input component_id: Stable component identifier used by the model or practice task. Defaults to ''.
+    # Input parameter: Parameter supplied by the caller. Defaults to ''.
+    # Input value: Input value to normalize, inspect or transform. Defaults to None.
+    # Return case: f"检测测点：{_text(point_code)}{(f' {point_name}' if point_name else '')}。".
+    # Return case: f'更换连线：{self._wire_display_name(target_id)}。'.
+    # Return case: f'更换设备：{self._component_display_name(target_id)}。'.
+    # Return case: f'调整显控台参数：{component_name} 的 {_text(parameter)} 设置为 {value}。'.
+    # Early exit when action_type == 'replaceWire': f'更换连线：{self._wire_display_name(target_id)}。'.
+    # Early exit when action_type == 'replaceComponent': f'更换设备：{self._component_display_name(target_id)}。'.
+    # Delegates to _text, target.get, _point_by_code.
+    # Delegates to point.get, self._wire_display_name, self._component_display_name.
     def _path_step_text(self, action_type, target=None, point_code="", component_id="", parameter="", value=None):
         action_type = _text(action_type)
         target = target if isinstance(target, dict) else {}
@@ -1589,6 +1966,13 @@ class PracticeSession:
     # 返回路径：normalized_path。
     # 分支条件：not isinstance(step, dict)；满足时执行对应分支。
     # 分支条件：not _text(enriched.get('text'))；满足时执行对应分支。
+    # Ensure path step texts.
+    # Input path: Path supplied by the caller.
+    # Return case: the normalized path value.
+    # Updates member state: enriched[], normalized_steps, normalized_path[].
+    # Delegates to _clone, _arr, normalized_path.get.
+    # Delegates to _text, enriched.get, self._path_step_text.
+    # Delegates to normalized_steps.append.
     def _ensure_path_step_texts(self, path):
         normalized_path = _clone(path) if isinstance(path, dict) else {}
         normalized_steps = []
@@ -1617,6 +2001,13 @@ class PracticeSession:
     # 参数 action_record：动作记录。
     # 参数 virtual_measurement：virtual测量。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Append measurement path step.
+    # Input action_record: Normalized action together with its operation identity.
+    # Input virtual_measurement: Virtual measurement supplied by the caller.
+    # Updates member state: self.actual_troubleshooting_steps.
+    # Delegates to self._candidate_fault_id_combinations_from_current_evidence, self.actual_troubleshooting_steps.append, action_record.get.
+    # Delegates to _clone, self._path_step_text, virtual_measurement.get.
+    # Delegates to self._flatten_candidate_fault_ids.
     def _append_measurement_path_step(self, action_record, virtual_measurement):
         candidate_fault_combinations = self._candidate_fault_id_combinations_from_current_evidence()
         self.actual_troubleshooting_steps.append({
@@ -1642,6 +2033,14 @@ class PracticeSession:
     # 参数 action_application：动作application。
     # 参数 repair_effect：repaireffect。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Append repair path step.
+    # Input action_record: Normalized action together with its operation identity.
+    # Input action_application: Action application supplied by the caller.
+    # Input repair_effect: Repair effect supplied by the caller.
+    # Updates member state: self.actual_troubleshooting_steps.
+    # Delegates to action_record.get, self._candidate_fault_id_combinations_from_current_evidence, self.actual_troubleshooting_steps.append.
+    # Delegates to _clone, self._path_step_text, _text.
+    # Delegates to self._flatten_candidate_fault_ids.
     def _append_repair_path_step(self, action_record, action_application, repair_effect):
         action_type = action_record.get("actionType") or ""
         candidate_fault_combinations = self._candidate_fault_id_combinations_from_current_evidence()
@@ -1671,6 +2070,9 @@ class PracticeSession:
 
     # 实际troubleshooting路径（_actual_troubleshooting_path）。
     # 返回字段：ok（成功）、basis（basis）、faultId（故障标识）、steps（步数）。
+    # Coordinate actual troubleshooting path.
+    # Return case: a dictionary with ok, basis, faultId, steps.
+    # Delegates to _clone.
     def _actual_troubleshooting_path(self):
         return {
             "ok": True,
@@ -1684,6 +2086,13 @@ class PracticeSession:
     # 返回路径：path。
     # 分支条件：action in {'replaceComponent', 'replaceWire'}；满足时执行对应分支。
     # 分支条件：action == 'adjustDisplayConsoleParameter'；满足时执行对应分支。
+    # Build initial recommended path.
+    # Input base_path: Base path supplied by the caller.
+    # Return case: the path value.
+    # Updates member state: steps, path[].
+    # Delegates to _clone, _arr, path.get.
+    # Delegates to _text, step.get, self._path_step_text.
+    # Delegates to steps.append, _point_by_code, point.get.
     def _build_initial_recommended_path(self, base_path):
         path = _clone(base_path)
         steps = []
@@ -1746,6 +2155,11 @@ class PracticeSession:
     # 参数 prefix：prefix。
     # 参数 point_code：点代码。
     # 返回路径：f'{prefix} {point_code} {name}'.strip()。
+    # Coordinate key node label for point.
+    # Input prefix: Prefix supplied by the caller.
+    # Input point_code: Stable diagnostic measurement-point code.
+    # Return case: f'{prefix} {point_code} {name}'.strip().
+    # Delegates to _point_by_code, _text, point.get.
     def _key_node_label_for_point(self, prefix, point_code):
         point = _point_by_code(self.troubleshooting.d_matrix, point_code)
         name = _text(point.get("name") or point.get("pointName") or point_code, point_code)
@@ -1757,6 +2171,16 @@ class PracticeSession:
     # 返回路径：nodes。
     # 分支条件：not isinstance(initial_path, dict)；满足时执行对应分支。
     # 分支条件：not isinstance(step, dict)；满足时执行对应分支。
+    # Build key nodes from initial path.
+    # Input initial_path: Initial path supplied by the caller.
+    # Return case: an empty list.
+    # Return case: the nodes value.
+    # Updates member state: seen_node_ids, nodes, node[].
+    # Early exit when not isinstance(initial_path, dict): an empty list.
+    # Early exit when not nodes: an empty list.
+    # Delegates to _arr, initial_path.get, _text.
+    # Delegates to step.get, point_type, self._key_node_label_for_point.
+    # Delegates to self._path_step_text, supplied_target.get, _clone.
     def _build_key_nodes_from_initial_path(self, initial_path):
         """Convert authored initial-path key steps into scoring key nodes."""
         if not isinstance(initial_path, dict):
@@ -1858,6 +2282,15 @@ class PracticeSession:
     # 返回路径：nodes。
     # 分支条件：not isinstance(target_row, dict)；满足时执行对应分支。
     # 分支条件：virtual_cells；满足时执行对应分支。
+    # Build fault tree key nodes.
+    # Return case: an empty list.
+    # Return case: the nodes value.
+    # Updates member state: nodes, repair_nodes_by_target[], repair_node[].
+    # Updates member state: measurement_node[].
+    # Early exit when not isinstance(target_row, dict): an empty list.
+    # Delegates to _arr, target_row.get, cell.get.
+    # Delegates to _text, point_type, ranked_virtual[].get.
+    # Delegates to self._key_node_label_for_point, self._path_step_text, nodes.append.
     def _build_fault_tree_key_nodes(self):
         target_row = self.troubleshooting.target_row
         if not isinstance(target_row, dict):
@@ -1951,6 +2384,11 @@ class PracticeSession:
     # 返回路径：observations。
     # 分支条件：point_code and observed in {'normal', 'abnormal'}；满足时执行对应分支。
     # 分支条件：point_code and observed in {'normal', 'abnormal'}；满足时执行对应分支。
+    # Coordinate known point observations.
+    # Return case: the observations value.
+    # Updates member state: observations[].
+    # Delegates to _arr, _text, point.get.
+    # Delegates to measurement.get.
     def _known_point_observations(self):
         observations = {}
         for point in _arr((self.latest_physical_measurement_snapshot or {}).get("points")):
@@ -1967,6 +2405,10 @@ class PracticeSession:
 
     # 启用故障标识集合（_enabled_fault_ids）。
     # 返回路径：enabled or {_fault_id(row) for row in _arr(self.troubleshooting.d_matrix.get('rows')) if _fault_id(row)}。
+    # Coordinate enabled fault ids.
+    # Return case: enabled or {_fault_id(row) for row in _arr(self.troubleshooting.d_matrix.get('rows')) if _fault_id(r.
+    # Delegates to _text, fault.get, _arr.
+    # Delegates to _fault_id, self.troubleshooting.d_matrix.get.
     def _enabled_fault_ids(self):
         enabled = {
             _text(fault.get("faultId"))
@@ -1985,6 +2427,14 @@ class PracticeSession:
     # 返回路径：normalized。
     # 分支条件：not isinstance(raw, dict)；满足时执行对应分支。
     # 分支条件：not key；满足时执行对应分支。
+    # Normalize diagnostic conditions.
+    # Input conditions: Condition definitions that determine active diagnostic detectability.
+    # Input d_matrix: Fault-to-measurement detectability matrix.
+    # Return case: the normalized value.
+    # Updates member state: options, normalized.
+    # Delegates to context.get, _arr, _text.
+    # Delegates to raw.get, key.split, option.get.
+    # Delegates to options.append, normalized.append, context_values.get.
     @staticmethod
     def _normalize_diagnostic_conditions(conditions, d_matrix):
         context = (d_matrix or {}).get("diagnosticContext") if isinstance(d_matrix, dict) else {}
@@ -2021,6 +2471,11 @@ class PracticeSession:
 
     # 当前condition值集合（_current_condition_values）。
     # 返回路径：values。
+    # Coordinate current condition values.
+    # Return case: the values value.
+    # Updates member state: values[].
+    # Delegates to _text, condition.get, self.simulation_session.graph.nodes.get.
+    # Delegates to node.parameters.get.
     def _current_condition_values(self):
         values = {}
         for condition in self.diagnostic_conditions:
@@ -2040,6 +2495,11 @@ class PracticeSession:
     # 返回路径：float(left) == float(right)。
     # 返回路径：str(left) == str(right)。
     # 分支条件：isinstance(left, (int, float)) and (not isinstance(left, bool)) and isinstance(right, (int, float)) and (not isinstance(right, bool))；满足时执行对应分支。
+    # Compare diagnostic condition values after normalizing their representations.
+    # Input left: Left supplied by the caller.
+    # Input right: Right supplied by the caller.
+    # Return case: the boolean comparison result.
+    # Early exit when isinstance(left, (int, float)) and (not isinstance(left, bool)) and isinstance(right, (int, float)) : the boolean comparison result.
     @staticmethod
     def _condition_values_equal(left, right):
         if isinstance(left, (int, float)) and not isinstance(left, bool) and isinstance(right, (int, float)) and not isinstance(right, bool):
@@ -2054,6 +2514,18 @@ class PracticeSession:
     # 返回路径：bool(matching_rules[0].get('detectable'))。
     # 分支条件：not condition_keys；满足时执行对应分支。
     # 分支条件：_text(rule.get('faultId') or rule.get('faultTypeId')) != fault_id；满足时执行对应分支。
+    # Coordinate condition detectability.
+    # Input point: Measurement-point metadata and endpoint bindings.
+    # Input row: Row supplied by the caller.
+    # Input values: Values supplied by the caller.
+    # Return case: None.
+    # Return case: the result of bool.
+    # Updates member state: matching_rules.
+    # Early exit when not condition_keys: None.
+    # Early exit when not matching_rules: None.
+    # Delegates to _text, _arr, point.get.
+    # Delegates to _fault_id, rule.get, PracticeSession._condition_values_equal.
+    # Delegates to values.get, matching_rules.append, matching_rules.sort.
     @staticmethod
     def _condition_detectability(point, row, values):
         condition_keys = [_text(key) for key in _arr(point.get("conditionKeys")) if _text(key)]
@@ -2077,6 +2549,13 @@ class PracticeSession:
     # 返回路径：matrix。
     # 分支条件：not self.diagnostic_conditions；满足时执行对应分支。
     # 分支条件：not point_code；满足时执行对应分支。
+    # Coordinate matrix for current conditions.
+    # Input matrix: Matrix supplied by the caller.
+    # Return case: the matrix value.
+    # Updates member state: cell[], matrix[].
+    # Early exit when not self.diagnostic_conditions: the matrix value.
+    # Delegates to self._current_condition_values, _arr, matrix.get.
+    # Delegates to _point_code, self._condition_detectability, _matrix_cell.
     def _matrix_for_current_conditions(self, matrix):
         if not self.diagnostic_conditions:
             return matrix
@@ -2102,6 +2581,11 @@ class PracticeSession:
     # condition控制器（_condition_controller）。
     # 参数 condition：condition。
     # 返回路径：next((control for control in self.display_console_controls if _text(control.get('targetComponentId') or control.get('componentId')) == component_id an。
+    # Coordinate condition controller.
+    # Input condition: Condition supplied by the caller.
+    # Return case: the result of next.
+    # Delegates to _text, condition.get, control.get.
+    # Delegates to _arr.
     def _condition_controller(self, condition):
         component_id = _text(condition.get("componentId"))
         parameter_key = _text(condition.get("parameterKey"))
@@ -2118,6 +2602,17 @@ class PracticeSession:
     # 返回路径：actions[0] if actions else None。
     # 分支条件：len(target_fault_ids) != 1 or not self.diagnostic_conditions；满足时执行对应分支。
     # 分支条件：target_row is None；满足时执行对应分支。
+    # Coordinate single parameter condition action.
+    # Input matrix: Matrix supplied by the caller.
+    # Input target_fault_ids: Stable identifiers for target fault.
+    # Return case: None.
+    # Return case: actions[0] or None.
+    # Updates member state: values, option_by_value, actions.
+    # Early exit when len(target_fault_ids) != 1 or not self.diagnostic_conditions: None.
+    # Early exit when target_row is None: None.
+    # Delegates to _arr, matrix.get, _fault_id.
+    # Delegates to self._current_condition_values, _text, point.get.
+    # Delegates to _point_code, conditions_by_key.get, self._condition_controller.
     def _single_parameter_condition_action(self, matrix, target_fault_ids):
         if len(target_fault_ids) != 1 or not self.diagnostic_conditions:
             return None
@@ -2188,6 +2683,11 @@ class PracticeSession:
 
     # D matrix for faults which are still present after student repairs.
     # 返回路径：self._matrix_for_current_conditions(matrix)。
+    # Coordinate current diagnostic matrix.
+    # Return case: the result of self._matrix_for_current_conditions.
+    # Updates member state: matrix[].
+    # Delegates to self._enabled_fault_ids, _clone, _arr.
+    # Delegates to matrix.get, _fault_id, self._matrix_for_current_conditions.
     def _current_diagnostic_matrix(self):
         """D matrix for faults which are still present after student repairs."""
         enabled_fault_ids = self._enabled_fault_ids()
@@ -2200,6 +2700,9 @@ class PracticeSession:
 
     # 当前目标故障标识集合（_current_target_fault_ids）。
     # 返回路径：[fault_id for fault_id in self.target_fault_ids if fault_id in enabled_fault_ids]。
+    # Coordinate current target fault ids.
+    # Return case: the collection built from the matching entries.
+    # Delegates to self._enabled_fault_ids.
     def _current_target_fault_ids(self):
         enabled_fault_ids = self._enabled_fault_ids()
         return [fault_id for fault_id in self.target_fault_ids if fault_id in enabled_fault_ids]
@@ -2210,6 +2713,14 @@ class PracticeSession:
     # 返回路径：_text(node.get('label'), normalized_id)。
     # 返回路径：normalized_id。
     # 分支条件：node.get('kind') == expected_kind and _text(node.get('id')) == normalized_id；满足时执行对应分支。
+    # Coordinate report target name.
+    # Input target_type: Target type supplied by the caller.
+    # Input target_id: Stable identifier for target.
+    # Return case: the result of _text.
+    # Return case: the normalized id value.
+    # Early exit when node.get('kind') == expected_kind and _text(node.get('id')) == normalized_id: the result of _text.
+    # Delegates to _text, _arr, self.diagnostic_knowledge_graph.get.
+    # Delegates to node.get.
     def _report_target_name(self, target_type, target_id):
         expected_kind = "signalEdge" if target_type == "wire" else "component"
         normalized_id = _text(target_id)
@@ -2223,6 +2734,12 @@ class PracticeSession:
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：not isinstance(student_action, dict)；满足时执行对应分支。
     # 分支条件：student_action.get('actionType') not in {'replaceComponent', 'replaceWire'}；满足时执行对应分支。
+    # Replace report repair target ids with names.
+    # Input evaluation_report: Evaluation report supplied by the caller.
+    # Updates member state: student_action[].
+    # Delegates to _arr, evaluation_report.get, evaluation.get.
+    # Delegates to student_action.get, _text, target.get.
+    # Delegates to self._report_target_name.
     def _replace_report_repair_target_ids_with_names(self, evaluation_report):
         for evaluation in _arr(evaluation_report.get("stepEvaluations")):
             student_action = evaluation.get("studentAction")
@@ -2247,6 +2764,13 @@ class PracticeSession:
     # 返回路径：plan。
     # 返回路径：None。
     # 分支条件：not target_fault_ids or not _arr(matrix.get('rows'))；满足时执行对应分支。
+    # Coordinate continuous dynamic path.
+    # Return case: a dictionary with ok, isolated, faultIds, remainingCandidateFaultSets, steps, summary.
+    # Return case: the plan value.
+    # Return case: None.
+    # Early exit when not target_fault_ids or not _arr(matrix.get('rows')): a dictionary with ok, isolated, faultIds, remainingCandidateFaultSets, steps, summary.
+    # Delegates to self._current_target_fault_ids, self._current_diagnostic_matrix, _arr.
+    # Delegates to matrix.get, build_multi_fault_troubleshooting_plan, self._known_point_observations.
     def _continuous_dynamic_path(self):
         target_fault_ids = self._current_target_fault_ids()
         matrix = self._current_diagnostic_matrix()
@@ -2281,6 +2805,17 @@ class PracticeSession:
     # 返回路径：[result]。
     # 分支条件：not isinstance(path, dict)；满足时执行对应分支。
     # 分支条件：step is None；满足时执行对应分支。
+    # Coordinate continuous path next actions.
+    # Input path: Path supplied by the caller.
+    # Return case: an empty list.
+    # Return case: a list of 1 entries.
+    # Updates member state: result[].
+    # Early exit when not isinstance(path, dict): an empty list.
+    # Early exit when step is None: an empty list.
+    # Early exit when action == 'adjustDisplayConsoleParameter': a list of 1 entries.
+    # Delegates to _arr, path.get, _text.
+    # Delegates to step.get, _point_by_code, point.get.
+    # Delegates to self._path_step_text, _clone, self._safety_prerequisites.
     def _continuous_path_next_actions(self, path):
         if not isinstance(path, dict):
             return []
@@ -2356,6 +2891,15 @@ class PracticeSession:
     # 返回路径：sorted(invalidated)。
     # 分支条件：not cleared_fault_ids；满足时执行对应分支。
     # 分支条件：_fault_id(row) not in cleared_fault_ids；满足时执行对应分支。
+    # Coordinate invalidated virtual point codes from repair.
+    # Input action_application: Action application supplied by the caller.
+    # Return case: an empty list.
+    # Return case: the result of sorted.
+    # Updates member state: invalidated.
+    # Early exit when not cleared_fault_ids: an empty list.
+    # Delegates to _text, change.get, _arr.
+    # Delegates to self.troubleshooting.d_matrix.get, _fault_id, row.get.
+    # Delegates to cell.get, point_type, invalidated.add.
     def _invalidated_virtual_point_codes_from_repair(self, action_application):
         cleared_fault_ids = {
             _text(change.get("faultId"))
@@ -2379,6 +2923,14 @@ class PracticeSession:
     # 返回路径：[]。
     # 返回路径：invalidated。
     # 分支条件：not invalidated；满足时执行对应分支。
+    # Invalidate virtual measurements after repair.
+    # Input action_application: Action application supplied by the caller.
+    # Return case: an empty list.
+    # Return case: the invalidated value.
+    # Updates member state: self.virtual_measurements, self.active_d_matrix.
+    # Early exit when not invalidated: an empty list.
+    # Delegates to self._invalidated_virtual_point_codes_from_repair, _text, measurement.get.
+    # Delegates to _clone, self._apply_virtual_measurement_to_active_d_matrix.
     def _invalidate_virtual_measurements_after_repair(self, action_application):
         invalidated = self._invalidated_virtual_point_codes_from_repair(action_application)
         if not invalidated:
@@ -2399,6 +2951,9 @@ class PracticeSession:
 
     # Legacy fallback when an older task does not provide saved results.
     # 返回路径：self._point_states_from_d_matrix(use_target_when_no_enabled_faults=True)。
+    # Coordinate initial point states from d matrix.
+    # Return case: the result of self._point_states_from_d_matrix.
+    # Delegates to self._point_states_from_d_matrix.
     def _initial_point_states_from_d_matrix(self):
         """Legacy fallback when an older task does not provide saved results."""
         return self._point_states_from_d_matrix(use_target_when_no_enabled_faults=True)
@@ -2407,6 +2962,12 @@ class PracticeSession:
     # 参数 use_target_when_no_enabled_faults：use目标whenno启用故障集合；默认 False。
     # 返回路径：[point_state(point) for point in points]。
     # 分支条件：not rows and (enabled_fault_ids or use_target_when_no_enabled_faults)；满足时执行对应分支。
+    # Coordinate point states from d matrix.
+    # Input use_target_when_no_enabled_faults: Use target when no enabled faults supplied by the caller. Defaults to False.
+    # Return case: the collection built from the matching entries.
+    # Delegates to self._matrix_for_current_conditions, _clone, _text.
+    # Delegates to fault.get, _arr, matrix.get.
+    # Delegates to _fault_id, point_state.
     def _point_states_from_d_matrix(self, use_target_when_no_enabled_faults=False):
         """Build current normal/abnormal point states from enabled faults and the D matrix."""
         matrix = self._matrix_for_current_conditions(_clone(self.troubleshooting.d_matrix))
@@ -2432,6 +2993,10 @@ class PracticeSession:
         # 点状态（point_state）。
         # 参数 point：点。
         # 返回字段：pointCode（点代码）、observed（observed）。
+        # Coordinate point state.
+        # Input point: Measurement-point metadata and endpoint bindings.
+        # Return case: a dictionary with pointCode, observed.
+        # Delegates to _point_code, _matrix_cell.
         def point_state(point):
             point_code = _point_code(point)
             states = [
@@ -2457,6 +3022,11 @@ class PracticeSession:
     # d矩阵测量面向点（_d_matrix_measurement_for_point）。
     # 参数 point_code：点代码。
     # 返回字段：pointCode（点代码）、pointId（点标识）、pointName（点名称）、channel（通道）、observed（observed）、source（源）。
+    # Coordinate d matrix measurement for point.
+    # Input point_code: Stable diagnostic measurement-point code.
+    # Return case: a dictionary with pointCode, pointId, pointName, channel, observed, source; unpacked keys retain the base record.
+    # Delegates to self._point_states_from_d_matrix, _text, item.get.
+    # Delegates to _point_by_code, point.get.
     def _d_matrix_measurement_for_point(self, point_code):
         measurement = next(
             (
@@ -2487,6 +3057,10 @@ class PracticeSession:
 
     # 物理快照从d矩阵（_physical_snapshot_from_d_matrix）。
     # 返回字段：source（源）、points（点集合）、abnormalPointCodes（abnormal点Codes）、normalPointCodes（normal点Codes）、unknownPointCodes（unknown点Codes）。
+    # Coordinate physical snapshot from d matrix.
+    # Return case: a dictionary with source, points, abnormalPointCodes, normalPointCodes, unknownPointCodes.
+    # Delegates to self._d_matrix_measurement_for_point, _point_code, _arr.
+    # Delegates to self.troubleshooting.d_matrix.get, point_type.
     def _physical_snapshot_from_d_matrix(self):
         points = [
             self._d_matrix_measurement_for_point(_point_code(point))
@@ -2507,6 +3081,12 @@ class PracticeSession:
     # 返回字段：pointCode（点代码）、pointId（点标识）、pointName（点名称）、channel（通道）、observed（observed）、source（源）。
     # 返回字段：pointCode（点代码）、pointId（点标识）、pointName（点名称）、channel（通道）、observed（observed）、source（源）。
     # 分支条件：measurement is None；满足时执行对应分支。
+    # Coordinate initial measurement for point.
+    # Input point_code: Stable diagnostic measurement-point code.
+    # Input measurement_type: Measurement type supplied by the caller.
+    # Return case: a dictionary with pointCode, pointId, pointName, channel, observed, source.
+    # Delegates to _arr, _text, item.get.
+    # Delegates to _point_by_code, point.get, measurement.get.
     def _initial_measurement_for_point(self, point_code, measurement_type):
         measurement = next(
             (
@@ -2538,6 +3118,10 @@ class PracticeSession:
 
     # 初始物理快照（_initial_physical_snapshot）。
     # 返回字段：source（源）、points（点集合）、abnormalPointCodes（abnormal点Codes）、normalPointCodes（normal点Codes）、unknownPointCodes（unknown点Codes）。
+    # Coordinate initial physical snapshot.
+    # Return case: a dictionary with source, points, abnormalPointCodes, normalPointCodes, unknownPointCodes.
+    # Delegates to self._initial_measurement_for_point, _point_code, _arr.
+    # Delegates to self.troubleshooting.d_matrix.get, point_type.
     def _initial_physical_snapshot(self):
         points = [
             self._initial_measurement_for_point(_point_code(point), "physical")
@@ -2558,6 +3142,15 @@ class PracticeSession:
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：not point_code；满足时执行对应分支。
     # 分支条件：self.max_candidate_fault_count == 1 and normalized_observed in {'normal', 'abnormal'}；满足时执行对应分支。
+    # Apply virtual measurement to active d matrix.
+    # Input point_code: Stable diagnostic measurement-point code.
+    # Input observed: Observed supplied by the caller.
+    # Return case: None.
+    # Updates member state: self.active_d_matrix[], row[].
+    # Early exit when not point_code: None.
+    # Delegates to _text, _arr, self.active_d_matrix.get.
+    # Delegates to _matrix_cell, _point_code, row.get.
+    # Delegates to cell.get.
     def _apply_virtual_measurement_to_active_d_matrix(self, point_code, observed):
         """Apply a measured virtual-point state to the working D matrix."""
         point_code = _text(point_code)
@@ -2589,6 +3182,12 @@ class PracticeSession:
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     # 分支条件：node.get('kind') != 'measurementPoint'；满足时执行对应分支。
     # 分支条件：not point_code or not point_id；满足时执行对应分支。
+    # Coordinate index diagnostic knowledge graph.
+    # Updates member state: self._knowledge_graph_measurement_points, self._knowledge_graph_detectability, measurement_point_codes_by_id[].
+    # Updates member state: self._knowledge_graph_measurement_points[], self._knowledge_graph_detectability[].
+    # Delegates to _arr, self.diagnostic_knowledge_graph.get, node.get.
+    # Delegates to _text, _clone, relation.get.
+    # Delegates to source.get, measurement_point_codes_by_id.get, target.get.
     def _index_diagnostic_knowledge_graph(self):
         self._knowledge_graph_measurement_points = {}
         self._knowledge_graph_detectability = {}
@@ -2621,6 +3220,13 @@ class PracticeSession:
     # 返回路径：None。
     # 返回路径：'abnormal' if any(detectable_states) else 'normal'。
     # 分支条件：not detectable_states；满足时执行对应分支。
+    # Coordinate combined expected observation.
+    # Input candidate_rows: Candidate rows supplied by the caller.
+    # Input point_code: Stable diagnostic measurement-point code.
+    # Return case: None.
+    # Return case: 'abnormal' or 'normal'.
+    # Early exit when not detectable_states: None.
+    # Delegates to _fault_id.
     def _combined_expected_observation(self, candidate_rows, point_code):
         detectable_states = [
             self._knowledge_graph_detectability[(fault_id, point_code)]
@@ -2634,6 +3240,10 @@ class PracticeSession:
 
     # 全部candidate故障combinations（_all_candidate_fault_combinations）。
     # 返回路径：[list(candidate_rows) for fault_count in range(1, max_fault_count + 1) for candidate_rows in combinations(rows, fault_count)]。
+    # Coordinate all candidate fault combinations.
+    # Return case: the collection built from the matching entries.
+    # Delegates to _arr, self.troubleshooting.d_matrix.get, _fault_id.
+    # Delegates to combinations.
     def _all_candidate_fault_combinations(self):
         rows = [row for row in _arr(self.troubleshooting.d_matrix.get("rows")) if _fault_id(row)]
         max_fault_count = min(self.max_candidate_fault_count, len(rows))
@@ -2648,6 +3258,13 @@ class PracticeSession:
     # 返回路径：candidates or all_combinations。
     # 分支条件：not observations；满足时执行对应分支。
     # 分支条件：expected is not None and expected != observed；满足时执行对应分支。
+    # Retain only fault combinations compatible with the current observations.
+    # Return case: the all combinations value.
+    # Return case: candidates or all_combinations.
+    # Updates member state: candidates.
+    # Early exit when not observations: the all combinations value.
+    # Delegates to self._all_candidate_fault_combinations, self._known_point_observations, observations.items.
+    # Delegates to self._combined_expected_observation, candidates.append.
     def _candidate_fault_combinations_from_current_evidence(self):
         all_combinations = self._all_candidate_fault_combinations()
         observations = self._known_point_observations()
@@ -2669,6 +3286,11 @@ class PracticeSession:
     # candidate行集合从当前evidence（_candidate_rows_from_current_evidence）。
     # 返回路径：rows。
     # 分支条件：fault_id and fault_id not in seen_fault_ids；满足时执行对应分支。
+    # Coordinate candidate rows from current evidence.
+    # Return case: the rows value.
+    # Updates member state: seen_fault_ids, rows.
+    # Delegates to self._candidate_fault_combinations_from_current_evidence, _fault_id, seen_fault_ids.add.
+    # Delegates to rows.append.
     def _candidate_rows_from_current_evidence(self):
         rows = []
         seen_fault_ids = set()
@@ -2682,6 +3304,9 @@ class PracticeSession:
 
     # candidate故障标识combinations从当前evidence（_candidate_fault_id_combinations_from_current_evidence）。
     # 返回路径：[[_fault_id(row) for row in candidate_rows if _fault_id(row)] for candidate_rows in self._candidate_fault_combinations_from_current_evidence()]。
+    # Coordinate candidate fault id combinations from current evidence.
+    # Return case: the collection built from the matching entries.
+    # Delegates to _fault_id, self._candidate_fault_combinations_from_current_evidence.
     def _candidate_fault_id_combinations_from_current_evidence(self):
         return [
             [_fault_id(row) for row in candidate_rows if _fault_id(row)]
@@ -2692,6 +3317,11 @@ class PracticeSession:
     # 参数 candidate_fault_combinations：candidate故障combinations。
     # 返回路径：fault_ids。
     # 分支条件：fault_id and fault_id not in fault_ids；满足时执行对应分支。
+    # Coordinate flatten candidate fault ids.
+    # Input candidate_fault_combinations: Candidate fault combinations supplied by the caller.
+    # Return case: the fault ids value.
+    # Updates member state: fault_ids.
+    # Delegates to fault_ids.append.
     def _flatten_candidate_fault_ids(self, candidate_fault_combinations):
         fault_ids = []
         for candidate_fault_ids in candidate_fault_combinations:
@@ -2702,6 +3332,9 @@ class PracticeSession:
 
     # candidate故障标识集合从当前evidence（_candidate_fault_ids_from_current_evidence）。
     # 返回路径：self._flatten_candidate_fault_ids(self._candidate_fault_id_combinations_from_current_evidence())。
+    # Coordinate candidate fault ids from current evidence.
+    # Return case: the result of self._flatten_candidate_fault_ids.
+    # Delegates to self._flatten_candidate_fault_ids, self._candidate_fault_id_combinations_from_current_evidence.
     def _candidate_fault_ids_from_current_evidence(self):
         return self._flatten_candidate_fault_ids(
             self._candidate_fault_id_combinations_from_current_evidence()
@@ -2714,6 +3347,15 @@ class PracticeSession:
     # 返回路径：_round_score(min(detectable, non_detectable) * 2 / total)。
     # 分支条件：point_code in known or len(candidate_combinations) <= 1；满足时执行对应分支。
     # 分支条件：expected is None；满足时执行对应分支。
+    # Estimate the candidate-set information gained by observing the requested point.
+    # Input point_code: Stable diagnostic measurement-point code.
+    # Input candidate_combinations: Fault combinations compatible with the accumulated evidence. Defaults to None.
+    # Return case: 0.0.
+    # Return case: the result of _round_score.
+    # Early exit when point_code in known or len(candidate_combinations) <= 1: 0.0.
+    # Early exit when total <= 1 or detectable == 0 or non_detectable == 0: 0.0.
+    # Delegates to self._candidate_fault_combinations_from_current_evidence, self._known_point_observations, self._combined_expected_observation.
+    # Delegates to _round_score.
     def _expected_information_gain(self, point_code, candidate_combinations=None):
         candidate_combinations = (
             candidate_combinations
@@ -2742,6 +3384,10 @@ class PracticeSession:
     # riskcost（_risk_cost）。
     # 参数 risk_level：risk级别。
     # 返回路径：{'none': 0, 'low': 1, 'medium': 2, 'high': 3}.get(_text(risk_level).lower(), 2)。
+    # Coordinate risk cost.
+    # Input risk_level: Risk level supplied by the caller.
+    # Return case: {'none': 0, 'low': 1, 'medium': 2, 'high': 3}.get(_text(risk_level).lower(), 2).
+    # Delegates to _text.
     def _risk_cost(self, risk_level):
         return {
             "none": 0,
@@ -2757,6 +3403,13 @@ class PracticeSession:
     # 返回路径：'lowValue'。
     # 分支条件：priority >= 80；满足时执行对应分支。
     # 分支条件：priority >= 50；满足时执行对应分支。
+    # Coordinate recommendation tier.
+    # Input priority: Priority supplied by the caller.
+    # Return case: 'optimal'.
+    # Return case: 'acceptable'.
+    # Return case: 'lowValue'.
+    # Early exit when priority >= 80: 'optimal'.
+    # Early exit when priority >= 50: 'acceptable'.
     def _recommendation_tier(self, priority):
         if priority >= 80:
             return "optimal"
@@ -2768,6 +3421,11 @@ class PracticeSession:
     # 参数 action_type：动作类型。
     # 返回路径：prerequisites。
     # 分支条件：rule.get('requiresPowerOff')；满足时执行对应分支。
+    # Coordinate safety prerequisites.
+    # Input action_type: Action type supplied by the caller.
+    # Return case: the prerequisites value.
+    # Updates member state: prerequisites.
+    # Delegates to self.rule_engine.rules.get, rule.get, prerequisites.append.
     def _safety_prerequisites(self, action_type):
         rule = self.rule_engine.rules.get(action_type, {})
         prerequisites = []
@@ -2782,6 +3440,15 @@ class PracticeSession:
     # 返回路径：False。
     # 分支条件：not prerequisites；满足时执行对应分支。
     # 分支条件：prerequisite.get('type') == 'powerOff' and prerequisite.get('required') and (safety_state.get('powerOff') is not True)；满足时执行对应分支。
+    # Coordinate safety prerequisites satisfied.
+    # Input action_record: Normalized action together with its operation identity.
+    # Input candidate: Candidate supplied by the caller.
+    # Return case: True.
+    # Return case: False.
+    # Early exit when not prerequisites: True.
+    # Early exit when prerequisite.get('type') == 'powerOff' and prerequisite.get('required') and (safety_state.get('power: False.
+    # Delegates to _arr, candidate.get, action_record.get.
+    # Delegates to prerequisite.get, safety_state.get.
     def _safety_prerequisites_satisfied(self, action_record, candidate):
         prerequisites = _arr(candidate.get("safetyPrerequisites"))
         if not prerequisites:
@@ -2799,6 +3466,15 @@ class PracticeSession:
     # 返回路径：('lowValue', 0.4)。
     # 分支条件：tier == 'optimal'；满足时执行对应分支。
     # 分支条件：tier == 'acceptable'；满足时执行对应分支。
+    # Match quality score.
+    # Input candidate: Candidate supplied by the caller.
+    # Return case: a tuple containing 'optimal', 1.0.
+    # Return case: a tuple containing 'acceptable', 0.7.
+    # Return case: a tuple containing 'lowValue', 0.4.
+    # Early exit when tier == 'optimal': a tuple containing 'optimal', 1.0.
+    # Early exit when tier == 'acceptable': a tuple containing 'acceptable', 0.7.
+    # Early exit when tier == 'lowValue': a tuple containing 'lowValue', 0.4.
+    # Delegates to candidate.get.
     def _match_quality_score(self, candidate):
         tier = candidate.get("recommendationTier")
         if tier == "optimal":
@@ -2813,6 +3489,12 @@ class PracticeSession:
     # 返回路径：actions。
     # 分支条件：point_code not in active_point_codes or point_code in measured_codes；满足时执行对应分支。
     # 分支条件：(graph_point_type or point_type(self.active_d_matrix, point_code)) != 'virtual'；满足时执行对应分支。
+    # Coordinate measurement reference actions.
+    # Return case: the actions value.
+    # Updates member state: actions.
+    # Delegates to _text, measurement.get, self._candidate_fault_combinations_from_current_evidence.
+    # Delegates to _point_code, _arr, self.active_d_matrix.get.
+    # Delegates to self._knowledge_graph_measurement_points.items, graph_point.get, point_type.
     def _measurement_reference_actions(self):
         measured_codes = {
             _text(measurement.get("pointCode"))
@@ -2868,6 +3550,14 @@ class PracticeSession:
     # 返回路径：(priority, min(0.9, confidence))。
     # 分支条件：candidate_count <= 1 and support_ratio > 0；满足时执行对应分支。
     # 分支条件：best_measurement_gain > 0；满足时执行对应分支。
+    # Coordinate repair action priority.
+    # Input candidate_count: Candidate count supplied by the caller.
+    # Input best_measurement_gain: Best measurement gain supplied by the caller.
+    # Input observed_count: Observed count supplied by the caller.
+    # Input support_ratio: Support ratio supplied by the caller.
+    # Return case: a tuple containing 92, 0.9.
+    # Return case: a tuple containing the priority value, the result of min.
+    # Early exit when candidate_count <= 1 and support_ratio > 0: a tuple containing 92, 0.9.
     def _repair_action_priority(
         self,
         candidate_count,
@@ -2888,6 +3578,12 @@ class PracticeSession:
     # 返回路径：relations_by_fault。
     # 分支条件：relation.get('type') != 'RESOLVED_BY_REPLACING'；满足时执行对应分支。
     # 分支条件：action_type not in {'replaceComponent', 'replaceWire'}；满足时执行对应分支。
+    # Coordinate knowledge graph repair relations by fault.
+    # Return case: the relations by fault value.
+    # Updates member state: relations_by_fault.
+    # Delegates to _arr, self.diagnostic_knowledge_graph.get, relation.get.
+    # Delegates to _text, source.get, target.get.
+    # Delegates to relations_by_fault.setdefault.
     def _knowledge_graph_repair_relations_by_fault(self):
         relations_by_fault = {}
         graph_node_ids = set(self.simulation_session.graph.nodes)
@@ -2923,6 +3619,14 @@ class PracticeSession:
     # 返回路径：list(support_by_target.values())。
     # 分支条件：fault_id not in item['faultIds']；满足时执行对应分支。
     # 分支条件：fault_id not in support['faultIds']；满足时执行对应分支。
+    # Coordinate candidate repair target support.
+    # Input candidate_combinations: Fault combinations compatible with the accumulated evidence.
+    # Return case: the result of list.
+    # Updates member state: combination_targets, item[], support_by_target.
+    # Updates member state: support[].
+    # Delegates to self._knowledge_graph_repair_relations_by_fault, _fault_id, relations_by_fault.get.
+    # Delegates to combination_targets.setdefault, _clone, item[].append.
+    # Delegates to combination_targets.items, support_by_target.setdefault, support[].append.
     def _candidate_repair_target_support(self, candidate_combinations):
         relations_by_fault = self._knowledge_graph_repair_relations_by_fault()
         support_by_target = {}
@@ -2954,6 +3658,12 @@ class PracticeSession:
     # repairreference动作集合（_repair_reference_actions）。
     # 返回路径：actions。
     # 分支条件：safety_prerequisites；满足时执行对应分支。
+    # Coordinate repair reference actions.
+    # Return case: the actions value.
+    # Updates member state: action[], actions.
+    # Delegates to self._candidate_fault_combinations_from_current_evidence, self._expected_information_gain, _point_code.
+    # Delegates to _arr, self.active_d_matrix.get, point_type.
+    # Delegates to self._known_point_observations, self._candidate_repair_target_support, target_support.get.
     def _repair_reference_actions(self):
         candidate_combinations = self._candidate_fault_combinations_from_current_evidence()
         candidate_count = len(candidate_combinations)
@@ -3010,6 +3720,11 @@ class PracticeSession:
     # rankrepair动作集合（_rank_repair_actions）。
     # 参数 actions：动作集合。
     # 返回路径：sorted_actions。
+    # Rank repair actions.
+    # Input actions: Actions supplied by the caller.
+    # Return case: the sorted actions value.
+    # Updates member state: action[].
+    # Delegates to _clone.
     def _rank_repair_actions(self, actions):
         sorted_actions = sorted(
             (_clone(action) for action in actions),
@@ -3028,6 +3743,11 @@ class PracticeSession:
     # rankreference动作集合（_rank_reference_actions）。
     # 参数 actions：动作集合。
     # 返回路径：sorted_actions。
+    # Rank reference actions.
+    # Input actions: Actions supplied by the caller.
+    # Return case: the sorted actions value.
+    # Updates member state: action[].
+    # Delegates to _clone.
     def _rank_reference_actions(self, actions):
         role_order = {"evidenceCollection": 0, "repairAttempt": 1, "recoveryVerification": 2}
         sorted_actions = sorted(
@@ -3048,6 +3768,12 @@ class PracticeSession:
     # 构建dynamicreference（_build_dynamic_reference）。
     # 返回路径：reference。
     # 分支条件：continuous_path is not None；满足时执行对应分支。
+    # Build dynamic reference.
+    # Return case: the reference value.
+    # Updates member state: reference[].
+    # Delegates to self._continuous_dynamic_path, self._continuous_path_next_actions, self._known_point_observations.
+    # Delegates to self._candidate_fault_id_combinations_from_current_evidence, self._flatten_candidate_fault_ids, observations.items.
+    # Delegates to self._rank_reference_actions, self._measurement_reference_actions, self._repair_reference_actions.
     def _build_dynamic_reference(self):
         continuous_path = self._continuous_dynamic_path()
         continuous_actions = self._continuous_path_next_actions(continuous_path)
@@ -3081,6 +3807,14 @@ class PracticeSession:
     # 返回字段：matched（matched）、matchType（匹配类型）、matchQuality（匹配Quality）、score（评分）、safetyPrerequisiteSatisfied（safetyPrerequisiteSatisfied）、matchedAction（matched动作）。
     # 分支条件：candidate.get('actionType') != action_record.get('actionType')；满足时执行对应分支。
     # 分支条件：candidate.get('actionType') == 'measurePoint' and candidate.get('pointCode') == action_record.get('pointCode')；满足时执行对应分支。
+    # Match dynamic reference.
+    # Input action_record: Normalized action together with its operation identity.
+    # Input reference: Reference supplied by the caller.
+    # Return case: a dictionary with matched, matchType, matchQuality, score, safetyPrerequisiteSatisfied, matchedAction.
+    # Early exit when not safety_satisfied: a dictionary with matched, matchType, matchQuality, score, safetyPrerequisiteSatisfied, matchedAction.
+    # Delegates to _arr, reference.get, candidate.get.
+    # Delegates to action_record.get, self._match_quality_score, _clone.
+    # Delegates to self._safety_prerequisites_satisfied.
     def _match_dynamic_reference(self, action_record, reference):
         for candidate in _arr(reference.get("recommendedActionSet")):
             if candidate.get("actionType") != action_record.get("actionType"):
@@ -3132,6 +3866,11 @@ class PracticeSession:
     # 返回路径：summary。
     # 分支条件：action_record.get('operationId')；满足时执行对应分支。
     # 分支条件：action_record.get('pointCode')；满足时执行对应分支。
+    # Coordinate student action summary.
+    # Input action_record: Normalized action together with its operation identity.
+    # Return case: the summary value.
+    # Updates member state: summary[].
+    # Delegates to action_record.get, _clone.
     def _student_action_summary(self, action_record):
         summary = {
             "actionType": action_record.get("actionType") or "",
@@ -3153,6 +3892,12 @@ class PracticeSession:
     # 参数 action_record：动作记录。
     # 参数 reference_before：referencebefore。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Append dynamic reference record.
+    # Input action_record: Normalized action together with its operation identity.
+    # Input reference_before: Reference before supplied by the caller.
+    # Updates member state: self.dynamic_reference_history.
+    # Delegates to self.dynamic_reference_history.append, action_record.get, _clone.
+    # Delegates to self._student_action_summary, self._match_dynamic_reference, self._build_dynamic_reference.
     def _append_dynamic_reference_record(self, action_record, reference_before):
         self.dynamic_reference_history.append({
             "stepIndex": len(self.dynamic_reference_history) + 1,
@@ -3165,6 +3910,9 @@ class PracticeSession:
 
     # 求值路径quality（_evaluate_path_quality）。
     # 返回路径：evaluate_path_quality(actual_troubleshooting_steps=self.actual_troubleshooting_steps, student_actions=self.student_actions, dynamic_reference_history=。
+    # Evaluate path quality.
+    # Return case: the result of evaluate_path_quality.
+    # Delegates to evaluate_path_quality.
     def _evaluate_path_quality(self):
         return evaluate_path_quality(
             actual_troubleshooting_steps=self.actual_troubleshooting_steps,
@@ -3176,6 +3924,11 @@ class PracticeSession:
 
     # 初始响应（initial_response）。
     # 返回字段：status（状态）、sessionId（会话标识）、practiceSessionId（实训会话标识）、simulationSessionId（仿真会话标识）、lifecycle（lifecycle）。
+    # Coordinate initial response.
+    # Return case: a dictionary with status, sessionId, practiceSessionId, simulationSessionId, timeUnit, lifecycle.
+    # Updates member state: self.latest_physical_measurement_snapshot, self.initial_physical_measurement_snapshot, self.physical_measurement_snapshots.
+    # Delegates to self._initial_physical_snapshot, _clone, self.physical_measurement_snapshots.append.
+    # Delegates to self.lifecycle_summary.
     def initial_response(self):
         snapshot = self._initial_physical_snapshot()
         self.latest_physical_measurement_snapshot = _clone(snapshot)
@@ -3192,6 +3945,9 @@ class PracticeSession:
 
     # 创建动作transaction快照（_create_action_transaction_snapshot）。
     # 返回字段：simulation（仿真）、practice（实训）。
+    # Capture the mutable session data needed to roll back a failed practice action.
+    # Return case: a dictionary with simulation, practice.
+    # Delegates to self.simulation_session.create_state_snapshot, copy.deepcopy.
     def _create_action_transaction_snapshot(self):
         session_fields = (
             "active_d_matrix",
@@ -3218,6 +3974,10 @@ class PracticeSession:
     # restore动作transaction快照（_restore_action_transaction_snapshot）。
     # 参数 snapshot：快照。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Restore the state captured before an action that did not complete successfully.
+    # Input snapshot: Previously captured state to restore or inspect.
+    # Delegates to self.simulation_session.restore_state_snapshot, snapshot[].items, setattr.
+    # Delegates to copy.deepcopy.
     def _restore_action_transaction_snapshot(self, snapshot):
         self.simulation_session.restore_state_snapshot(snapshot["simulation"])
         for field, value in snapshot["practice"].items():
@@ -3230,6 +3990,15 @@ class PracticeSession:
     # 分支条件：not operation_id；满足时执行对应分支。
     # 分支条件：existing is None；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Reuse an earlier result for a repeated operation without applying its effects twice.
+    # Input normalized_action: Normalized action supplied by the caller.
+    # Return case: None.
+    # Return case: the result of copy.deepcopy.
+    # Early exit when not operation_id: None.
+    # Early exit when existing is None: None.
+    # Delegates to normalized_action.get, self.operation_results.get, SimulationBackendError.
+    # Delegates to copy.deepcopy.
+    # Raises SimulationBackendError('OPERATION_ID_CONFLICT', 'operationId', f'operationId has already been used with a different acti.
     def _cached_operation_result(self, normalized_action):
         operation_id = normalized_action.get("operationId") or ""
         if not operation_id:
@@ -3250,6 +4019,12 @@ class PracticeSession:
     # 参数 result：结果。
     # 返回路径：result。
     # 分支条件：operation_id；满足时执行对应分支。
+    # Coordinate remember operation result.
+    # Input normalized_action: Normalized action supplied by the caller.
+    # Input result: Result supplied by the caller.
+    # Return case: the result value.
+    # Updates member state: self.operation_results[].
+    # Delegates to normalized_action.get, copy.deepcopy.
     def _remember_operation_result(self, normalized_action, result):
         operation_id = normalized_action.get("operationId") or ""
         if operation_id:
@@ -3266,6 +4041,16 @@ class PracticeSession:
     # 分支条件：not matched_node_ids；满足时执行对应分支。
     # 分支条件：requested_module_id in self.simulation_session.graph.nodes；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Resolve component module target.
+    # Input action_record: Normalized action together with its operation identity.
+    # Return case: a tuple containing the action record value, the requested module id value.
+    # Return case: a tuple containing the resolved action value, the resolved node id value.
+    # Updates member state: resolved_action[].
+    # Early exit when requested_module_id in self.simulation_session.graph.nodes: a tuple containing the action record value, the requested module id value.
+    # Delegates to _text, action_record.get, self.simulation_session.graph.nodes.items.
+    # Delegates to _component_module_id, SimulationBackendError, _clone.
+    # Raises SimulationBackendError('TARGET_NOT_FOUND', 'target.id', f'component module not found: {requested_module_id}').
+    # Raises SimulationBackendError('AMBIGUOUS_COMPONENT_MODULE_ID', 'target.id', f'component module matches multiple nodes: {request.
     def _resolve_component_module_target(self, action_record):
         """Resolve a public component ID to its model node instance.
 
@@ -3312,6 +4097,13 @@ class PracticeSession:
     # 返回路径：fallback。
     # 分支条件：direction == 'source'；满足时执行对应分支。
     # 分支条件：0 <= port_index < len(ports)；满足时执行对应分支。
+    # Coordinate wire endpoint port id.
+    # Input edge: Compiled connection joining a source port to a target port.
+    # Input direction: Direction supplied by the caller.
+    # Return case: the result of _text.
+    # Return case: the fallback value.
+    # Early exit when 0 <= port_index < len(ports): the result of _text.
+    # Delegates to _text, self.simulation_session.graph.nodes.get, ports[].get.
     def _wire_endpoint_port_id(self, edge, direction):
         if direction == "source":
             node_id = _text(edge.source_node_id)
@@ -3340,6 +4132,17 @@ class PracticeSession:
     # 分支条件：not all((_text(action_record.get(field)) for field in endpoint_fields))；满足时执行对应分支。
     # 分支条件：binding_matches；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Resolve wire endpoint target.
+    # Input action_record: Normalized action together with its operation identity.
+    # Return case: the action record value.
+    # Return case: the resolved action value.
+    # Updates member state: edge_ids, resolved_action[].
+    # Early exit when not all((_text(action_record.get(field)) for field in endpoint_fields)): the action record value.
+    # Delegates to _text, action_record.get, edge_ids.append.
+    # Delegates to SimulationBackendError, _clone, component_matches.
+    # Delegates to self._wire_endpoint_port_id.
+    # Raises SimulationBackendError('TARGET_NOT_FOUND', 'sourceComponentId', 'wire binding does not reference an executable edge').
+    # Raises SimulationBackendError('TARGET_NOT_FOUND', 'sourceComponentId', f'wire not found for endpoints: {source_component_id}:{s.
     def _resolve_wire_endpoint_target(self, action_record):
         endpoint_fields = (
             "sourceComponentId",
@@ -3386,6 +4189,11 @@ class PracticeSession:
         # 参数 requested_id：requested标识。
         # 参数 node_id：节点标识。
         # 返回路径：requested_id in {node_id, self._simulation_result_device_id(node_id)}。
+        # Coordinate component matches.
+        # Input requested_id: Stable identifier for requested.
+        # Input node_id: Stable identifier for node.
+        # Return case: the boolean comparison result.
+        # Delegates to self._simulation_result_device_id.
         def component_matches(requested_id, node_id):
             return requested_id in {node_id, self._simulation_result_device_id(node_id)}
 
@@ -3420,6 +4228,20 @@ class PracticeSession:
     # 分支条件：not isinstance(action, dict)；满足时执行对应分支。
     # 分支条件：action_record.get('actionType') == 'measurePoint'；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Record action.
+    # Input action: Incoming practice action or normalized action record.
+    # Input steps: Steps supplied by the caller. Defaults to 1.
+    # Return case: the cached result value.
+    # Return case: the result of self._remember_operation_result.
+    # Updates member state: action_record, action_record[], self.student_actions.
+    # Updates member state: self.last_activity_at, self.simulation_action_history, simulation_result[].
+    # Updates member state: self.latest_simulation_result, self.latest_physical_measurement_snapshot, self.physical_measurement_snapshots.
+    # Early exit when cached_result is not None: the cached result value.
+    # Delegates to SimulationBackendError, normalize_practice_action, action_record.get.
+    # Delegates to self._resolve_measurement_point_action, self._resolve_wire_endpoint_target, _clone.
+    # Delegates to self._cached_operation_result, self._resolve_component_module_target, action_record.setdefault.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'action', 'action must be an object').
+    # Raises SimulationBackendError('SIMULATION_LIMIT_EXCEEDED', 'resourceLimits.maxActions', 'practice action count is outside the a.
     def record_action(self, action, steps=1):
         if not isinstance(action, dict):
             raise SimulationBackendError("INVALID_SCHEMA", "action", "action must be an object")
@@ -3429,6 +4251,7 @@ class PracticeSession:
         if action_record.get("actionType") == "replaceWire":
             action_record = self._resolve_wire_endpoint_target(action_record)
         normalized_action = _clone(action_record)
+        # 先查 operationId 缓存，再执行有副作用的动作；网络重试不应重复更换或推进仿真。
         cached_result = self._cached_operation_result(normalized_action)
         if cached_result is not None:
             return cached_result
@@ -3512,6 +4335,7 @@ class PracticeSession:
                 }
             return self._remember_operation_result(normalized_action, result)
         except Exception:
+            # 失败动作恢复会话快照，使仿真状态、诊断证据和动作历史保持同一事务边界。
             self._restore_action_transaction_snapshot(transaction_snapshot)
             raise
 
@@ -3524,6 +4348,18 @@ class PracticeSession:
     # 分支条件：measured_point_type != 'virtual'；满足时执行对应分支。
     # 分支条件：isinstance(self.latest_simulation_result, dict)；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Record measure point action.
+    # Input action_record: Normalized action together with its operation identity.
+    # Input normalized_action: Normalized action supplied by the caller.
+    # Input steps: Steps supplied by the caller.
+    # Input reference_before: Reference before supplied by the caller.
+    # Return case: a dictionary with status, sessionId, practiceSessionId, simulationSessionId, normalizedAction.
+    # Updates member state: action_record[], self.student_actions, self.last_activity_at.
+    # Updates member state: self.virtual_measurements, self.simulation_action_history.
+    # Delegates to point_type, action_record.get, SimulationBackendError.
+    # Delegates to self._d_matrix_measurement_for_point, self._initial_measurement_for_point, _clone.
+    # Delegates to self.student_actions.append, self.virtual_measurements.append, self._apply_virtual_measurement_to_active_d_matrix.
+    # Raises SimulationBackendError('INVALID_ACTION_SCHEMA', 'pointCode', 'measurePoint can only be used for virtual measurement poin.
     def _record_measure_point_action(self, action_record, normalized_action, steps, reference_before):
         measured_point_type = point_type(self.troubleshooting.d_matrix, action_record.get("pointCode"))
         if measured_point_type != "virtual":
@@ -3568,6 +4404,17 @@ class PracticeSession:
     # 分支条件：not isinstance(payload, dict)；满足时执行对应分支。
     # 分支条件：not isinstance(final_target_inputs, list) or not final_target_inputs；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Submit .
+    # Input payload: Incoming request data to validate and process.
+    # Return case: a dictionary with status, sessionId, practiceSessionId, simulationSessionId, evaluationReport.
+    # Updates member state: submitted_target_ids, canonical_target_by_fault_id, canonical_target_by_submitted_id.
+    # Updates member state: final_target_ids, expected_target_ids, self.submitted_at.
+    # Updates member state: evaluation_report[].
+    # Delegates to SimulationBackendError, payload.get, _text.
+    # Delegates to submitted_target_ids.append, _fault_id, _arr.
+    # Delegates to self.troubleshooting.d_matrix.get, self.diagnostic_knowledge_graph.get, relation.get.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'submission', 'submission must be an object').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'finalTargetIds', 'finalTargetIds must be a non-empty array').
     def submit(self, payload):
         if not isinstance(payload, dict):
             raise SimulationBackendError("INVALID_SCHEMA", "submission", "submission must be an object")
@@ -3647,6 +4494,8 @@ class PracticeSession:
         correct = expected_target_id_set == final_target_id_set
         self.submitted_at = time.time()
         self.close("submitted", now=self.submitted_at)
+        # 评分采用会话创建到服务端收到最终提交之间的实际经过时间，等待时间也计入。
+        # 报告的整秒时长在评分之后生成，避免 1800 秒附近的舍入改变效率档位。
         elapsed_seconds = max(0.0, self.submitted_at - self.started_at)
         path_evaluation = self._evaluate_path_quality()
         scoring_result = evaluate_practice_submission_score(
@@ -3697,6 +4546,11 @@ class PracticeSession:
     # 构建recommendation记录（_build_recommendation_record）。
     # 参数 action_record：动作记录。
     # 返回字段：stepIndex（阶跃索引）、operationId（操作标识）、actionType（动作类型）、recommendedStep（recommended阶跃）、recommendedPath（recommended路径）、actualPointCode（实际点代码）、actualPointId（实际点标识）、observed（observed）、matchedRecommendedStep（matchedRecommended阶跃）。
+    # Build recommendation record.
+    # Input action_record: Normalized action together with its operation identity.
+    # Return case: a dictionary with stepIndex, operationId, actionType, recommendedStep, recommendedPath, actualPointCode, actualPointId, observed, matchedRecommendedStep.
+    # Delegates to self.troubleshooting._next_path, before_path.get, _text.
+    # Delegates to action_record.get, _clone, recommended_step.get.
     def _build_recommendation_record(self, action_record):
         before_path = self.troubleshooting._next_path()
         recommended_step = before_path["steps"][0] if before_path.get("steps") else None
@@ -3718,6 +4572,10 @@ class PracticeSession:
     # grade（_grade）。
     # 参数 score：评分。
     # 返回路径：grade_for_score(score)。
+    # Coordinate grade.
+    # Input score: Score supplied by the caller.
+    # Return case: the result of grade_for_score.
+    # Delegates to grade_for_score.
     @staticmethod
     def _grade(score):
         return grade_for_score(score)

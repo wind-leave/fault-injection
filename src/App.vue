@@ -112,6 +112,10 @@ let activeLayoutResize = null;
  * 返回路径：Math.min(Math.max(value, min), max)。
  */
 function clamp(value, min, max) {
+  /**
+   * Restrict a numeric value to the inclusive lower and upper bounds.
+   * Return case: the result of Math.min.
+   */
   return Math.min(Math.max(value, min), max);
 }
 
@@ -120,6 +124,12 @@ function clamp(value, min, max) {
  * 返回字段：left（left）、right（right）、status（状态）。
  */
 function readStoredLayoutSizes() {
+  /**
+   * Read stored layout sizes.
+   * Return case: an object with left, right, status.
+   * Return case: an object with ; spread fields preserve the supplied base record.
+   * Delegates to window.localStorage.getItem.
+   */
   try {
     const parsed = JSON.parse(window.localStorage.getItem(LAYOUT_STORAGE_KEY) || '{}');
     return {
@@ -139,6 +149,13 @@ function readStoredLayoutSizes() {
  * 分支条件：!root；满足时进入对应处理路径。
  */
 function getCurrentLayoutSizes() {
+  /**
+   * Resolve current layout sizes.
+   * Return case: the result of readStoredLayoutSizes.
+   * Return case: an object with left, right, status.
+   * Early exit when !root: the result of readStoredLayoutSizes.
+   * Delegates to readStoredLayoutSizes, readVar.
+   */
   const root = rootEl.value;
   if (!root) {
     return readStoredLayoutSizes();
@@ -150,6 +167,13 @@ function getCurrentLayoutSizes() {
    * 返回路径：Number.isFinite(value) ? value : fallback。
    */
   const readVar = (name, fallback) => {
+    /**
+     * Read var.
+     * @param name Name used for lookup or presentation.
+     * @param fallback Value used when the preferred input is unavailable.
+     * @returns the value value or the fallback value.
+     * Delegates to root.style.getPropertyValue.
+     */
     const raw = root.style.getPropertyValue(name).trim();
     const value = Number.parseFloat(raw);
     return Number.isFinite(value) ? value : fallback;
@@ -168,6 +192,11 @@ function getCurrentLayoutSizes() {
  * 返回字段：left（left）、right（right）、status（状态）。
  */
 function limitLayoutSizes(sizes, mainRect = document.querySelector('.workbench-main')?.getBoundingClientRect()) {
+  /**
+   * Coordinate limit layout sizes.
+   * Return case: an object with left, right, status.
+   * Delegates to clamp.
+   */
   const maxPanelSpace = mainRect?.width
     ? Math.max(0, mainRect.width - LAYOUT_LIMITS.canvasMin - LAYOUT_LIMITS.splitterTotal)
     : Number.POSITIVE_INFINITY;
@@ -192,6 +221,11 @@ function limitLayoutSizes(sizes, mainRect = document.querySelector('.workbench-m
  * 外部交互：window.localStorage.setItem。
  */
 function applyLayoutSizes(sizes, options = {}) {
+  /**
+   * Apply layout sizes.
+   * Return case: the next sizes value.
+   * Delegates to limitLayoutSizes, root.style.setProperty, window.localStorage.setItem.
+   */
   const nextSizes = limitLayoutSizes(sizes, options.mainRect);
   const root = rootEl.value;
   if (root) {
@@ -216,6 +250,13 @@ function applyLayoutSizes(sizes, options = {}) {
  * 成员写入：nextSizes.left、nextSizes.right、nextSizes.status；调用时需考虑这些状态变更。
  */
 function handleLayoutResizeMove(event) {
+  /**
+   * Handle layout resize move.
+   * Return case: undefined.
+   * Early exit when !activeLayoutResize: undefined.
+   * Updates member state: nextSizes.left, nextSizes.right, nextSizes.status.
+   * Delegates to applyLayoutSizes.
+   */
   if (!activeLayoutResize) {
     return;
   }
@@ -237,6 +278,12 @@ function handleLayoutResizeMove(event) {
  * 分支条件：!activeLayoutResize；满足时进入对应处理路径。
  */
 function stopLayoutResize() {
+  /**
+   * Stop layout resize.
+   * Return case: undefined.
+   * Early exit when !activeLayoutResize: undefined.
+   * Delegates to document.body.classList.remove, window.removeEventListener.
+   */
   if (!activeLayoutResize) {
     return;
   }
@@ -256,6 +303,15 @@ function stopLayoutResize() {
  * 外部交互：window.addEventListener。
  */
 function startLayoutResize(target, event) {
+  /**
+   * Start layout resize.
+   * Return case: undefined.
+   * Early exit when event.button !== 0: undefined.
+   * Early exit when !mainRect: undefined.
+   * Updates member state: document.body.classList.
+   * Delegates to document.querySelector, event.preventDefault, getCurrentLayoutSizes.
+   * Delegates to document.body.classList.add, event.currentTarget.setPointerCapture, window.addEventListener.
+   */
   if (event.button !== 0) {
     return;
   }
@@ -283,6 +339,11 @@ function startLayoutResize(target, event) {
  * 分支条件：target === 'all'；满足时进入对应处理路径。
  */
 function resetLayoutSize(target) {
+  /**
+   * Reset layout size.
+   * Return case: undefined.
+   * Delegates to getCurrentLayoutSizes, applyLayoutSizes.
+   */
   const sizes = getCurrentLayoutSizes();
   if (target === 'all') {
     applyLayoutSizes({ ...DEFAULT_LAYOUT_SIZES });
@@ -300,6 +361,10 @@ function resetLayoutSize(target) {
  * 成员写入：isLeftPanelCollapsed.value；调用时需考虑这些状态变更。
  */
 function toggleLeftPanel() {
+  /**
+   * Toggle left panel.
+   * Updates member state: isLeftPanelCollapsed.value.
+   */
   isLeftPanelCollapsed.value = !isLeftPanelCollapsed.value;
 }
 
@@ -309,6 +374,10 @@ function toggleLeftPanel() {
  * 成员写入：isRightPanelCollapsed.value；调用时需考虑这些状态变更。
  */
 function toggleRightPanel() {
+  /**
+   * Toggle right panel.
+   * Updates member state: isRightPanelCollapsed.value.
+   */
   isRightPanelCollapsed.value = !isRightPanelCollapsed.value;
 }
 
@@ -318,6 +387,10 @@ function toggleRightPanel() {
  * 成员写入：isCanvasTopChromeCollapsed.value；调用时需考虑这些状态变更。
  */
 function toggleCanvasTopChrome() {
+  /**
+   * Toggle canvas top chrome.
+   * Updates member state: isCanvasTopChromeCollapsed.value.
+   */
   isCanvasTopChromeCollapsed.value = !isCanvasTopChromeCollapsed.value;
 }
 
@@ -327,6 +400,10 @@ function toggleCanvasTopChrome() {
  * 成员写入：isStatusBarCollapsed.value；调用时需考虑这些状态变更。
  */
 function toggleStatusBar() {
+  /**
+   * Toggle status bar.
+   * Updates member state: isStatusBarCollapsed.value.
+   */
   isStatusBarCollapsed.value = !isStatusBarCollapsed.value;
 }
 
@@ -336,10 +413,18 @@ function toggleStatusBar() {
  * 成员写入：isCanvasFloatingControlsOpen.value；调用时需考虑这些状态变更。
  */
 function toggleCanvasFloatingControls() {
+  /**
+   * Toggle canvas floating controls.
+   * Updates member state: isCanvasFloatingControlsOpen.value.
+   */
   isCanvasFloatingControlsOpen.value = !isCanvasFloatingControlsOpen.value;
 }
 
 onMounted(async () => {
+  /**
+   * Callback for onMounted.
+   * Delegates to applyLayoutSizes, readStoredLayoutSizes, window.addEventListener.
+   */
   applyLayoutSizes(readStoredLayoutSizes(), { persist: false });
   window.addEventListener('gz:toggle-canvas-top-chrome', toggleCanvasTopChrome);
   window.addEventListener('gz:toggle-canvas-floating-controls', toggleCanvasFloatingControls);
@@ -351,6 +436,10 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  /**
+   * Callback for onBeforeUnmount.
+   * Delegates to stopLayoutResize, window.removeEventListener, unbindStatusBarInteractions.
+   */
   stopLayoutResize();
   window.removeEventListener('gz:toggle-canvas-top-chrome', toggleCanvasTopChrome);
   window.removeEventListener('gz:toggle-canvas-floating-controls', toggleCanvasFloatingControls);

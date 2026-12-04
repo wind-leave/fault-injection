@@ -6,6 +6,10 @@
  * 返回路径：String(point?.pointId || point?.id || '')。
  */
 function pointId(point) {
+  /**
+   * Coordinate point id.
+   * Return case: the result of String.
+   */
   return String(point?.pointId || point?.id || '');
 }
 
@@ -17,6 +21,11 @@ function pointId(point) {
  * 返回路径：Boolean(cell?.detectable)。
  */
 function cellDetectable(row, point, index) {
+  /**
+   * Coordinate cell detectable.
+   * Return case: the result of Boolean.
+   * Delegates to pointId, cells.find.
+   */
   const cells = Array.isArray(row?.cells) ? row.cells : [];
   const id = pointId(point);
   const code = String(point?.shortName || point?.pointCode || '');
@@ -34,6 +43,12 @@ function cellDetectable(row, point, index) {
  * 分支条件：rows.length === 1；满足时进入对应处理路径。
  */
 function candidateFromRows(rows) {
+  /**
+   * Coordinate candidate from rows.
+   * Return case: an object with faultIds, faultCount, mode; spread fields preserve the supplied base record.
+   * Return case: an object with faultId, faultIds, faultCount, mode, faultDisplayName, faultDisplayDetail, targetLabel, layer.
+   * Delegates to rows.map, faultIds.join, names.join.
+   */
   if (rows.length === 1) {
     const row = rows[0];
     return { ...row, faultIds: [row.faultId], faultCount: 1, mode: 'single' };
@@ -60,6 +75,13 @@ function candidateFromRows(rows) {
  * 分支条件：incompletePointIds.length；满足时进入对应处理路径。
  */
 export function diagnoseDMatrixFaultCombinations(model, pointStates) {
+  /**
+   * Coordinate diagnose d matrix fault combinations.
+   * Return case: an object with complete, incompletePointIds, candidates, allNormal.
+   * Early exit when incompletePointIds.length: an object with complete, incompletePointIds, candidates, allNormal.
+   * Delegates to points.map, points.flatMap, rows.map.
+   * Delegates to Array, visit.
+   */
   const points = Array.isArray(model?.points) ? model.points : [];
   // Enabled rows identify the injected target; every matrix row remains a
   // possible diagnosis, just as it does when generating combination paths.
@@ -93,6 +115,15 @@ export function diagnoseDMatrixFaultCombinations(model, pointStates) {
    * 后续分支条件：uncovered.length === 0；按函数中的先后顺序参与处理。
    */
   function visit(start, remaining) {
+    /**
+     * Coordinate visit.
+     * Return case: undefined.
+     * Early exit when uncovered.length > remaining * maxNewCoverage || uncovered.some((index) => !available.some(({ signat: undefined.
+     * Updates member state: candidates, chosen.
+     * Delegates to abnormalIndices.filter, viableRows.slice, available.map.
+     * Delegates to uncovered.some, candidates.push, candidateFromRows.
+     * Delegates to chosen.map, coverage.slice, chosen.push.
+     */
     const uncovered = abnormalIndices.filter((index) => !coverage[index]);
     if (uncovered.length) {
       const available = viableRows.slice(start);

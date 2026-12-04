@@ -9,6 +9,10 @@ import { normalizeAuthoringPackage } from './authoringModelService.js';
  * 返回路径：JSON.parse(JSON.stringify(value ?? null))。
  */
 function clone(value) {
+  /**
+   * Copy .
+   * Return case: the result of JSON.parse.
+   */
   return JSON.parse(JSON.stringify(value ?? null));
 }
 
@@ -18,6 +22,11 @@ function clone(value) {
  * 返回路径：Array.isArray(value) ? clone(value) : []。
  */
 function arrayOrEmpty(value) {
+  /**
+   * Coordinate array or empty.
+   * Return case: the result of clone or an empty array.
+   * Delegates to clone.
+   */
   return Array.isArray(value) ? clone(value) : [];
 }
 
@@ -27,6 +36,11 @@ function arrayOrEmpty(value) {
  * 返回路径：value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {}。
  */
 function objectOrEmpty(value) {
+  /**
+   * Coordinate object or empty.
+   * Return case: the result of clone or an object with .
+   * Delegates to clone.
+   */
   return value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {};
 }
 
@@ -37,6 +51,10 @@ function objectOrEmpty(value) {
  * 返回路径：Object.prototype.hasOwnProperty.call(value, key)。
  */
 function hasOwn(value, key) {
+  /**
+   * Check for own.
+   * Return case: the result of Object.prototype.hasOwnProperty.call.
+   */
   return Object.prototype.hasOwnProperty.call(value, key);
 }
 
@@ -46,6 +64,11 @@ function hasOwn(value, key) {
  * 返回路径：Object.fromEntries( Object.entries(objectOrEmpty(parameters)).map(([key, schema]) => [ key, schema && typeof schema === 。
  */
 function defaultsFromParameterSchema(parameters) {
+  /**
+   * Coordinate defaults from parameter schema.
+   * Return case: the result of Object.fromEntries.
+   * Delegates to objectOrEmpty.
+   */
   return Object.fromEntries(
     Object.entries(objectOrEmpty(parameters)).map(([key, schema]) => [
       key,
@@ -62,6 +85,12 @@ function defaultsFromParameterSchema(parameters) {
  * 分支条件：targetKind === 'edge'；满足时进入对应处理路径。
  */
 function getTargetList(pkg, targetKind) {
+  /**
+   * Resolve target list.
+   * Return case: an object with section, targets.
+   * Early exit when targetKind === 'edge': an object with section, targets.
+   * Delegates to arrayOrEmpty.
+   */
   if (targetKind === 'edge') {
     return {
       section: 'edges',
@@ -81,6 +110,11 @@ function getTargetList(pkg, targetKind) {
  * 返回路径：arrayOrEmpty(slot?.allowedFaultTypeIds ?? slot?.allowedFaultIds)。
  */
 function slotAllowedFaultIds(slot) {
+  /**
+   * Coordinate slot allowed fault ids.
+   * Return case: the result of arrayOrEmpty.
+   * Delegates to arrayOrEmpty.
+   */
   return arrayOrEmpty(slot?.allowedFaultTypeIds ?? slot?.allowedFaultIds);
 }
 
@@ -94,6 +128,15 @@ function slotAllowedFaultIds(slot) {
  * 分支条件：slotIndex === -1；满足时进入对应处理路径。
  */
 function findSystemTargetSlot(pkg, { targetKind, targetId, slotId }) {
+  /**
+   * Find system target slot.
+   * Return case: null.
+   * Return case: an object with section, targets, targetIndex, faultSlots, slotIndex, slot.
+   * Early exit when targetIndex === -1: null.
+   * Early exit when slotIndex === -1: null.
+   * Delegates to getTargetList, targets.findIndex, arrayOrEmpty.
+   * Delegates to faultSlots.findIndex.
+   */
   const { section, targets } = getTargetList(pkg, targetKind);
   const targetIndex = targets.findIndex((target) => target?.id === targetId);
   if (targetIndex === -1) {
@@ -120,6 +163,14 @@ function findSystemTargetSlot(pkg, { targetKind, targetId, slotId }) {
  * 分支条件：slotIndex === -1；满足时进入对应处理路径。
  */
 function findCapabilitySlot(pkg, { targetKind, targetId, slotId }) {
+  /**
+   * Find capability slot.
+   * Return case: null.
+   * Return case: an object with capabilityMap, capabilityIndex, faultSlots, slotIndex, slot.
+   * Early exit when capabilityIndex === -1: null.
+   * Early exit when slotIndex === -1: null.
+   * Delegates to arrayOrEmpty, capabilityMap.findIndex, faultSlots.findIndex.
+   */
   const capabilityMap = arrayOrEmpty(pkg.faultCapabilityMap);
   const capabilityIndex = capabilityMap.findIndex(
     (entry) => entry?.targetId === targetId && (entry.targetKind || targetKind) === targetKind
@@ -144,6 +195,11 @@ function findCapabilitySlot(pkg, { targetKind, targetId, slotId }) {
  * 返回字段：systemSlot（系统Slot）、capabilitySlot（capabilitySlot）。
  */
 function findTargetSlot(pkg, target) {
+  /**
+   * Find target slot.
+   * Return case: an object with systemSlot, capabilitySlot.
+   * Delegates to findSystemTargetSlot, findCapabilitySlot.
+   */
   return {
     systemSlot: findSystemTargetSlot(pkg, target),
     capabilitySlot: findCapabilitySlot(pkg, target)
@@ -157,6 +213,11 @@ function findTargetSlot(pkg, target) {
  * 返回字段：allowedFaultTypeIds（允许的故障类型标识集合）。
  */
 function updateSlotAllowedFaultTypes(slot, faultTypeId) {
+  /**
+   * Update slot allowed fault types.
+   * Return case: an object with allowedFaultTypeIds; spread fields preserve the supplied base record.
+   * Delegates to slotAllowedFaultIds.
+   */
   return {
     ...slot,
     allowedFaultTypeIds: [...new Set([...slotAllowedFaultIds(slot), faultTypeId])]
@@ -171,6 +232,11 @@ function updateSlotAllowedFaultTypes(slot, faultTypeId) {
  * 返回字段：systemModel（系统模型）。
  */
 function updateSystemSlot(pkg, slotRef, faultTypeId) {
+  /**
+   * Update system slot.
+   * Return case: an object with systemModel; spread fields preserve the supplied base record.
+   * Delegates to updateSlotAllowedFaultTypes, slotRef.faultSlots.map, slotRef.targets.map.
+   */
   const nextSlot = updateSlotAllowedFaultTypes(slotRef.slot, faultTypeId);
   const nextFaultSlots = slotRef.faultSlots.map((slot, index) =>
     index === slotRef.slotIndex ? nextSlot : slot
@@ -196,6 +262,11 @@ function updateSystemSlot(pkg, slotRef, faultTypeId) {
  * 返回字段：faultCapabilityMap（故障Capability映射）。
  */
 function updateCapabilitySlot(pkg, slotRef, faultTypeId) {
+  /**
+   * Update capability slot.
+   * Return case: an object with faultCapabilityMap; spread fields preserve the supplied base record.
+   * Delegates to updateSlotAllowedFaultTypes, slotRef.faultSlots.map, slotRef.capabilityMap.map.
+   */
   const nextSlot = updateSlotAllowedFaultTypes(slotRef.slot, faultTypeId);
   const nextFaultSlots = slotRef.faultSlots.map((slot, index) =>
     index === slotRef.slotIndex ? nextSlot : slot
@@ -216,6 +287,11 @@ function updateCapabilitySlot(pkg, slotRef, faultTypeId) {
  * 返回路径：slotAllowedFaultIds(slot).includes(faultTypeId)。
  */
 function hasAllowedFault(slot, faultTypeId) {
+  /**
+   * Check for allowed fault.
+   * Return case: slotAllowedFaultIds(slot).includes(faultTypeId).
+   * Delegates to slotAllowedFaultIds.
+   */
   return slotAllowedFaultIds(slot).includes(faultTypeId);
 }
 
@@ -226,6 +302,11 @@ function hasAllowedFault(slot, faultTypeId) {
  * 返回路径：Boolean( (systemSlot && hasAllowedFault(systemSlot.slot, target.faultTypeId)) || (capabilitySlot && hasAllowedFault(capa。
  */
 function hasCompatibleSlot(pkg, target) {
+  /**
+   * Check for compatible slot.
+   * Return case: the result of Boolean.
+   * Delegates to findTargetSlot, hasAllowedFault.
+   */
   const { systemSlot, capabilitySlot } = findTargetSlot(pkg, target);
   return Boolean(
     (systemSlot && hasAllowedFault(systemSlot.slot, target.faultTypeId)) ||
@@ -240,6 +321,11 @@ function hasCompatibleSlot(pkg, target) {
  * 返回路径：arrayOrEmpty(pkg.faultInstances).some( (instance) => instance?.active !== false && instance.targetKind === target.target。
  */
 function hasDuplicateActiveInstance(pkg, target) {
+  /**
+   * Check for duplicate active instance.
+   * Return case: arrayOrEmpty(pkg.faultInstances).some( (instance) => instance?.active !== false && instance.targetKi.
+   * Delegates to arrayOrEmpty.
+   */
   return arrayOrEmpty(pkg.faultInstances).some(
     (instance) =>
       instance?.active !== false &&
@@ -255,6 +341,11 @@ function hasDuplicateActiveInstance(pkg, target) {
  * 返回路径：`fault-inst-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`。
  */
 function createInstanceId() {
+  /**
+   * Create instance id.
+   * Return case: formatted text assembled from the current values.
+   * Delegates to Date.now.
+   */
   return `fault-inst-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -275,6 +366,13 @@ export function createFaultType({
   formula = '',
   parameters = {}
 } = {}) {
+  /**
+   * Create fault type.
+   * Return case: an object with id, displayName, name, layer, faultClass, modelClass, runtimeBehavior, formula, parameters, defaultParameters.
+   * Delegates to objectOrEmpty, defaultsFromParameterSchema.
+   * Throws new Error('Missing fault type id').
+   * Throws new Error('Missing runtime behavior').
+   */
   if (!id) {
     throw new Error('Missing fault type id');
   }
@@ -307,6 +405,13 @@ export function createFaultType({
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 export function attachFaultTypeToTargetSlot(modelPackage, { targetKind, targetId, slotId, faultTypeId } = {}) {
+  /**
+   * Coordinate attach fault type to target slot.
+   * Return case: the next pkg value.
+   * Delegates to normalizeAuthoringPackage, findTargetSlot, updateSystemSlot.
+   * Delegates to updateCapabilitySlot.
+   * Throws new Error('Missing target slot').
+   */
   const pkg = normalizeAuthoringPackage(modelPackage);
   const { systemSlot, capabilitySlot } = findTargetSlot(pkg, { targetKind, targetId, slotId });
 
@@ -337,6 +442,16 @@ export function createFaultInstance(
   modelPackage,
   { targetKind, targetId, slotId, faultTypeId, parameters = {} } = {}
 ) {
+  /**
+   * Create fault instance.
+   * Return case: an object with ok, error, package.
+   * Return case: an object with ok, package, instance.
+   * Early exit when !faultType || !hasCompatibleSlot(pkg, target): an object with ok, error, package.
+   * Early exit when hasDuplicateActiveInstance(pkg, target): an object with ok, error, package.
+   * Delegates to normalizeAuthoringPackage, pkg.faultTypeCatalog.find, hasCompatibleSlot.
+   * Delegates to hasDuplicateActiveInstance, objectOrEmpty, defaultsFromParameterSchema.
+   * Delegates to createInstanceId, arrayOrEmpty.
+   */
   const pkg = normalizeAuthoringPackage(modelPackage);
   const faultType = pkg.faultTypeCatalog.find((item) => item?.id === faultTypeId);
   const target = { targetKind, targetId, slotId, faultTypeId };
@@ -384,6 +499,14 @@ export function createFaultInstance(
  * 分支条件：!faultInstances.some((instance) => instance?.instanceId === instanceId)；满足时进入对应处理路径。
  */
 export function removeFaultInstance(modelPackage, instanceId) {
+  /**
+   * Remove fault instance.
+   * Return case: the pkg value.
+   * Return case: an object with faultInstances; spread fields preserve the supplied base record.
+   * Early exit when !faultInstances.some((instance) => instance?.instanceId === instanceId): the pkg value.
+   * Delegates to normalizeAuthoringPackage, arrayOrEmpty, faultInstances.some.
+   * Delegates to faultInstances.map.
+   */
   const pkg = normalizeAuthoringPackage(modelPackage);
   const faultInstances = arrayOrEmpty(pkg.faultInstances);
 

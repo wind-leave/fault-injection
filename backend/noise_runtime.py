@@ -17,6 +17,12 @@ NOISE_FAULT_TYPES = {"gaussian_noise", "uniform_white_noise", "gaussian_colored_
 # 参数 fallback：回退值。
 # 返回路径：parsed if math.isfinite(parsed) else fallback。
 # 返回路径：fallback。
+# Coordinate finite noise number.
+# Input value: Input value to normalize, inspect or transform.
+# Input fallback: Value returned when the preferred input is unavailable.
+# Return case: the parsed value or the fallback value.
+# Return case: the fallback value.
+# Delegates to math.isfinite.
 def _finite_noise_number(value, fallback):
     try:
         parsed = float(value)
@@ -31,6 +37,13 @@ def _finite_noise_number(value, fallback):
 # 参数 time：时间。
 # 参数 salt：salt。
 # 返回路径：(hashed + 0.5) / 4294967296。
+# Coordinate noise uniform.
+# Input seed: Seed supplied by the caller.
+# Input stream: Stream supplied by the caller.
+# Input time: Current simulation time in seconds.
+# Input salt: Salt supplied by the caller.
+# Return case: (hashed + 0.5) / 4294967296.
+# Delegates to struct.pack.
 def _noise_uniform(seed, stream, time, salt):
     seed_hex = struct.pack("<d", seed).hex()
     time_hex = struct.pack("<d", float(time)).hex()
@@ -55,6 +68,22 @@ def _noise_uniform(seed, stream, time, salt):
 # 返回路径：mean + previous['value']。
 # 分支条件：noise_type == 'uniform_white_noise'；满足时执行对应分支。
 # 分支条件：noise_type != 'gaussian_colored_noise'；满足时执行对应分支。
+# Coordinate sample noise.
+# Input noise_type: Noise type supplied by the caller.
+# Input parameters: Component parameter values used during this operation.
+# Input time: Current simulation time in seconds.
+# Input stream: Stream supplied by the caller.
+# Input state: Mutable state owned by the current session or component.
+# Return case: mean + (2 * _noise_uniform(seed, stream, time, 'u') - 1) * amplitude.
+# Return case: mean + std * gaussian.
+# Return case: mean + previous['value'].
+# Return case: mean + value.
+# Updates member state: state, streams[].
+# Early exit when noise_type != 'gaussian_colored_noise': mean + std * gaussian.
+# Early exit when previous and previous['time'] == time and (previous['signature'] == signature): mean + previous['value'].
+# Delegates to _finite_noise_number, parameters.get, _noise_uniform.
+# Delegates to math.sqrt, math.log, math.cos.
+# Delegates to state.setdefault, streams.get.
 def sample_noise(noise_type, parameters, time, stream, state):
     seed = _finite_noise_number(parameters.get("seed", 1), 1.0)
     mean = _finite_noise_number(parameters.get("mean", 0), 0.0)

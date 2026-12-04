@@ -82,20 +82,35 @@ const canSave = computed(() => !trialState.creating && trialState.passed && tria
  * @param fallback 回退值。
  * 返回路径：Number.isInteger(numeric) && numeric > 0 ? numeric : fallback。
  */
-function sidePosition(value, fallback) { const numeric = Number.parseInt(value, 10); return Number.isInteger(numeric) && numeric > 0 ? numeric : fallback; }
+function sidePosition(value, fallback) {
+  /**
+   * Coordinate side position.
+   * Return case: the numeric value or the fallback value.
+   */
+   const numeric = Number.parseInt(value, 10); return Number.isInteger(numeric) && numeric > 0 ? numeric : fallback; }
 /**
  * 空端口（emptyPort）。
  * @param kind 类别。
  * @param index 索引。
  * 返回字段：name（名称）、varName（var名称）、type（类型）、defaultValue（默认值）、vectorLength（向量Length）、vectorElementNames（向量ElementNames）、unit（单位）、side（side）、sidePosition（side位置）。
  */
-function emptyPort(kind, index) { return { name: `${kind}${index + 1}`, varName: '', type: 'number', defaultValue: '0', vectorLength: '', vectorElementNames: [], unit: '', side: kind === '输入' ? 'left' : 'right', sidePosition: index + 1 }; }
+function emptyPort(kind, index) {
+  /**
+   * Coordinate empty port.
+   * Return case: an object with name, varName, type, defaultValue, vectorLength, vectorElementNames, unit, side, sidePosition.
+   */
+   return { name: `${kind}${index + 1}`, varName: '', type: 'number', defaultValue: '0', vectorLength: '', vectorElementNames: [], unit: '', side: kind === '输入' ? 'left' : 'right', sidePosition: index + 1 }; }
 /**
  * 空参数（emptyParameter）。
  * @param index 索引。
  * 返回字段：name（名称）、key（键）、type（类型）、defaultValue（默认值）、vectorLength（向量Length）、unit（单位）。
  */
-function emptyParameter(index) { return { name: `参数${index + 1}`, key: '', type: 'number', defaultValue: '0', vectorLength: '', unit: '' }; }
+function emptyParameter(index) {
+  /**
+   * Coordinate empty parameter.
+   * Return case: an object with name, key, type, defaultValue, vectorLength, unit.
+   */
+   return { name: `参数${index + 1}`, key: '', type: 'number', defaultValue: '0', vectorLength: '', unit: '' }; }
 /**
  * 重置Trial（resetTrial）。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
@@ -105,13 +120,23 @@ function resetTrial() { Object.assign(trialState, { passed: false, creating: fal
  * 重置表单（resetForm）。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function resetForm() { Object.assign(form, { displayName: '', category: '', customCategory: '', description: '', iconMode: 'preset', icon: '', iconImage: '', iconFileName: '', iconColor: '#1877d3', fileName: '', rawSource: '', entryFunction: 'process', inputs: [], outputs: [], parameters: [] }); resetTrial(); }
+function resetForm() {
+  /**
+   * Reset form.
+   * Delegates to resetTrial.
+   */
+   Object.assign(form, { displayName: '', category: '', customCategory: '', description: '', iconMode: 'preset', icon: '', iconImage: '', iconFileName: '', iconColor: '#1877d3', fileName: '', rawSource: '', entryFunction: 'process', inputs: [], outputs: [], parameters: [] }); resetTrial(); }
 /**
  * looks同形向量（looksLikeVector）。
  * @param type 类型。
  * 返回路径：/list|array|vector|tuple|sequence|\[\]/i.test(String(type ?? ''))。
  */
-function looksLikeVector(type) { return /list|array|vector|tuple|sequence|\[\]/i.test(String(type ?? '')); }
+function looksLikeVector(type) {
+  /**
+   * Coordinate looks like vector.
+   * Return case: /list|array|vector|tuple|sequence|\[\]/i.test(String(type ?? '')).
+   */
+   return /list|array|vector|tuple|sequence|\[\]/i.test(String(type ?? '')); }
 
 /**
  * 源值（sourceValue）。
@@ -125,6 +150,14 @@ function looksLikeVector(type) { return /list|array|vector|tuple|sequence|\[\]/i
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 function sourceValue(value, type) {
+  /**
+   * Coordinate source value.
+   * Return case: the mapped collection.
+   * Return case: the numeric value.
+   * Delegates to parsed.some, parsed.map.
+   * Throws new Error('数组必须由数值组成').
+   * Throws new Error(`数组试运行值无效：${error.message}`).
+   */
   if (type === 'number[]') {
     try {
       const parsed = JSON.parse(String(value ?? '').trim());
@@ -145,6 +178,13 @@ function sourceValue(value, type) {
  * 成员写入：form.fileName、form.rawSource、form.entryFunction、form.displayName、form.inputs、form.parameters、form.outputs、sourcePreviewOpen.value；调用时需考虑这些状态变更。
  */
 function fillFromParsedInterface(parsed) {
+  /**
+   * Coordinate fill from parsed interface.
+   * Updates member state: form.fileName, form.rawSource, form.entryFunction.
+   * Updates member state: form.displayName, form.inputs, form.parameters.
+   * Updates member state: form.outputs, sourcePreviewOpen.value.
+   * Delegates to form.displayName.trim, parsedInputs.filter.
+   */
   form.fileName = parsed.fileName;
   form.rawSource = parsed.rawSource;
   form.entryFunction = parsed.entryFunction || 'process';
@@ -173,6 +213,12 @@ function fillFromParsedInterface(parsed) {
  * 分支条件：Array.isArray(value)；满足时进入对应处理路径。
  */
 function editableDefault(item, fallback = '0') {
+  /**
+   * Coordinate editable default.
+   * Return case: serialized JSON text.
+   * Return case: the fallback value or the result of String.
+   * Early exit when Array.isArray(value): serialized JSON text.
+   */
   const value = item?.defaultValue ?? item?.parsedValue ?? item?.default;
   if (Array.isArray(value)) return JSON.stringify(value);
   return value == null || value === '' ? fallback : String(value);
@@ -185,6 +231,11 @@ function editableDefault(item, fallback = '0') {
  * 成员写入：editingComponent.value、sourcePreviewOpen.value；调用时需考虑这些状态变更。
  */
 function fillFromAuthoredComponent(component) {
+  /**
+   * Coordinate fill from authored component.
+   * Updates member state: editingComponent.value, sourcePreviewOpen.value.
+   * Delegates to existingCategories.includes, resetTrial.
+   */
   editingComponent.value = JSON.parse(JSON.stringify(component));
   const categoryLabel = String(component.categoryLabel ?? '').trim();
   const category = !categoryLabel || categoryLabel === '我的组件'
@@ -220,6 +271,14 @@ function fillFromAuthoredComponent(component) {
  * 成员写入：trialState.error、event.target.value；调用时需考虑这些状态变更。
  */
 async function handleFileChange(event) {
+  /**
+   * Handle file change.
+   * Return case: undefined.
+   * Early exit when !file: undefined.
+   * Updates member state: trialState.error, event.target.value.
+   * Delegates to fillFromParsedInterface, parsePythonBindingSource, file.text.
+   * Delegates to resetTrial.
+   */
   const file = event.target.files?.[0];
   if (!file) return;
   try { fillFromParsedInterface(parsePythonBindingSource({ fileName: file.name, source: await file.text() })); resetTrial(); }
@@ -233,6 +292,11 @@ async function handleFileChange(event) {
  * 成员写入：form.iconMode、form.icon、form.iconImage、form.iconFileName；调用时需考虑这些状态变更。
  */
 function selectPresetIcon(icon) {
+  /**
+   * Select preset icon.
+   * Updates member state: form.iconMode, form.icon, form.iconImage.
+   * Updates member state: form.iconFileName.
+   */
   form.iconMode = 'preset';
   form.icon = icon;
   form.iconImage = '';
@@ -244,6 +308,10 @@ function selectPresetIcon(icon) {
  * 成员写入：form.icon、form.iconImage、form.iconFileName；调用时需考虑这些状态变更。
  */
 function handleIconModeChange() {
+  /**
+   * Handle icon mode change.
+   * Updates member state: form.icon, form.iconImage, form.iconFileName.
+   */
   form.icon = '';
   form.iconImage = '';
   form.iconFileName = '';
@@ -260,12 +328,28 @@ function handleIconModeChange() {
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 async function handleIconFileChange(event) {
+  /**
+   * Handle icon file change.
+   * Return case: undefined.
+   * Early exit when !file: undefined.
+   * Updates member state: form.iconImage, form.iconFileName, form.iconMode.
+   * Updates member state: form.icon, trialState.error, event.target.value.
+   * Throws new Error('图标仅支持 PNG、JPG 或 SVG 格式').
+   * Throws new Error('图标文件不能超过 300 KB').
+   */
   const file = event.target.files?.[0];
   if (!file) return;
   try {
     if (!/^image\/(png|jpeg|svg\+xml)$/.test(file.type)) throw new Error('图标仅支持 PNG、JPG 或 SVG 格式');
     if (file.size > 300 * 1024) throw new Error('图标文件不能超过 300 KB');
     form.iconImage = await new Promise((resolve, reject) => {
+      /**
+       * Callback within handleIconFileChange for the enclosing operation.
+       * @param resolve Resolve supplied by the caller.
+       * @param reject Reject supplied by the caller.
+       * Updates member state: reader.onload, reader.onerror.
+       * Delegates to reader.readAsDataURL.
+       */
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
       reader.onerror = () => reject(new Error('读取图标文件失败'));
@@ -281,24 +365,48 @@ async function handleIconFileChange(event) {
  * 添加输入（addInput）。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function addInput() { form.inputs.push(emptyPort('输入', form.inputs.length)); }
+function addInput() {
+  /**
+   * Add input.
+   * Updates member state: form.inputs.
+   * Delegates to form.inputs.push, emptyPort.
+   */
+   form.inputs.push(emptyPort('输入', form.inputs.length)); }
 /**
  * 添加输出（addOutput）。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function addOutput() { form.outputs.push(emptyPort('输出', form.outputs.length)); }
+function addOutput() {
+  /**
+   * Add output.
+   * Updates member state: form.outputs.
+   * Delegates to form.outputs.push, emptyPort.
+   */
+   form.outputs.push(emptyPort('输出', form.outputs.length)); }
 /**
  * 添加参数（addParameter）。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function addParameter() { form.parameters.push(emptyParameter(form.parameters.length)); }
+function addParameter() {
+  /**
+   * Add parameter.
+   * Updates member state: form.parameters.
+   * Delegates to form.parameters.push, emptyParameter.
+   */
+   form.parameters.push(emptyParameter(form.parameters.length)); }
 /**
  * 移除行（removeRow）。
  * @param rows 行集合。
  * @param index 索引。
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
-function removeRow(rows, index) { rows.splice(index, 1); }
+function removeRow(rows, index) {
+  /**
+   * Remove row.
+   * Updates member state: rows.
+   * Delegates to rows.splice.
+   */
+   rows.splice(index, 1); }
 
 /**
  * 向量元素数量（vectorElementCount）。
@@ -306,6 +414,10 @@ function removeRow(rows, index) { rows.splice(index, 1); }
  * 返回路径：item?.type === 'number[]' && Number.isInteger(length) && length > 0 ? length : 0。
  */
 function vectorElementCount(item) {
+  /**
+   * Coordinate vector element count.
+   * Return case: the length value or 0.
+   */
   const length = Number(item?.vectorLength);
   return item?.type === 'number[]' && Number.isInteger(length) && length > 0 ? length : 0;
 }
@@ -316,6 +428,10 @@ function vectorElementCount(item) {
  * 返回路径：/^[A-Za-z_]\w*$/.test(value)。
  */
 function isPythonIdentifier(value) {
+  /**
+   * Determine python identifier.
+   * Return case: /^[A-Za-z_]\w*$/.test(value).
+   */
   return /^[A-Za-z_]\w*$/.test(value);
 }
 
@@ -327,8 +443,23 @@ function isPythonIdentifier(value) {
  * 返回路径：rows.map((item, index) => { const name = String(item.name ?? '').trim(); const key = String(item[keyName] ?? '').trim() 。
  */
 function validateRows(rows, role, keyName) {
+  /**
+   * Validate rows.
+   * Return case: the mapped collection.
+   * Delegates to rows.map.
+   */
   const names = new Set();
   return rows.map((item, index) => {
+    /**
+     * Callback for rows.map within validateRows.
+     * @param item Item supplied by the caller.
+     * @param index Zero-based position in the current sequence.
+     * @returns an object with name, keyName, type; spread fields preserve the supplied base record.
+     * Updates member state: names.
+     * Delegates to isPythonIdentifier, names.has, names.add.
+     * Throws new Error(`${role} ${index + 1} 的名称不能为空`).
+     * Throws new Error(`${role} ${name} 的 Python 变量名只能使用字母、数字和下划线，且不能以数字开头`).
+     */
     const name = String(item.name ?? '').trim();
     const key = String(item[keyName] ?? '').trim() || name;
     if (!name || !key) throw new Error(`${role} ${index + 1} 的名称不能为空`);
@@ -362,6 +493,15 @@ function validateRows(rows, role, keyName) {
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 function validateDraft() {
+  /**
+   * Validate draft.
+   * Return case: an object with parsed, inputs, outputs, parameters.
+   * Delegates to form.displayName.trim, form.icon.trim, form.rawSource.trim.
+   * Delegates to form.customCategory.trim, parsePythonBindingSource, validateRows.
+   * Delegates to inputs.map, parameters.find.
+   * Throws new Error('请填写仿真组件名称').
+   * Throws new Error('请选择、设计或上传组件图标').
+   */
   if (!form.displayName.trim()) throw new Error('请填写仿真组件名称');
   if (form.iconMode === 'upload' ? !form.iconImage : !form.icon.trim()) throw new Error('请选择、设计或上传组件图标');
   if (Boolean(form.fileName) !== Boolean(form.rawSource.trim())) throw new Error('Python 组件文件信息不完整，请重新选择文件');
@@ -385,6 +525,13 @@ function validateDraft() {
  * 成员写入：trialState.passed、trialState.draftSignature、trialState.outputs、trialState.message、trialState.error；调用时需考虑这些状态变更。
  */
 function runTrial() {
+  /**
+   * Coordinate run trial.
+   * Updates member state: trialState.passed, trialState.draftSignature, trialState.outputs.
+   * Updates member state: trialState.message, trialState.error.
+   * Delegates to resetTrial, validateDraft, inputs.map.
+   * Delegates to parameters.map, executePythonBindingSync, outputs.map.
+   */
   resetTrial();
   try {
     const { parsed, inputs, outputs, parameters } = validateDraft();
@@ -411,6 +558,15 @@ function runTrial() {
  * 成员写入：trialState.creating、trialState.error；调用时需考虑这些状态变更。
  */
 async function saveComponent() {
+  /**
+   * Save component.
+   * Return case: undefined.
+   * Early exit when !canSave.value: undefined.
+   * Updates member state: trialState.creating, trialState.error.
+   * Delegates to validateDraft, Date.now, inputs.map.
+   * Delegates to outputs.map, parameters.map, updateBackendSimulationComponent.
+   * Delegates to registerBackendSimulationComponent, registerAuthoredComponent, closeComponentAuthoringDialog.
+   */
   if (!canSave.value) return;
   try {
     trialState.creating = true;
@@ -450,6 +606,12 @@ async function saveComponent() {
  * 成员写入：editingComponent.value；调用时需考虑这些状态变更。
  */
 function handleOpenEvent(event) {
+  /**
+   * Handle open event.
+   * Updates member state: editingComponent.value.
+   * Delegates to resetForm, fillFromAuthoredComponent, fillFromParsedInterface.
+   * Delegates to openComponentAuthoringDialog.
+   */
   resetForm();
   editingComponent.value = null;
   const component = event.detail?.component;

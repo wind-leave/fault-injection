@@ -9,6 +9,10 @@ import { executePythonBindingSync } from './pythonExecutionAdapter.js';
  * 返回路径：String(type ?? 'any').trim().toLowerCase()。
  */
 function normalizeType(type) {
+  /**
+   * Normalize type.
+   * Return case: String(type ?? 'any').trim().toLowerCase().
+   */
   return String(type ?? 'any').trim().toLowerCase();
 }
 
@@ -25,6 +29,16 @@ function normalizeType(type) {
  * 后续分支条件：item?.displayName && Object.prototype.hasOwnProperty.call(collection, item.displayName)；按函数中的先后顺序参与处理。
  */
 function readNamedValue(collection, item, index) {
+  /**
+   * Read named value.
+   * Return case: collection[index].
+   * Return case: the undefined value.
+   * Return case: collection[item.varName].
+   * Return case: collection[item.displayName].
+   * Early exit when Array.isArray(collection): collection[index].
+   * Early exit when !collection || typeof collection !== 'object': the undefined value.
+   * Early exit when item?.varName && Object.prototype.hasOwnProperty.call(collection, item.varName): collection[item.varName].
+   */
   if (Array.isArray(collection)) {
     return collection[index];
   }
@@ -48,6 +62,12 @@ function readNamedValue(collection, item, index) {
  * 分支条件：Number.isNaN(numeric) || !Number.isFinite(numeric)；满足时进入对应处理路径。
  */
 function sanitizeNumber(value) {
+  /**
+   * Sanitize number.
+   * Return case: 0.
+   * Return case: the numeric value.
+   * Early exit when Number.isNaN(numeric) || !Number.isFinite(numeric): 0.
+   */
   const numeric = Number(value);
   if (Number.isNaN(numeric) || !Number.isFinite(numeric)) {
     return 0;
@@ -63,6 +83,13 @@ function sanitizeNumber(value) {
  * 分支条件：Array.isArray(value)；满足时进入对应处理路径。
  */
 function sanitizeSignalValue(value) {
+  /**
+   * Sanitize signal value.
+   * Return case: the mapped collection.
+   * Return case: the result of sanitizeNumber.
+   * Early exit when Array.isArray(value): the mapped collection.
+   * Delegates to value.map, sanitizeNumber.
+   */
   if (Array.isArray(value)) {
     return value.map(sanitizeNumber);
   }
@@ -80,6 +107,17 @@ function sanitizeSignalValue(value) {
  * 后续分支条件：type === 'str' || type === 'string'；按函数中的先后顺序参与处理。
  */
 export function getPythonBindingDefaultValue(port) {
+  /**
+   * Resolve python binding default value.
+   * Return case: an empty array or 0.
+   * Return case: 1 or 0.
+   * Return case: the fallback value.
+   * Return case: the result of sanitizeSignalValue.
+   * Early exit when fallback === null || fallback === undefined || fallback === '': an empty array or 0.
+   * Early exit when typeof fallback === 'boolean': 1 or 0.
+   * Early exit when type === 'str' || type === 'string': the fallback value.
+   * Delegates to normalizeType, sanitizeSignalValue.
+   */
   const type = normalizeType(port?.type);
   const fallback = port?.default;
 
@@ -120,12 +158,26 @@ export function executeFlowBlockPythonBindingSync({
   executeSync = executePythonBindingSync,
   applyElectricalFault
 }) {
+  /**
+   * Coordinate execute flow block python binding sync.
+   * Return case: an object with outputs, middleValues, payload, response.
+   * Updates member state: resolvedOutputs[].
+   * Delegates to inputs.map, outputs.map, middleVars.map.
+   * Delegates to executeSync, sanitizeNumber, applyElectricalFault.
+   */
   const inputs = binding?.portMapping?.inputs ?? [];
   const outputs = binding?.portMapping?.outputs ?? [];
   const middleVars = binding?.portMapping?.middleVars ?? [];
 
   const payloadInputs = Object.fromEntries(
     inputs.map((item, index) => {
+      /**
+       * Callback for inputs.map within executeFlowBlockPythonBindingSync.
+       * @param item Item supplied by the caller.
+       * @param index Zero-based position in the current sequence.
+       * @returns an array of 2 entries.
+       * Delegates to getPythonBindingDefaultValue, sanitizeSignalValue.
+       */
       const upstreamValue = inputValues[index];
       const value = upstreamValue === undefined
         ? getPythonBindingDefaultValue(item)

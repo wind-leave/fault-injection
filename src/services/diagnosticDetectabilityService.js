@@ -13,6 +13,10 @@ const list = (value) => Array.isArray(value) ? value : [];
  * 返回路径：fault?.id || fault?.faultModelId || fault?.faultTypeId || fault?.modelId || fault?.faultId || ''。
  */
 export function faultId(fault) {
+  /**
+   * Coordinate fault id.
+   * Return case: fault?.id || fault?.faultModelId || fault?.faultTypeId || fault?.modelId || fault?.faultId || ''.
+   */
   return fault?.id || fault?.faultModelId || fault?.faultTypeId || fault?.modelId || fault?.faultId || '';
 }
 
@@ -27,9 +31,26 @@ export function faultId(fault) {
  * 后续分支条件：localOnly；按函数中的先后顺序参与处理。
  */
 export function affectedEdgeIds(fault, edges = []) {
+  /**
+   * Coordinate affected edge ids.
+   * Return case: the affected value.
+   * Return case: the reached value.
+   * Early exit when localOnly: the reached value.
+   * Delegates to list, available.forEach, explicit.forEach.
+   * Delegates to available.has, addEdge, available.get.
+   * Delegates to outgoing.get.
+   */
   const available = new Map(list(edges).filter((edge) => edge?.id).map((edge) => [edge.id, edge]));
   const boundaryMappings = new Map();
   available.forEach((edge) => {
+    /**
+     * Callback for available.forEach within affectedEdgeIds.
+     * @param edge Connection record joining source and target ports.
+     * @returns undefined.
+     * Early exit when !edge.subsystemBoundaryMapping || !available.has(edge.linkedExternalEdgeId): undefined.
+     * Updates member state: linked, boundaryMappings.
+     * Delegates to available.has, boundaryMappings.get, linked.push.
+     */
     if (!edge.subsystemBoundaryMapping || !available.has(edge.linkedExternalEdgeId)) return;
     const linked = boundaryMappings.get(edge.linkedExternalEdgeId) || [];
     linked.push(edge);
@@ -55,6 +76,12 @@ export function affectedEdgeIds(fault, edges = []) {
   if (explicit.length && (explicit.length > 1 || explicit[0] !== targetEdgeId)) {
     const affected = new Set(explicit);
     explicit.forEach((id) => {
+      /**
+       * Callback for explicit.forEach within affectedEdgeIds.
+       * @param id Stable identifier supplied by the caller.
+       * Updates member state: affected.
+       * Delegates to available.get, available.has, affected.add.
+       */
       const edge = available.get(id);
       if (edge?.subsystemBoundaryMapping && available.has(edge.linkedExternalEdgeId)) {
         affected.add(edge.linkedExternalEdgeId);
@@ -65,6 +92,12 @@ export function affectedEdgeIds(fault, edges = []) {
   }
   const outgoing = new Map();
   available.forEach((edge) => {
+    /**
+     * Callback for available.forEach within affectedEdgeIds.
+     * @param edge Connection record joining source and target ports.
+     * Updates member state: outgoing.
+     * Delegates to outgoing.has, outgoing.set, outgoing.get.
+     */
     const source = edge.sourceNodeId || edge.source || edge.from || edge.sourceId;
     if (!outgoing.has(source)) outgoing.set(source, []);
     outgoing.get(source).push(edge);
@@ -81,6 +114,16 @@ export function affectedEdgeIds(fault, edges = []) {
    * 后续分支条件：!linkedMappings.some((mapping) => mappingRole(mapping) === 'input')；按函数中的先后顺序参与处理。
    */
   const addEdge = (edge) => {
+    /**
+     * Add edge.
+     * @param edge Connection record joining source and target ports.
+     * @returns undefined.
+     * Early exit when !edge || reached.has(edge.id): undefined.
+     * Updates member state: reached, queue.
+     * Delegates to reached.has, reached.add, available.has.
+     * Delegates to addEdge, available.get, boundaryMappings.get.
+     * Delegates to linkedMappings.forEach, linkedMappings.some, queue.push.
+     */
     if (!edge || reached.has(edge.id)) return;
     reached.add(edge.id);
     if (edge.subsystemBoundaryMapping && available.has(edge.linkedExternalEdgeId)) {
@@ -119,6 +162,11 @@ export function affectedEdgeIds(fault, edges = []) {
  * 返回路径：Boolean(point?.edgeId && affectedEdgeIds(fault, edges).has(point.edgeId))。
  */
 export function defaultDetectsFault(point, fault, edges = []) {
+  /**
+   * Coordinate default detects fault.
+   * Return case: the result of Boolean.
+   * Delegates to affectedEdgeIds.
+   */
   return Boolean(point?.edgeId && affectedEdgeIds(fault, edges).has(point.edgeId));
 }
 
@@ -132,9 +180,21 @@ export function defaultDetectsFault(point, fault, edges = []) {
  * 分支条件：point?.detectabilityMode !== 'auto'；满足时进入对应处理路径。
  */
 export function effectiveDetects(point, faults = [], edges = []) {
+  /**
+   * Coordinate effective detects.
+   * Return case: an array of 1 entries.
+   * Early exit when point?.detectabilityMode !== 'auto': an array of 1 entries.
+   * Delegates to list.
+   */
   if (point?.detectabilityMode !== 'auto') return [...new Set(list(point?.detects))];
   const overrides = point.detectabilityOverrides || {};
   const inferred = list(faults).filter((fault) => {
+    /**
+     * Callback within effectiveDetects for the enclosing operation.
+     * @param fault Fault supplied by the caller.
+     * @returns id && (Object.prototype.hasOwnProperty.call(overrides, id) ? Boolean(overrides[id]) : defaultDetects.
+     * Delegates to faultId, defaultDetectsFault.
+     */
     const id = faultId(fault);
     return id && (Object.prototype.hasOwnProperty.call(overrides, id)
       ? Boolean(overrides[id])
@@ -152,9 +212,22 @@ export function effectiveDetects(point, faults = [], edges = []) {
  * 返回路径：overrides。
  */
 export function detectabilityOverrides(point, selectedFaultIds = [], faults = [], edges = []) {
+  /**
+   * Coordinate detectability overrides.
+   * Return case: the overrides value.
+   * Delegates to list.
+   */
   const selected = new Set(selectedFaultIds);
   const overrides = { ...(point?.detectabilityOverrides || {}) };
   list(faults).forEach((fault) => {
+    /**
+     * Callback within detectabilityOverrides for the enclosing operation.
+     * @param fault Fault supplied by the caller.
+     * @returns undefined.
+     * Early exit when !id: undefined.
+     * Updates member state: overrides[].
+     * Delegates to faultId, selected.has, defaultDetectsFault.
+     */
     const id = faultId(fault);
     if (!id) return;
     const value = selected.has(id);

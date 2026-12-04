@@ -48,6 +48,11 @@ const dialogsState = reactive({
  * 成员写入：dialogsState.pythonBinding.open、dialogsState.pythonBinding.targetNode、dialogsState.pythonBinding.parsedInterface、dialogsState.pythonBinding.boundSnapshot、dialogsState.pythonBinding.parseError；调用时需考虑这些状态变更。
  */
 export function openPythonBindingDialog(payload = {}) {
+  /**
+   * Open python binding dialog.
+   * Updates member state: dialogsState.pythonBinding.open, dialogsState.pythonBinding.targetNode, dialogsState.pythonBinding.parsedInterface.
+   * Updates member state: dialogsState.pythonBinding.boundSnapshot, dialogsState.pythonBinding.parseError.
+   */
   dialogsState.pythonBinding.open = true;
   dialogsState.pythonBinding.targetNode = payload.targetNode ?? null;
   dialogsState.pythonBinding.parsedInterface = payload.parsedInterface ?? null;
@@ -61,6 +66,11 @@ export function openPythonBindingDialog(payload = {}) {
  * 成员写入：dialogsState.pythonBinding.open、dialogsState.pythonBinding.targetNode、dialogsState.pythonBinding.parsedInterface、dialogsState.pythonBinding.boundSnapshot、dialogsState.pythonBinding.parseError；调用时需考虑这些状态变更。
  */
 export function closePythonBindingDialog() {
+  /**
+   * Close python binding dialog.
+   * Updates member state: dialogsState.pythonBinding.open, dialogsState.pythonBinding.targetNode, dialogsState.pythonBinding.parsedInterface.
+   * Updates member state: dialogsState.pythonBinding.boundSnapshot, dialogsState.pythonBinding.parseError.
+   */
   dialogsState.pythonBinding.open = false;
   dialogsState.pythonBinding.targetNode = null;
   dialogsState.pythonBinding.parsedInterface = null;
@@ -75,6 +85,10 @@ export function closePythonBindingDialog() {
  * 成员写入：dialogsState.pythonBinding.parsedInterface、dialogsState.pythonBinding.parseError；调用时需考虑这些状态变更。
  */
 export function setPythonBindingPreview(parsedInterface) {
+  /**
+   * Set python binding preview.
+   * Updates member state: dialogsState.pythonBinding.parsedInterface, dialogsState.pythonBinding.parseError.
+   */
   dialogsState.pythonBinding.parsedInterface = parsedInterface;
   dialogsState.pythonBinding.parseError = '';
 }
@@ -86,6 +100,10 @@ export function setPythonBindingPreview(parsedInterface) {
  * 成员写入：dialogsState.pythonBinding.parseError；调用时需考虑这些状态变更。
  */
 export function setPythonBindingError(message) {
+  /**
+   * Set python binding error.
+   * Updates member state: dialogsState.pythonBinding.parseError.
+   */
   dialogsState.pythonBinding.parseError = message;
 }
 
@@ -96,6 +114,10 @@ export function setPythonBindingError(message) {
  * 成员写入：dialogsState.componentAuthoring.open、dialogsState.componentAuthoring.parsedInterface、dialogsState.componentAuthoring.editingComponent；调用时需考虑这些状态变更。
  */
 export function openComponentAuthoringDialog(payload = {}) {
+  /**
+   * Open component authoring dialog.
+   * Updates member state: dialogsState.componentAuthoring.open, dialogsState.componentAuthoring.parsedInterface, dialogsState.componentAuthoring.editingComponent.
+   */
   dialogsState.componentAuthoring.open = true;
   dialogsState.componentAuthoring.parsedInterface = payload.parsedInterface ?? null;
   dialogsState.componentAuthoring.editingComponent = payload.editingComponent ?? null;
@@ -107,6 +129,10 @@ export function openComponentAuthoringDialog(payload = {}) {
  * 成员写入：dialogsState.componentAuthoring.open、dialogsState.componentAuthoring.parsedInterface、dialogsState.componentAuthoring.editingComponent；调用时需考虑这些状态变更。
  */
 export function closeComponentAuthoringDialog() {
+  /**
+   * Close component authoring dialog.
+   * Updates member state: dialogsState.componentAuthoring.open, dialogsState.componentAuthoring.parsedInterface, dialogsState.componentAuthoring.editingComponent.
+   */
   dialogsState.componentAuthoring.open = false;
   dialogsState.componentAuthoring.parsedInterface = null;
   dialogsState.componentAuthoring.editingComponent = null;
@@ -119,6 +145,10 @@ export function closeComponentAuthoringDialog() {
  * 成员写入：dialogsState.faultAuthoring.open、dialogsState.faultAuthoring.target；调用时需考虑这些状态变更。
  */
 export function openFaultAuthoringDialog(payload = {}) {
+  /**
+   * Open fault authoring dialog.
+   * Updates member state: dialogsState.faultAuthoring.open, dialogsState.faultAuthoring.target.
+   */
   dialogsState.faultAuthoring.open = true;
   dialogsState.faultAuthoring.target = payload.target ?? null;
 }
@@ -129,6 +159,10 @@ export function openFaultAuthoringDialog(payload = {}) {
  * 成员写入：dialogsState.faultAuthoring.open、dialogsState.faultAuthoring.target；调用时需考虑这些状态变更。
  */
 export function closeFaultAuthoringDialog() {
+  /**
+   * Close fault authoring dialog.
+   * Updates member state: dialogsState.faultAuthoring.open, dialogsState.faultAuthoring.target.
+   */
   dialogsState.faultAuthoring.open = false;
   dialogsState.faultAuthoring.target = null;
 }
@@ -138,6 +172,10 @@ export function closeFaultAuthoringDialog() {
  * 返回字段：dialogsState（dialogs状态）、openPythonBindingDialog（打开Python绑定对话框）、closePythonBindingDialog（关闭Python绑定对话框）、setPythonBindingPreview（集合Python绑定Preview）、setPythonBindingError（集合Python绑定错误）、openComponentAuthoringDialog（打开组件编制对话框）、closeComponentAuthoringDialog（关闭组件编制对话框）、openFaultAuthoringDialog（打开故障编制对话框）、closeFaultAuthoringDialog（关闭故障编制对话框）。
  */
 export function useDialogsState() {
+  /**
+   * Coordinate use dialogs state.
+   * Return case: an object with dialogsState, openPythonBindingDialog, closePythonBindingDialog, setPythonBindingPreview, setPythonBindingError, openComponentAuthoringDialog, closeComponentAuthoringDialog, openFaultAuthoringDialog, closeFaultAu
+   */
   return {
     dialogsState,
     openPythonBindingDialog,

@@ -71,6 +71,13 @@ const WORKBENCH_STORAGE_KEY = 'gz-workbench-system-model';
  * 分支条件：!state?.sysLoaded || !state.canvases；满足时进入对应处理路径。
  */
 export function persistWorkbenchSnapshot() {
+  /**
+   * Coordinate persist workbench snapshot.
+   * Return case: false.
+   * Return case: true.
+   * Early exit when !state?.sysLoaded || !state.canvases: false.
+   * Delegates to window.localStorage.setItem, createWorkbenchSnapshot.
+   */
   const state = window.__GZ_STATE__;
   if (!state?.sysLoaded || !state.canvases) {
     return false;
@@ -94,6 +101,18 @@ export function persistWorkbenchSnapshot() {
  * 成员写入：state.sysLoaded、state.systemSaved、state.step、state.faultLoaded、state.faultModels；调用时需考虑这些状态变更。
  */
 export function restoreStoredWorkbench() {
+  /**
+   * Restore stored workbench.
+   * Return case: false.
+   * Return case: true.
+   * Early exit when typeof window.restoreSystemModelSnapshot !== 'function': false.
+   * Early exit when !raw: false.
+   * Early exit when !snapshot || typeof snapshot !== 'object' || (!snapshot.canvases && !snapshot.modelNodes): false.
+   * Updates member state: state.sysLoaded, state.systemSaved, state.step.
+   * Updates member state: state.faultLoaded, state.faultModels.
+   * Delegates to window.localStorage.getItem, window.restoreSystemModelSnapshot, window.buildDiagnosticTestPointModel.
+   * Delegates to window.updateUI.
+   */
   if (typeof window.restoreSystemModelSnapshot !== 'function') {
     return false;
   }
@@ -128,6 +147,11 @@ export function restoreStoredWorkbench() {
  * 返回路径：baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`。
  */
 function normalizeBaseUrl(baseUrl = './') {
+  /**
+   * Normalize base url.
+   * Return case: the base url value or formatted text assembled from the current values.
+   * Delegates to baseUrl.endsWith.
+   */
   return baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
 }
 
@@ -139,6 +163,15 @@ function normalizeBaseUrl(baseUrl = './') {
  * 分支条件：moduleScript?.src；满足时进入对应处理路径。
  */
 function getAppPublicBaseUrl() {
+  /**
+   * Resolve app public base url.
+   * Return case: new URL(configuredBaseUrl, window.location.origin).toString().
+   * Return case: new URL(moduleScript.src.includes('/assets/') ? '../' : './', moduleScript.src).toString().
+   * Return case: new URL('./', window.location.href).toString().
+   * Early exit when configuredBaseUrl !== './': new URL(configuredBaseUrl, window.location.origin).toString().
+   * Early exit when moduleScript?.src: new URL(moduleScript.src.includes('/assets/') ? '../' : './', moduleScript.src).toString().
+   * Delegates to normalizeBaseUrl, document.querySelector, moduleScript.src.includes.
+   */
   const configuredBaseUrl = normalizeBaseUrl(import.meta.env.BASE_URL || './');
   if (configuredBaseUrl !== './') {
     return new URL(configuredBaseUrl, window.location.origin).toString();
@@ -157,6 +190,11 @@ function getAppPublicBaseUrl() {
  * 返回路径：new URL(DEFAULT_FLIGHT_MODEL_PACKAGE_PATH, getAppPublicBaseUrl()).toString()。
  */
 function getDefaultFlightModelPackageUrl() {
+  /**
+   * Resolve default flight model package url.
+   * Return case: new URL(DEFAULT_FLIGHT_MODEL_PACKAGE_PATH, getAppPublicBaseUrl()).toString().
+   * Delegates to getAppPublicBaseUrl.
+   */
   return new URL(DEFAULT_FLIGHT_MODEL_PACKAGE_PATH, getAppPublicBaseUrl()).toString();
 }
 
@@ -167,6 +205,12 @@ function getDefaultFlightModelPackageUrl() {
  * 分支条件：!options.resetStoredWorkbench；满足时进入对应处理路径。
  */
 function resetStoredWorkbenchIfRequested(options = {}) {
+  /**
+   * Reset stored workbench if requested.
+   * Return case: undefined.
+   * Early exit when !options.resetStoredWorkbench: undefined.
+   * Delegates to window.localStorage.removeItem.
+   */
   if (!options.resetStoredWorkbench) {
     return;
   }
@@ -187,6 +231,14 @@ function resetStoredWorkbenchIfRequested(options = {}) {
  * 分支条件：!window.__GZ_AUTO_LOAD_DEFAULT_MODEL__ || import.meta.env.MODE === 'test' || window.__GZ_DISABLE_DEFAULT_MODEL__；满足时进入对应处理路径。
  */
 function shouldSkipDefaultFlightModelLoad({ force = false } = {}) {
+  /**
+   * Determine whether to skip default flight model load.
+   * Return case: false.
+   * Return case: true.
+   * Return case: the result of Boolean.
+   * Early exit when force: false.
+   * Early exit when !window.__GZ_AUTO_LOAD_DEFAULT_MODEL__ || import.meta.env.MODE === 'test' || window.__GZ_DISABLE_DEF: true.
+   */
   if (force) {
     return false;
   }
@@ -212,6 +264,17 @@ function shouldSkipDefaultFlightModelLoad({ force = false } = {}) {
  * 成员写入：window.__GZ_DEFAULT_FLIGHT_MODEL_LOADING__、window.__GZ_DEFAULT_FLIGHT_MODEL_STATE__、window.__GZ_PUBLIC_DEMO_MODE__；调用时需考虑这些状态变更。
  */
 export async function loadDefaultFlightModelPackage(options = {}) {
+  /**
+   * Load default flight model package.
+   * Return case: an object with ok, skipped, reason.
+   * Return case: an object with ok, errors.
+   * Return case: the result value.
+   * Early exit when shouldSkipDefaultFlightModelLoad(options): an object with ok, skipped, reason.
+   * Early exit when typeof packageApi?.importObject !== 'function': an object with ok, errors.
+   * Updates member state: window.__GZ_DEFAULT_FLIGHT_MODEL_LOADING__, window.__GZ_DEFAULT_FLIGHT_MODEL_STATE__, window.__GZ_PUBLIC_DEMO_MODE__.
+   * Delegates to shouldSkipDefaultFlightModelLoad, resetStoredWorkbenchIfRequested, fetchDefaultFlightModelPackage.
+   * Delegates to packageApi.importObject, getDefaultFlightModelPackageUrl.
+   */
   if (shouldSkipDefaultFlightModelLoad(options)) {
     return { ok: false, skipped: true, reason: 'default-model-load-skipped' };
   }
@@ -267,6 +330,12 @@ export async function loadDefaultFlightModelPackage(options = {}) {
  * 显式抛错：Error；由上层调用链处理失败结果。
  */
 async function fetchDefaultFlightModelPackage(url = getDefaultFlightModelPackageUrl()) {
+  /**
+   * Coordinate fetch default flight model package.
+   * Return case: the result of response.json.
+   * Delegates to fetch, response.json.
+   * Throws new Error(`Failed to fetch default flight model package: ${response.status}`).
+   */
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Failed to fetch default flight model package: ${response.status}`);
@@ -281,6 +350,12 @@ async function fetchDefaultFlightModelPackage(url = getDefaultFlightModelPackage
  * 分支条件：activeModelPackage；满足时进入对应处理路径。
  */
 function createExportMeta(state = {}) {
+  /**
+   * Create export meta.
+   * Return case: an object with modelId, modelName, description, systemFamily, supportedFaultLibraries, capabilities, source.
+   * Early exit when activeModelPackage: an object with modelId, modelName, description, systemFamily, supportedFaultLibraries, capabilities, source.
+   * Delegates to state.taskName.trim.
+   */
   const activeModelPackage = state.activeModelPackage ?? null;
   const taskName = typeof state.taskName === 'string' && state.taskName.trim()
     ? state.taskName.trim()
@@ -318,6 +393,13 @@ function createExportMeta(state = {}) {
  * 分支条件：!rootCanvas；满足时进入对应处理路径。
  */
 function createExportSnapshot(state = {}) {
+  /**
+   * Create export snapshot.
+   * Return case: the snapshot value.
+   * Return case: an object with modelNodes, modelEdges; spread fields preserve the supplied base record.
+   * Early exit when !rootCanvas: the snapshot value.
+   * Delegates to createWorkbenchSnapshot.
+   */
   const snapshot = createWorkbenchSnapshot(state);
   const rootCanvas = snapshot.canvases?.[snapshot.rootCanvasId];
   if (!rootCanvas) {
@@ -335,6 +417,10 @@ function createExportSnapshot(state = {}) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 export function openDefaultBlankWorkspace() {
+  /**
+   * Open default blank workspace.
+   * Delegates to window.doCreateBlankWorkspace.
+   */
   window.doCreateBlankWorkspace?.({ silent: true, preserveStoredWorkbench: true });
 }
 
@@ -347,6 +433,16 @@ export function openDefaultBlankWorkspace() {
  * 成员写入：window.__GZ_AUTO_LOAD_DEFAULT_MODEL__、window.__GZ_WORKBENCH_SNAPSHOT__、window.__GZ_CANVAS_GRAPH__、window.__GZ_CANVAS_RENDER__、window.__GZ_CANVAS_SELECTION__、window.__GZ_CANVAS_STATE__、window.__GZ_DIAGNOSTIC_DETECTABILITY__、window.__GZ_FAULT_BINDING_RUNTIME__、window.__GZ_FAULT_CATALOG_RENDER__、window.__GZ_FAULT_TEMPLATE_RENDER__；调用时需考虑这些状态变更。
  */
 export function mountLegacyRuntime() {
+  /**
+   * Coordinate mount legacy runtime.
+   * Return case: undefined.
+   * Early exit when mounted || window.__GZ_LEGACY_RUNTIME_BOOTED__: undefined.
+   * Updates member state: window.__GZ_AUTO_LOAD_DEFAULT_MODEL__, window.__GZ_WORKBENCH_SNAPSHOT__, window.__GZ_CANVAS_GRAPH__.
+   * Updates member state: window.__GZ_CANVAS_RENDER__, window.__GZ_CANVAS_SELECTION__, window.__GZ_CANVAS_STATE__.
+   * Updates member state: window.__GZ_DIAGNOSTIC_DETECTABILITY__, window.__GZ_FAULT_BINDING_RUNTIME__, window.__GZ_FAULT_CATALOG_RENDER__.
+   * Delegates to buildComponentLibraryFromRegistry, window.eval, installBackendStepSimulationRuntime.
+   * Delegates to openDefaultBlankWorkspace, restoreStoredWorkbench, window.addEventListener.
+   */
   if (mounted || window.__GZ_LEGACY_RUNTIME_BOOTED__) {
     return;
   }
@@ -388,6 +484,11 @@ export function mountLegacyRuntime() {
      * 返回路径：validateFlightModelPackage(pkg)。
      */
     validate(pkg) {
+      /**
+       * Validate .
+       * Return case: the result of validateFlightModelPackage.
+       * Delegates to validateFlightModelPackage.
+       */
       return validateFlightModelPackage(pkg);
     },
     /**
@@ -402,6 +503,14 @@ export function mountLegacyRuntime() {
      * 后续分支条件：simulation?.running || simulation?.backendSessionId || simulation?.backendStepPending；按函数中的先后顺序参与处理。
      */
     importObject(pkg, { replaceWorkspace = false } = {}) {
+      /**
+       * Import object.
+       * Return case: the result value.
+       * Return case: an object with ok, errors.
+       * Early exit when !result.ok: the result value.
+       * Delegates to applyFlightModelPackage, createWorkbenchSnapshot, window.simStop.
+       * Delegates to window.doCreateBlankWorkspace, window.__GZ_APPLY_FLIGHT_MODEL_PACKAGE__.
+       */
       const result = applyFlightModelPackage(pkg, {
         existingSnapshot: replaceWorkspace ? null : createWorkbenchSnapshot(window.__GZ_STATE__ ?? {})
       });
@@ -434,6 +543,11 @@ export function mountLegacyRuntime() {
      * 返回路径：exportFlightModelPackage({ meta: { ...createExportMeta(state), diagnosticModel: { ...(state.diagnosticModel && typeof st。
      */
     exportCurrent() {
+      /**
+       * Export current.
+       * Return case: the result of exportFlightModelPackage.
+       * Delegates to exportFlightModelPackage, createExportMeta, createExportSnapshot.
+       */
       const state = window.__GZ_STATE__ ?? {};
 
       return exportFlightModelPackage({
@@ -491,6 +605,11 @@ export function mountLegacyRuntime() {
  * 后续分支条件：runtimeListeners.pythonBindingConfirm；按函数中的先后顺序参与处理。
  */
 export function __resetLegacyRuntimeForTests() {
+  /**
+   * Reset legacy runtime for tests.
+   * Delegates to window.removeEventListener, document.removeEventListener, document.getElementById.
+   * Delegates to window.__layeredFaultTargetCleanups.forEach.
+   */
   if (persistOnPageHide) {
     window.removeEventListener('pagehide', persistOnPageHide);
     window.removeEventListener('beforeunload', persistOnPageHide);
@@ -629,6 +748,11 @@ export function __resetLegacyRuntimeForTests() {
   delete window.__layeredFaultPortClickWrapped;
   if (window.__layeredFaultTargetCleanups) {
     window.__layeredFaultTargetCleanups.forEach((cleanup) => {
+      /**
+       * Callback for window.__layeredFaultTargetCleanups.forEach within __resetLegacyRuntimeForTests.
+       * @param cleanup Cleanup supplied by the caller.
+       * Delegates to cleanup.
+       */
       try {
         cleanup();
       } catch {

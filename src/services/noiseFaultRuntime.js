@@ -23,6 +23,10 @@ export const NOISE_FAULT_TYPES = Object.freeze(NOISE_FAULT_DEFINITIONS.map(({ id
  * 返回路径：Number.isFinite(parsed) ? parsed : fallback。
  */
 function finite(value, fallback) {
+  /**
+   * Coordinate finite.
+   * Return case: the parsed value or the fallback value.
+   */
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
@@ -33,6 +37,10 @@ function finite(value, fallback) {
  * 返回路径：[...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')。
  */
 function floatHex(value) {
+  /**
+   * Coordinate float hex.
+   * Return case: [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('').
+   */
   const bytes = new Uint8Array(8);
   new DataView(bytes.buffer).setFloat64(0, value, true);
   return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -49,6 +57,11 @@ function floatHex(value) {
  * 返回路径：(hash + 0.5) / 4294967296。
  */
 function uniform(seed, stream, time, salt) {
+  /**
+   * Coordinate uniform.
+   * Return case: (hash + 0.5) / 4294967296.
+   * Delegates to floatHex.
+   */
   const bytes = new TextEncoder().encode(`${floatHex(seed)}|${stream}|${floatHex(time)}|${salt}`);
   let hash = 2166136261;
   for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619);
@@ -73,6 +86,18 @@ function uniform(seed, stream, time, salt) {
  * 成员写入：state.noiseStreams、state.noiseStreams[stream]；调用时需考虑这些状态变更。
  */
 export function sampleNoise(type, parameters = {}, time = 0, stream = '', state = {}) {
+  /**
+   * Coordinate sample noise.
+   * Return case: mean + (2 * uniform(seed, stream, time, 'u') - 1) * Math.max(0, finite(parameters.amplitude, 0.1)).
+   * Return case: mean + std * gaussian.
+   * Return case: mean + previous.value.
+   * Return case: mean + value.
+   * Early exit when type === 'uniform_white_noise': mean + (2 * uniform(seed, stream, time, 'u') - 1) * Math.max(0, finite(parameters.amplitude, 0.1)).
+   * Early exit when type !== 'gaussian_colored_noise': mean + std * gaussian.
+   * Early exit when previous?.time === time && previous.signature === signature: mean + previous.value.
+   * Updates member state: state.noiseStreams, state.noiseStreams[].
+   * Delegates to finite, uniform.
+   */
   const seed = finite(parameters.seed, 1);
   const mean = finite(parameters.mean, 0);
   const std = Math.max(0, finite(parameters.std, 0.1));

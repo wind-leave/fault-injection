@@ -10,6 +10,12 @@ from backend.schemas import SimulationBackendError, ensure_number
 # 返回路径：fallback。
 # 返回路径：result or fallback。
 # 分支条件：value is None；满足时执行对应分支。
+# Normalize a text field and fall back when no nonempty value remains.
+# Input value: Input value to normalize, inspect or transform.
+# Input fallback: Value returned when the preferred input is unavailable. Defaults to ''.
+# Return case: the fallback value.
+# Return case: result or fallback.
+# Early exit when value is None: the fallback value.
 def _text(value, fallback=""):
     if value is None:
         return fallback
@@ -20,6 +26,10 @@ def _text(value, fallback=""):
 # 规范化后的动作类型（_normalized_action_type）。
 # 参数 action：动作。
 # 返回路径：_text(action.get('actionType') or action.get('type')).replace('_', '').replace('-', '').lower()。
+# Coordinate normalized action type.
+# Input action: Incoming practice action or normalized action record.
+# Return case: _text(action.get('actionType') or action.get('type')).replace('_', '').replace('-', '').lower().
+# Delegates to _text, action.get.
 def _normalized_action_type(action):
     return _text(action.get("actionType") or action.get("type")).replace("_", "").replace("-", "").lower()
 
@@ -27,6 +37,10 @@ def _normalized_action_type(action):
 # 目标标识（_target_id）。
 # 参数 action：动作。
 # 返回路径：_text(action.get('targetId') or action.get('componentId') or action.get('nodeId') or action.get('edgeId') or action.get('lineId'))。
+# Coordinate target id.
+# Input action: Incoming practice action or normalized action record.
+# Return case: the result of _text.
+# Delegates to _text, action.get.
 def _target_id(action):
     return _text(
         action.get("targetId")
@@ -44,6 +58,11 @@ class PracticeActionRuntime:
     # 参数 simulation_session：仿真会话。
     # 参数 display_console_controls：显示控制台controls；默认 None。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # Coordinate init.
+    # Input simulation_session: Simulation session supplied by the caller.
+    # Input display_console_controls: Display console controls supplied by the caller. Defaults to None.
+    # Updates member state: self.simulation_session, self.display_console_controls.
+    # Delegates to self._normalize_display_console_controls.
     def __init__(self, simulation_session, display_console_controls=None):
         # 实例状态 self.simulation_session：仿真会话。
         # 初始化值：simulation_session。
@@ -57,6 +76,11 @@ class PracticeActionRuntime:
     # 返回路径：normalized。
     # 分支条件：not isinstance(control, dict)；满足时执行对应分支。
     # 分支条件：console_id and component_id and parameter_keys；满足时执行对应分支。
+    # Normalize display console controls.
+    # Input controls: Controls supplied by the caller.
+    # Return case: the normalized value.
+    # Updates member state: [], normalized.
+    # Delegates to _text, control.get, normalized.setdefault.
     def _normalize_display_console_controls(self, controls):
         normalized = {}
         for control in controls if isinstance(controls, list) else []:
@@ -82,6 +106,11 @@ class PracticeActionRuntime:
     # 参数 action：动作。
     # 参数 warning：warning；默认 'action skipped by business rules'。
     # 返回字段：status（状态）、actionType（动作类型）、changes（changes）、warnings（warnings）。
+    # Coordinate skipped.
+    # Input action: Incoming practice action or normalized action record.
+    # Input warning: Warning supplied by the caller. Defaults to 'action skipped by business rules'.
+    # Return case: a dictionary with status, actionType, changes, warnings.
+    # Delegates to action.get.
     def skipped(self, action, warning="action skipped by business rules"):
         return {
             "status": "skipped",
@@ -97,6 +126,13 @@ class PracticeActionRuntime:
     # 分支条件：not isinstance(action, dict)；满足时执行对应分支。
     # 分支条件：action_type == 'adjustdisplayconsoleparameter'；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Apply .
+    # Input action: Incoming practice action or normalized action record.
+    # Return case: a dictionary with status, actionType, changes, warnings.
+    # Delegates to SimulationBackendError, _normalized_action_type, self._adjust_display_console_parameters.
+    # Delegates to self._replace_component, self._replace_wire, self._disconnect_line.
+    # Delegates to self._reconnect_line, self._reset_device, self._adjust_parameters.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'action', 'action must be an object').
     def apply(self, action):
         if not isinstance(action, dict):
             raise SimulationBackendError("INVALID_SCHEMA", "action", "action must be an object")
@@ -137,6 +173,12 @@ class PracticeActionRuntime:
     # 返回路径：target_id。
     # 分支条件：not target_id；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate require target.
+    # Input action: Incoming practice action or normalized action record.
+    # Input field: Field supplied by the caller.
+    # Return case: the target id value.
+    # Delegates to _target_id, SimulationBackendError.
+    # Raises SimulationBackendError('INVALID_SCHEMA', field, f'{field} is required').
     def _require_target(self, action, field):
         target_id = _target_id(action)
         if not target_id:
@@ -149,6 +191,12 @@ class PracticeActionRuntime:
     # 返回路径：node。
     # 分支条件：node is None；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate require node.
+    # Input node_id: Stable identifier for node.
+    # Input field: Field supplied by the caller. Defaults to 'targetId'.
+    # Return case: the node value.
+    # Delegates to self.simulation_session.graph.nodes.get, SimulationBackendError.
+    # Raises SimulationBackendError('TARGET_NOT_FOUND', field, f'node not found: {node_id}').
     def _require_node(self, node_id, field="targetId"):
         node = self.simulation_session.graph.nodes.get(node_id)
         if node is None:
@@ -161,6 +209,12 @@ class PracticeActionRuntime:
     # 返回路径：edge。
     # 分支条件：edge is None；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate require edge.
+    # Input edge_id: Stable identifier for edge.
+    # Input field: Field supplied by the caller. Defaults to 'targetId'.
+    # Return case: the edge value.
+    # Delegates to SimulationBackendError.
+    # Raises SimulationBackendError('TARGET_NOT_FOUND', field, f'edge not found: {edge_id}').
     def _require_edge(self, edge_id, field="targetId"):
         edge = next((item for item in self.simulation_session.graph.edges if item.id == edge_id), None)
         if edge is None:
@@ -171,6 +225,11 @@ class PracticeActionRuntime:
     # 参数 target_id：目标标识。
     # 返回路径：changes。
     # 分支条件：_text(fault.get('targetId')) != target_id or not bool(fault.get('enabled', True))；满足时执行对应分支。
+    # Coordinate disable target faults.
+    # Input target_id: Stable identifier for target.
+    # Return case: the changes value.
+    # Updates member state: fault[], changes.
+    # Delegates to _text, fault.get, changes.append.
     def _disable_target_faults(self, target_id):
         changes = []
         for fault in self.simulation_session.fault_runtime.fault_instances:
@@ -192,6 +251,15 @@ class PracticeActionRuntime:
     # 分支条件：controls is None；满足时执行对应分支。
     # 分支条件：component_id；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate adjust display console parameters.
+    # Input action: Incoming practice action or normalized action record.
+    # Return case: the changes value.
+    # Updates member state: validated_updates, node.parameters[], changes.
+    # Delegates to self._require_target, self.display_console_controls.get, SimulationBackendError.
+    # Delegates to _text, action.get, controls.get.
+    # Delegates to iter, controls.values, self._require_node.
+    # Raises SimulationBackendError('TARGET_NOT_FOUND', 'target.id', f'display console control not found: {console_id}').
+    # Raises SimulationBackendError('INVALID_ACTION_SCHEMA', 'componentId', f'componentId is not controlled by display console {conso.
     def _adjust_display_console_parameters(self, action):
         console_id = self._require_target(action, "target.id")
         controls = self.display_console_controls.get(console_id)
@@ -259,6 +327,12 @@ class PracticeActionRuntime:
     # 替换组件（_replace_component）。
     # 参数 action：动作。
     # 返回路径：changes。
+    # Replace component.
+    # Input action: Incoming practice action or normalized action record.
+    # Return case: the changes value.
+    # Updates member state: changes.
+    # Delegates to self._require_target, self._require_node, self._disable_target_faults.
+    # Delegates to changes.append.
     def _replace_component(self, action):
         node_id = self._require_target(action, "targetId")
         self._require_node(node_id, "target.id")
@@ -275,6 +349,13 @@ class PracticeActionRuntime:
     # 返回路径：changes。
     # 分支条件：edge_id and edge_id not in edge_ids；满足时执行对应分支。
     # 分支条件：not edge_ids；满足时执行对应分支。
+    # Replace wire.
+    # Input action: Incoming practice action or normalized action record.
+    # Return case: the changes value.
+    # Updates member state: edge_ids, changes.
+    # Delegates to action.get, _text, edge_ids.append.
+    # Delegates to self._require_target, self._require_edge, changes.extend.
+    # Delegates to self._disable_target_faults, self.simulation_session.fault_runtime.reconnect_edge, change.get.
     def _replace_wire(self, action):
         edge_ids = []
         for candidate in action.get("targetIds") if isinstance(action.get("targetIds"), list) else []:
@@ -304,6 +385,10 @@ class PracticeActionRuntime:
     # 断开连线（_disconnect_line）。
     # 参数 action：动作。
     # 返回路径：[{'type': 'line_disconnected', 'edgeId': edge_id}]。
+    # Disconnect line.
+    # Input action: Incoming practice action or normalized action record.
+    # Return case: a list of 1 entries.
+    # Delegates to self._require_target, self._require_edge, self.simulation_session.fault_runtime.disconnect_edge.
     def _disconnect_line(self, action):
         edge_id = self._require_target(action, "targetId")
         self._require_edge(edge_id)
@@ -313,6 +398,10 @@ class PracticeActionRuntime:
     # 重新连接连线（_reconnect_line）。
     # 参数 action：动作。
     # 返回路径：[{'type': 'line_reconnected', 'edgeId': edge_id}]。
+    # Coordinate reconnect line.
+    # Input action: Incoming practice action or normalized action record.
+    # Return case: a list of 1 entries.
+    # Delegates to self._require_target, self._require_edge, self.simulation_session.fault_runtime.reconnect_edge.
     def _reconnect_line(self, action):
         edge_id = self._require_target(action, "targetId")
         self._require_edge(edge_id)
@@ -324,6 +413,14 @@ class PracticeActionRuntime:
     # 返回路径：[{'type': 'device_state_reset', 'nodeId': node_id, 'clearedModes': removed_modes, 'clearedPreviousValueModes': removed_previous, 'clearedEdgeStateIds'。
     # 分支条件：node_id in states；满足时执行对应分支。
     # 分支条件：len(key) == 2 and key[1] == node_id；满足时执行对应分支。
+    # Reset device.
+    # Input action: Incoming practice action or normalized action record.
+    # Return case: a list of 1 entries.
+    # Updates member state: removed_modes, states, removed_previous.
+    # Updates member state: self.simulation_session.previous_values, self.simulation_session.fault_runtime.edge_state.
+    # Delegates to self._require_target, self._require_node, self.simulation_session.module_states.items.
+    # Delegates to removed_modes.append, states.pop, removed_previous.append.
+    # Delegates to self.simulation_session.previous_values.pop, self.simulation_session.fault_runtime.edge_state.pop.
     def _reset_device(self, action):
         node_id = self._require_target(action, "targetId")
         self._require_node(node_id)
@@ -358,6 +455,16 @@ class PracticeActionRuntime:
     # 分支条件：isinstance(action.get('parameters'), dict)；满足时执行对应分支。
     # 分支条件：parameter；满足时执行对应分支。
     # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+    # Coordinate adjust parameters.
+    # Input action: Incoming practice action or normalized action record.
+    # Return case: the changes value.
+    # Updates member state: updates, updates[], node.parameters[].
+    # Updates member state: changes.
+    # Delegates to self._require_target, self._require_node, action.get.
+    # Delegates to updates.update, _text, SimulationBackendError.
+    # Delegates to updates.items, ensure_number, node.parameters.get.
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'value', 'value is required').
+    # Raises SimulationBackendError('INVALID_SCHEMA', 'parameter', 'parameter or parameters is required').
     def _adjust_parameters(self, action):
         node_id = self._require_target(action, "targetId")
         node = self._require_node(node_id)

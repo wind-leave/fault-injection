@@ -72,6 +72,11 @@ let metricSyncScheduled = false;
  * 返回路径：document.querySelector('.sbar')。
  */
 function getRoot() {
+  /**
+   * Resolve root.
+   * Return case: the result of document.querySelector.
+   * Delegates to document.querySelector.
+   */
   return document.querySelector('.sbar');
 }
 
@@ -81,6 +86,11 @@ function getRoot() {
  * 返回路径：Array.from(root?.querySelectorAll('[data-log-entry]') || [])。
  */
 function getRows(root = getRoot()) {
+  /**
+   * Resolve rows.
+   * Return case: the result of Array.from.
+   * Delegates to root.querySelectorAll.
+   */
   return Array.from(root?.querySelectorAll('[data-log-entry]') || []);
 }
 
@@ -90,6 +100,11 @@ function getRows(root = getRoot()) {
  * 返回路径：root?.querySelector('[data-status-log-scroll]') || root?.querySelector('.sbar-log-table') || null。
  */
 function getTable(root = getRoot()) {
+  /**
+   * Resolve table.
+   * Return case: root?.querySelector('[data-status-log-scroll]') || root?.querySelector('.sbar-log-table') || null.
+   * Delegates to root.querySelector.
+   */
   return root?.querySelector('[data-status-log-scroll]') || root?.querySelector('.sbar-log-table') || null;
 }
 
@@ -99,6 +114,11 @@ function getTable(root = getRoot()) {
  * 返回路径：root?.querySelector('[data-status-empty]') || null。
  */
 function getEmpty(root = getRoot()) {
+  /**
+   * Resolve empty.
+   * Return case: root?.querySelector('[data-status-empty]') || null.
+   * Delegates to root.querySelector.
+   */
   return root?.querySelector('[data-status-empty]') || null;
 }
 
@@ -109,6 +129,10 @@ function getEmpty(root = getRoot()) {
  * 返回路径：Number.isFinite(number) ? number : fallback。
  */
 function toMetricNumber(value, fallback = 0) {
+  /**
+   * Coordinate to metric number.
+   * Return case: the number value or the fallback value.
+   */
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
 }
@@ -119,6 +143,10 @@ function toMetricNumber(value, fallback = 0) {
  * 返回路径：Array.from(String(text).matchAll(/\d+/g)).map((match) => Number(match[0]))。
  */
 function parseMetricNumbers(text = '') {
+  /**
+   * Parse metric numbers.
+   * Return case: Array.from(String(text).matchAll(/\d+/g)).map((match) => Number(match[0])).
+   */
   return Array.from(String(text).matchAll(/\d+/g)).map((match) => Number(match[0]));
 }
 
@@ -130,6 +158,11 @@ function parseMetricNumbers(text = '') {
  * 成员写入：number.className、number.textContent；调用时需考虑这些状态变更。
  */
 function appendMetricNumber(target, value) {
+  /**
+   * Append metric number.
+   * Updates member state: number.className, number.textContent.
+   * Delegates to document.createElement, toMetricNumber, target.append.
+   */
   const number = document.createElement('span');
   number.className = 'sbar-metric-number';
   number.textContent = String(toMetricNumber(value));
@@ -144,6 +177,11 @@ function appendMetricNumber(target, value) {
  * 成员写入：unit.className、unit.textContent；调用时需考虑这些状态变更。
  */
 function appendMetricUnit(target, text) {
+  /**
+   * Append metric unit.
+   * Updates member state: unit.className, unit.textContent.
+   * Delegates to document.createElement, target.append.
+   */
   const unit = document.createElement('span');
   unit.className = 'sbar-metric-unit';
   unit.textContent = text;
@@ -157,6 +195,11 @@ function appendMetricUnit(target, text) {
  * 成员写入：separator.className、separator.textContent；调用时需考虑这些状态变更。
  */
 function appendMetricSeparator(target) {
+  /**
+   * Append metric separator.
+   * Updates member state: separator.className, separator.textContent.
+   * Delegates to document.createElement, target.append.
+   */
   const separator = document.createElement('span');
   separator.className = 'sbar-metric-sep';
   separator.textContent = '·';
@@ -172,6 +215,14 @@ function appendMetricSeparator(target) {
  * 分支条件：!target；满足时进入对应处理路径。
  */
 function renderComponentMetric(target, components, links) {
+  /**
+   * Render component metric.
+   * Return case: undefined.
+   * Early exit when !target: undefined.
+   * Updates member state: target.classList.
+   * Delegates to target.classList.add, target.replaceChildren, appendMetricNumber.
+   * Delegates to appendMetricUnit, appendMetricSeparator.
+   */
   if (!target) {
     return;
   }
@@ -192,6 +243,14 @@ function renderComponentMetric(target, components, links) {
  * 分支条件：!target；满足时进入对应处理路径。
  */
 function renderFaultMetric(target, faults) {
+  /**
+   * Render fault metric.
+   * Return case: undefined.
+   * Early exit when !target: undefined.
+   * Updates member state: target.classList.
+   * Delegates to target.classList.add, target.replaceChildren, appendMetricNumber.
+   * Delegates to appendMetricUnit.
+   */
   if (!target) {
     return;
   }
@@ -209,6 +268,13 @@ function renderFaultMetric(target, faults) {
  * 分支条件：dot；满足时进入对应处理路径。
  */
 function updateStatePill(state) {
+  /**
+   * Update state pill.
+   * Return case: undefined.
+   * Early exit when !statePill || typeof state !== 'string': undefined.
+   * Delegates to document.querySelector, document.getElementById, statePill.replaceChildren.
+   * Delegates to statePill.append, document.createTextNode.
+   */
   const statePill = document.querySelector('.sbar-state');
   const dot = document.getElementById('sdot');
   if (!statePill || typeof state !== 'string') {
@@ -226,6 +292,11 @@ function updateStatePill(state) {
  * 返回字段：components（组件集合）、links（links）、faults（故障集合）。
  */
 function readMetricsFromText() {
+  /**
+   * Read metrics from text.
+   * Return case: an object with components, links, faults.
+   * Delegates to parseMetricNumbers, document.getElementById.
+   */
   const componentNumbers = parseMetricNumbers(document.getElementById('sblk')?.textContent || '');
   const faultNumbers = parseMetricNumbers(document.getElementById('sflt')?.textContent || '');
   return {
@@ -240,6 +311,11 @@ function readMetricsFromText() {
  * 返回路径：Boolean( components && faults && (!components.querySelector('.sbar-metric-number') || !faults.querySelector('.sbar-metri。
  */
 function metricsNeedFormatting() {
+  /**
+   * Coordinate metrics need formatting.
+   * Return case: the result of Boolean.
+   * Delegates to document.getElementById, components.querySelector, faults.querySelector.
+   */
   const components = document.getElementById('sblk');
   const faults = document.getElementById('sflt');
   return Boolean(
@@ -258,6 +334,16 @@ function metricsNeedFormatting() {
  * 成员写入：timeEl.textContent；调用时需考虑这些状态变更。
  */
 export function formatStatusMetrics(metrics = {}) {
+  /**
+   * Format status metrics.
+   * Return case: an object with ok, reason.
+   * Return case: an object with ok, metrics.
+   * Early exit when !root: an object with ok, reason.
+   * Updates member state: timeEl.textContent.
+   * Delegates to getRoot, readMetricsFromText, toMetricNumber.
+   * Delegates to renderComponentMetric, document.getElementById, renderFaultMetric.
+   * Delegates to updateStatePill, root.querySelector.
+   */
   const root = getRoot();
   if (!root) {
     return { ok: false, reason: 'missing-statusbar' };
@@ -289,12 +375,22 @@ export function formatStatusMetrics(metrics = {}) {
  * 分支条件：metricSyncScheduled；满足时进入对应处理路径。
  */
 function scheduleMetricFormatting() {
+  /**
+   * Schedule metric formatting.
+   * Return case: undefined.
+   * Early exit when metricSyncScheduled: undefined.
+   * Delegates to enqueue.
+   */
   if (metricSyncScheduled) {
     return;
   }
   metricSyncScheduled = true;
   const enqueue = window.queueMicrotask || ((callback) => Promise.resolve().then(callback));
   enqueue(() => {
+    /**
+     * Callback for enqueue within scheduleMetricFormatting.
+     * Delegates to metricsNeedFormatting, formatStatusMetrics, readMetricsFromText.
+     */
     metricSyncScheduled = false;
     if (metricsNeedFormatting()) {
       formatStatusMetrics(readMetricsFromText());
@@ -310,6 +406,14 @@ function scheduleMetricFormatting() {
  * 分支条件：targets.length === 0；满足时进入对应处理路径。
  */
 function bindMetricFormattingObserver(root) {
+  /**
+   * Bind metric formatting observer.
+   * Return case: undefined.
+   * Early exit when typeof MutationObserver === 'undefined': undefined.
+   * Early exit when targets.length === 0: undefined.
+   * Delegates to boundMetricObserver.disconnect, formatStatusMetrics, readMetricsFromText.
+   * Delegates to document.getElementById, boundMetricObserver.observe.
+   */
   boundMetricObserver?.disconnect();
   boundMetricObserver = null;
   formatStatusMetrics(readMetricsFromText());
@@ -340,6 +444,13 @@ function bindMetricFormattingObserver(root) {
  * 成员写入：empty.textContent；调用时需考虑这些状态变更。
  */
 function setEmptyState(root, visible, text) {
+  /**
+   * Set empty state.
+   * Return case: undefined.
+   * Early exit when !empty: undefined.
+   * Updates member state: empty.textContent.
+   * Delegates to getEmpty, empty.classList.toggle.
+   */
   const empty = getEmpty(root);
   if (!empty) {
     return;
@@ -357,6 +468,13 @@ function setEmptyState(root, visible, text) {
  * 成员写入：button.dataset.level、button.textContent；调用时需考虑这些状态变更。
  */
 function syncLevelButton(root, level) {
+  /**
+   * Synchronize level button.
+   * Return case: undefined.
+   * Early exit when !button: undefined.
+   * Updates member state: button.dataset.level, button.textContent.
+   * Delegates to root.querySelector, button.setAttribute.
+   */
   const button = root?.querySelector('[data-status-action="level"]');
   if (!button) {
     return;
@@ -374,6 +492,14 @@ function syncLevelButton(root, level) {
  * 分支条件：visible；满足时进入对应处理路径。
  */
 function refreshRows(root = getRoot()) {
+  /**
+   * Refresh rows.
+   * Return case: an object with visibleCount.
+   * Return case: an object with visibleCount, view, level, cleared.
+   * Early exit when !root: an object with visibleCount.
+   * Delegates to getRows, row.classList.toggle, setEmptyState.
+   * Delegates to syncLevelButton.
+   */
   if (!root) {
     return { visibleCount: 0 };
   }
@@ -408,6 +534,14 @@ function refreshRows(root = getRoot()) {
  * 成员写入：root.dataset.filterLevel；调用时需考虑这些状态变更。
  */
 export function applyLevelFilter(level = 'all') {
+  /**
+   * Apply level filter.
+   * Return case: an object with ok, reason.
+   * Return case: an object with ok; spread fields preserve the supplied base record.
+   * Early exit when !root: an object with ok, reason.
+   * Updates member state: root.dataset.filterLevel.
+   * Delegates to getRoot, LEVEL_SEQUENCE.includes, refreshRows.
+   */
   const root = getRoot();
   if (!root) {
     return { ok: false, reason: 'missing-statusbar' };
@@ -424,6 +558,13 @@ export function applyLevelFilter(level = 'all') {
  * 分支条件：!root；满足时进入对应处理路径。
  */
 export function cycleLevelFilter() {
+  /**
+   * Coordinate cycle level filter.
+   * Return case: an object with ok, reason.
+   * Return case: the result of applyLevelFilter.
+   * Early exit when !root: an object with ok, reason.
+   * Delegates to getRoot, LEVEL_SEQUENCE.indexOf, applyLevelFilter.
+   */
   const root = getRoot();
   if (!root) {
     return { ok: false, reason: 'missing-statusbar' };
@@ -442,6 +583,15 @@ export function cycleLevelFilter() {
  * 成员写入：root.dataset.activeView、root.dataset.logCleared；调用时需考虑这些状态变更。
  */
 export function selectStatusView(view = 'log') {
+  /**
+   * Select status view.
+   * Return case: an object with ok, reason.
+   * Return case: an object with ok; spread fields preserve the supplied base record.
+   * Early exit when !root: an object with ok, reason.
+   * Updates member state: root.dataset.activeView, root.dataset.logCleared.
+   * Delegates to getRoot, root.querySelectorAll, tab.classList.toggle.
+   * Delegates to tab.setAttribute, refreshRows.
+   */
   const root = getRoot();
   if (!root) {
     return { ok: false, reason: 'missing-statusbar' };
@@ -464,6 +614,14 @@ export function selectStatusView(view = 'log') {
  * 成员写入：root.dataset.logCleared、statusText.textContent；调用时需考虑这些状态变更。
  */
 export function clearStatusLog() {
+  /**
+   * Clear status log.
+   * Return case: an object with ok, reason.
+   * Return case: an object with ok; spread fields preserve the supplied base record.
+   * Early exit when !root: an object with ok, reason.
+   * Updates member state: root.dataset.logCleared, statusText.textContent.
+   * Delegates to getRoot, document.getElementById, refreshRows.
+   */
   const root = getRoot();
   if (!root) {
     return { ok: false, reason: 'missing-statusbar' };
@@ -486,6 +644,16 @@ export function clearStatusLog() {
  * 成员写入：link.href、link.download；调用时需考虑这些状态变更。
  */
 export function exportStatusLog(options = {}) {
+  /**
+   * Export status log.
+   * Return case: an object with ok, reason, content.
+   * Return case: an object with ok, content.
+   * Early exit when !root: an object with ok, reason, content.
+   * Updates member state: lines, link.href, link.download.
+   * Delegates to getRoot, getRows, lines.push.
+   * Delegates to cells.join, lines.join, window.URL.createObjectURL.
+   * Delegates to document.createElement, link.click, window.setTimeout.
+   */
   const root = getRoot();
   if (!root) {
     return { ok: false, reason: 'missing-statusbar', content: '' };
@@ -518,6 +686,11 @@ export function exportStatusLog(options = {}) {
  * 返回路径：date.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })。
  */
 function formatStatusTime(date = new Date()) {
+  /**
+   * Format status time.
+   * Return case: the result of date.toLocaleTimeString.
+   * Delegates to date.toLocaleTimeString.
+   */
   return date.toLocaleTimeString('zh-CN', {
     hour12: false,
     hour: '2-digit',
@@ -532,9 +705,20 @@ function formatStatusTime(date = new Date()) {
  * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
  */
 function initializeTemplateTimes(root = getRoot()) {
+  /**
+   * Coordinate initialize template times.
+   * Delegates to Date.now, root.querySelectorAll, times.forEach.
+   */
   const timestamp = Date.now();
   const times = Array.from(root?.querySelectorAll('[data-status-live-time], [data-status-created-time]') || []);
   times.forEach((time, index) => {
+    /**
+     * Callback for times.forEach within initializeTemplateTimes.
+     * @param time Simulation time at the current sample.
+     * @param index Zero-based position in the current sequence.
+     * Updates member state: time.textContent, row.dataset.statusTimestamp.
+     * Delegates to formatStatusTime, time.closest.
+     */
     const rowTimestamp = timestamp - index;
     time.textContent = formatStatusTime(new Date(rowTimestamp));
     const row = time.closest('[data-log-entry]');
@@ -553,6 +737,11 @@ function initializeTemplateTimes(root = getRoot()) {
  * 分支条件：nextRow；满足时进入对应处理路径。
  */
 function insertStatusRowByTime(table, row, timestamp) {
+  /**
+   * Coordinate insert status row by time.
+   * Return case: undefined.
+   * Delegates to table.querySelectorAll, table.insertBefore, table.querySelector.
+   */
   const nextRow = Array.from(table.querySelectorAll('[data-log-entry]')).find((existingRow) => {
     const existingTimestamp = Number(existingRow.dataset.statusTimestamp || 0);
     return existingTimestamp <= timestamp;
@@ -577,6 +766,18 @@ function insertStatusRowByTime(table, row, timestamp) {
  * 成员写入：row.dataset.statusKey、cells[3].id；调用时需考虑这些状态变更。
  */
 export function beginLiveStatus(options = {}) {
+  /**
+   * Coordinate begin live status.
+   * Return case: an object with ok, reason.
+   * Return case: the result value.
+   * Return case: an object with previousRow; spread fields preserve the supplied base record.
+   * Early exit when !root || !table: an object with ok, reason.
+   * Early exit when !result.ok: the result value.
+   * Updates member state: row.dataset.statusKey, cells[].id.
+   * Delegates to getRoot, getTable, root.querySelector.
+   * Delegates to previousRow.removeAttribute, previousRow.querySelector, pushStatusEntry.
+   * Delegates to row.setAttribute, cells[].setAttribute.
+   */
   const root = getRoot();
   const table = getTable(root);
   if (!root || !table) {
@@ -623,6 +824,15 @@ export function beginLiveStatus(options = {}) {
  * 成员写入：messageElement.textContent、timeElement.textContent、row.dataset.statusKey；调用时需考虑这些状态变更。
  */
 export function updateLiveStatus(message, options = {}) {
+  /**
+   * Update live status.
+   * Return case: an object with ok, reason.
+   * Return case: an object with ok, row.
+   * Early exit when !row || !messageElement: an object with ok, reason.
+   * Updates member state: messageElement.textContent, timeElement.textContent, row.dataset.statusKey.
+   * Delegates to getRoot, root.querySelector, row.querySelector.
+   * Delegates to formatStatusTime.
+   */
   const root = getRoot();
   const row = root?.querySelector('[data-status-live-row]');
   const messageElement = row?.querySelector('#stxt');
@@ -650,6 +860,18 @@ export function updateLiveStatus(message, options = {}) {
  * 成员写入：row.className、row.dataset.logEntry、row.dataset.level、row.dataset.view、row.dataset.statusTimestamp、time.textContent、badgeCell.className、badgeCell.textContent、source.textContent、message.textContent；调用时需考虑这些状态变更。
  */
 export function pushStatusEntry(entry = {}) {
+  /**
+   * Coordinate push status entry.
+   * Return case: an object with ok, reason.
+   * Return case: an object with ok, row.
+   * Early exit when !root || !table: an object with ok, reason.
+   * Updates member state: row.className, row.dataset.logEntry, row.dataset.level.
+   * Updates member state: row.dataset.view, row.dataset.statusTimestamp, time.textContent.
+   * Updates member state: badgeCell.className, badgeCell.textContent, source.textContent.
+   * Delegates to getRoot, getTable, document.createElement.
+   * Delegates to Date.now, formatStatusTime, row.append.
+   * Delegates to insertStatusRowByTime, getRows, rows.slice.
+   */
   const root = getRoot();
   const table = getTable(root);
   if (!root || !table) {
@@ -700,6 +922,13 @@ export function pushStatusEntry(entry = {}) {
  * 分支条件：!Number.isFinite(number)；满足时进入对应处理路径。
  */
 function formatSimulationNumber(value, fractionDigits = 2) {
+  /**
+   * Format simulation number.
+   * Return case: "0".
+   * Return case: Number(number.toFixed(fractionDigits)).toString().
+   * Early exit when !Number.isFinite(number): "0".
+   * Delegates to number.toFixed.
+   */
   const number = Number(value);
   if (!Number.isFinite(number)) {
     return '0';
@@ -715,6 +944,12 @@ function formatSimulationNumber(value, fractionDigits = 2) {
  * 分支条件：unit === 'us' || unit === 'µs' || unit === 'μs'；满足时进入对应处理路径。
  */
 function normalizeSimulationTimeUnit(value) {
+  /**
+   * Normalize simulation time unit.
+   * Return case: "µs".
+   * Return case: the unit value or "s".
+   * Early exit when unit === 'us' || unit === 'µs' || unit === 'μs': "µs".
+   */
   const unit = String(value || 's').trim().toLowerCase();
   if (unit === 'us' || unit === 'µs' || unit === 'μs') {
     return 'µs';
@@ -730,6 +965,11 @@ function normalizeSimulationTimeUnit(value) {
  * 返回路径：formatSimulationNumber(Number(value) / scales[unit], fractionDigits)。
  */
 function formatSimulationTime(value, unit, fractionDigits) {
+  /**
+   * Format simulation time.
+   * Return case: the result of formatSimulationNumber.
+   * Delegates to formatSimulationNumber.
+   */
   const scales = { s: 1, ms: 1e-3, 'µs': 1e-6, ns: 1e-9, ps: 1e-12 };
   return formatSimulationNumber(Number(value) / scales[unit], fractionDigits);
 }
@@ -740,6 +980,11 @@ function formatSimulationTime(value, unit, fractionDigits) {
  * 返回字段：datasetName（dataset名称）、duration（持续时间）、elapsedSeconds（elapsedSeconds）、timeUnit（时间单位）、faults（故障集合）、sampleRate（采样速率）、status（状态）、stepIndex（步进索引）、stepSize（步进尺寸）。
  */
 function normalizeSimulationSummary(summary = {}) {
+  /**
+   * Normalize simulation summary.
+   * Return case: an object with datasetName, duration, elapsedSeconds, timeUnit, faults, sampleRate, status, stepIndex, stepSize.
+   * Delegates to normalizeSimulationTimeUnit, formatSimulationTime, toMetricNumber.
+   */
   const timeUnit = normalizeSimulationTimeUnit(summary.timeUnit ?? summary.durationUnit);
   const duration = formatSimulationTime(summary.duration, timeUnit, 2);
   const elapsedSeconds = formatSimulationTime(summary.elapsedSeconds ?? summary.time ?? 0, timeUnit, 2);
@@ -763,6 +1008,11 @@ function normalizeSimulationSummary(summary = {}) {
  * 返回字段：ok（ok）、performance（performance）、result（结果）、summary（summary）。
  */
 export function publishSimulationSummary(summary = {}) {
+  /**
+   * Coordinate publish simulation summary.
+   * Return case: an object with ok, performance, result, summary.
+   * Delegates to normalizeSimulationSummary, pushStatusEntry.
+   */
   const normalized = normalizeSimulationSummary(summary);
   const result = pushStatusEntry({
     level: normalized.status === 'completed' ? 'ok' : 'info',
@@ -795,6 +1045,13 @@ export function publishSimulationSummary(summary = {}) {
  * 后续分支条件：action.dataset.statusAction === 'export'；按函数中的先后顺序参与处理。
  */
 function handleStatusBarClick(event) {
+  /**
+   * Handle status bar click.
+   * Return case: undefined.
+   * Early exit when !action: undefined.
+   * Delegates to event.target.closest, selectStatusView, clearStatusLog.
+   * Delegates to cycleLevelFilter, exportStatusLog.
+   */
   const tab = event.target.closest?.('[data-status-tab]');
   if (tab) {
     selectStatusView(tab.dataset.statusTab || 'log');
@@ -821,6 +1078,15 @@ function handleStatusBarClick(event) {
  * 成员写入：root.dataset.activeView、root.dataset.filterLevel、root.dataset.logCleared、window.__GZ_STATUS_BAR__；调用时需考虑这些状态变更。
  */
 export function bindStatusBarInteractions() {
+  /**
+   * Bind status bar interactions.
+   * Return case: undefined.
+   * Early exit when !root || root === boundRoot: undefined.
+   * Updates member state: root.dataset.activeView, root.dataset.filterLevel, root.dataset.logCleared.
+   * Updates member state: window.__GZ_STATUS_BAR__.
+   * Delegates to getRoot, unbindStatusBarInteractions, boundRoot.addEventListener.
+   * Delegates to bindMetricFormattingObserver, initializeTemplateTimes, refreshRows.
+   */
   const root = getRoot();
   if (!root || root === boundRoot) {
     return;
@@ -858,6 +1124,10 @@ export function bindStatusBarInteractions() {
  * 分支条件：boundRoot && boundHandler；满足时进入对应处理路径。
  */
 export function unbindStatusBarInteractions() {
+  /**
+   * Coordinate unbind status bar interactions.
+   * Delegates to boundRoot.removeEventListener, boundMetricObserver.disconnect.
+   */
   if (boundRoot && boundHandler) {
     boundRoot.removeEventListener('click', boundHandler);
   }

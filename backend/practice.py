@@ -1,7 +1,12 @@
+# Python 模块：backend/practice.py。
+# 公开定义：normalize_practice_type、SequencePracticeSession、PracticeSession。
+# 依赖模块：copy、math、threading、time、datetime、dataclasses、itertools、backend.diagnostic_knowledge、backend.practice_action_protocol、backend.practice_action_rules、backend.practice_actions、backend.practice_observation、backend.practice_scoring、backend.practice_report、backend.schemas、backend.troubleshooting。
 import copy
+import math
 import threading
 import time
 from datetime import datetime, timezone
+from dataclasses import replace
 from itertools import combinations
 
 from backend.diagnostic_knowledge import (
@@ -20,6 +25,7 @@ from backend.practice_scoring import (
     evaluate_path_quality,
     evaluate_practice_submission_score,
     grade_for_score,
+    round_practice_total_score,
 )
 from backend.practice_report import build_practice_evaluation_report
 from backend.schemas import SimulationBackendError
@@ -29,30 +35,73 @@ from backend.troubleshooting import (
 )
 
 
-DEFAULT_MAX_LIFETIME_SECONDS = 3600.0
-DEFAULT_IDLE_TIMEOUT_SECONDS = 900.0
+# 模块配置 DEFAULT_MAX_LIFETIME_SECONDS：默认最大值LIFETIMESECONDS。
+# 初始化值：86400.0。
+DEFAULT_MAX_LIFETIME_SECONDS = 86400.0
+
+_TIME_UNIT_SECONDS = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "ns": 1e-9, "ps": 1e-12}
+
+def _normalize_time_unit(value):
+    unit = str(value or "s").strip().lower()
+    if unit in {"µs", "μs"}:
+        return "us"
+    return unit if unit in _TIME_UNIT_SECONDS else "s"
+
+# 模块配置 PRACTICE_TYPE_TROUBLESHOOTING：实训类型TROUBLESHOOTING。
+# 初始化值：'troubleshooting'。
 PRACTICE_TYPE_TROUBLESHOOTING = "troubleshooting"
+# 模块配置 PRACTICE_TYPE_INSPECTION_1：实训类型INSPECTION1。
+# 初始化值：'inspection1'。
 PRACTICE_TYPE_INSPECTION_1 = "inspection1"
+# 模块配置 PRACTICE_TYPE_INSPECTION_2：实训类型INSPECTION2。
+# 初始化值：'inspection2'。
 PRACTICE_TYPE_INSPECTION_2 = "inspection2"
+# 模块配置 PRACTICE_TYPE_INSPECTION_3：实训类型INSPECTION3。
+# 初始化值：'inspection3'。
 PRACTICE_TYPE_INSPECTION_3 = "inspection3"
+# 模块配置 PRACTICE_TYPE_INSPECTION_4：实训类型INSPECTION4。
+# 初始化值：'inspection4'。
 PRACTICE_TYPE_INSPECTION_4 = "inspection4"
+# 模块配置 PRACTICE_TYPE_POWER_ON_SELF_TEST_TRAINING：实训类型功率响应SELF测试TRAINING。
+# 初始化值：'powerOnSelfTestTraining'。
+PRACTICE_TYPE_POWER_ON_SELF_TEST_TRAINING = "powerOnSelfTestTraining"
+# 模块配置 PRACTICE_TYPE_POWER_ON_SELF_TEST_EXAM：实训类型功率响应SELF测试EXAM。
+# 初始化值：'powerOnSelfTestExam'。
+PRACTICE_TYPE_POWER_ON_SELF_TEST_EXAM = "powerOnSelfTestExam"
+# 模块配置 SUPPORTED_PRACTICE_TYPES：支持的实训类型集合。
+# 初始化值：{PRACTICE_TYPE_TROUBLESHOOTING, PRACTICE_TYPE_INSPECTION_1, PRACTICE_TYPE_INSPECTION_2, PRACTICE_TYPE_INSPECTION_3, PRACTICE_TYPE_INSPECTION_4, PRACTI。
 SUPPORTED_PRACTICE_TYPES = {
     PRACTICE_TYPE_TROUBLESHOOTING,
     PRACTICE_TYPE_INSPECTION_1,
     PRACTICE_TYPE_INSPECTION_2,
     PRACTICE_TYPE_INSPECTION_3,
     PRACTICE_TYPE_INSPECTION_4,
+    PRACTICE_TYPE_POWER_ON_SELF_TEST_TRAINING,
+    PRACTICE_TYPE_POWER_ON_SELF_TEST_EXAM,
 }
+# 模块配置 INTERNAL_OPTIMAL_ACTION_SEQUENCES：内部OPTIMAL动作SEQUENCES。
+# 初始化值：{PRACTICE_TYPE_INSPECTION_2: tuple(range(1, 18)), PRACTICE_TYPE_INSPECTION_4: tuple(range(1, 34)), PRACTICE_TYPE_POWER_ON_SELF_TEST_EXAM: tuple(range(。
 INTERNAL_OPTIMAL_ACTION_SEQUENCES = {
-    PRACTICE_TYPE_INSPECTION_2: (1, 2, 3, 4, 5),
-    PRACTICE_TYPE_INSPECTION_4: (1, 2, 3, 4, 5),
+    PRACTICE_TYPE_INSPECTION_2: tuple(range(1, 18)),
+    PRACTICE_TYPE_INSPECTION_4: tuple(range(1, 34)),
+    PRACTICE_TYPE_POWER_ON_SELF_TEST_EXAM: tuple(range(1, 13)),
 }
+# 模块配置 FIXED_SCORE_PRACTICE_TYPES：固定评分实训类型集合。
+# 初始化值：{PRACTICE_TYPE_INSPECTION_1, PRACTICE_TYPE_INSPECTION_3, PRACTICE_TYPE_POWER_ON_SELF_TEST_TRAINING}。
 FIXED_SCORE_PRACTICE_TYPES = {
     PRACTICE_TYPE_INSPECTION_1,
     PRACTICE_TYPE_INSPECTION_3,
+    PRACTICE_TYPE_POWER_ON_SELF_TEST_TRAINING,
 }
 
 
+# 复制（_clone）。
+# 参数 value：值。
+# 返回路径：{key: _clone(item) for key, item in value.items()}。
+# 返回路径：[_clone(item) for item in value]。
+# 返回路径：value。
+# 分支条件：isinstance(value, dict)；满足时执行对应分支。
+# 分支条件：isinstance(value, list)；满足时执行对应分支。
 def _clone(value):
     if isinstance(value, dict):
         return {key: _clone(item) for key, item in value.items()}
@@ -61,10 +110,76 @@ def _clone(value):
     return value
 
 
+# arr（_arr）。
+# 参数 value：值。
+# 返回路径：value if isinstance(value, list) else []。
 def _arr(value):
     return value if isinstance(value, list) else []
 
 
+# Use the same scalar, vector and I/Q envelope values as the task export.
+# 参数 value：值。
+# 返回路径：[_public_signal_value(item) for item in value]。
+# 返回字段：i（i）、q（q）、referenceFrequencyHz（reference频率Hz）。
+# 返回路径：None。
+# 分支条件：isinstance(value, list)；满足时执行对应分支。
+# 分支条件：isinstance(value, dict)；满足时执行对应分支。
+def _public_signal_value(value):
+    """Use the same scalar, vector and I/Q envelope values as the task export."""
+    if isinstance(value, list):
+        return [_public_signal_value(item) for item in value]
+    if isinstance(value, dict):
+        i = value.get("i", value.get("re"))
+        q = value.get("q", value.get("im"))
+        frequency = value.get("referenceFrequencyHz")
+        if all(isinstance(item, (int, float)) and not isinstance(item, bool) and math.isfinite(item)
+               for item in (i, q, frequency)):
+            return {"i": i, "q": q, "referenceFrequencyHz": frequency}
+        return None
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+        return value
+    return None
+
+
+# compact测量采样点集合（_compact_measurement_samples）。
+# 参数 samples：采样点集合。
+# 参数 value_key：值键；默认 'actual'。
+# 返回路径：samples。
+# 返回路径：compact。
+# 分支条件：len(samples) < 3；满足时执行对应分支。
+# 分支条件：samples[index][value_key] != samples[index - 1][value_key]；满足时执行对应分支。
+def _compact_measurement_samples(samples, value_key="actual"):
+    if len(samples) < 3:
+        return samples
+    compact = []
+
+    # 追加运行（append_run）。
+    # 参数 start：启动。
+    # 参数 end：结束。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：start == end；满足时执行对应分支。
+    def append_run(start, end):
+        if start == end:
+            compact.append({**samples[start], "constantRangeBoundary": "single"})
+        else:
+            compact.append({**samples[start], "constantRangeBoundary": "start"})
+            compact.append({**samples[end], "constantRangeBoundary": "end"})
+
+    run_start = 0
+    for index in range(1, len(samples)):
+        if samples[index][value_key] != samples[index - 1][value_key]:
+            append_run(run_start, index - 1)
+            run_start = index
+    append_run(run_start, len(samples) - 1)
+    return compact
+
+
+# 文本（_text）。
+# 参数 value：值。
+# 参数 fallback：回退值；默认 ''。
+# 返回路径：fallback。
+# 返回路径：result or fallback。
+# 分支条件：value is None；满足时执行对应分支。
 def _text(value, fallback=""):
     if value is None:
         return fallback
@@ -72,10 +187,18 @@ def _text(value, fallback=""):
     return result or fallback
 
 
+# 故障标识（_fault_id）。
+# 参数 row：行。
+# 返回路径：_text(row.get('faultId') or row.get('faultTypeId') or row.get('caseId') or row.get('id'))。
 def _fault_id(row):
     return _text(row.get("faultId") or row.get("faultTypeId") or row.get("caseId") or row.get("id"))
 
 
+# Return the canvas component or wire id on which a fault occurs.
+# 参数 row：行。
+# 返回路径：_text(row.get('targetEdgeId') or row.get('targetId'))。
+# 返回路径：_text(row.get('targetNodeId') or row.get('targetId'))。
+# 分支条件：target_kind in {'edge', 'wire', 'line', 'connection'} or _text(row.get('targetEdgeId'))；满足时执行对应分支。
 def _fault_target_id(row):
     """Return the canvas component or wire id on which a fault occurs."""
     target_kind = _text(row.get("targetKind")).lower()
@@ -84,6 +207,9 @@ def _fault_target_id(row):
     return _text(row.get("targetNodeId") or row.get("targetId"))
 
 
+# Return the public component ID declared by a compiled node.
+# 参数 node：节点。
+# 返回路径：_text(getattr(getattr(node, 'module', None), 'module_id', '') or getattr(node, 'component_id', ''))。
 def _component_module_id(node):
     """Return the public component ID declared by a compiled node."""
     return _text(
@@ -92,10 +218,17 @@ def _component_module_id(node):
     )
 
 
+# 点代码（_point_code）。
+# 参数 point：点。
+# 返回路径：_text(point.get('shortName') or point.get('pointCode') or point.get('pointId'))。
 def _point_code(point):
     return _text(point.get("shortName") or point.get("pointCode") or point.get("pointId"))
 
 
+# 矩阵cell（_matrix_cell）。
+# 参数 row：行。
+# 参数 point_code：点代码。
+# 返回路径：next((cell for cell in _arr(row.get('cells')) if _text(cell.get('pointCode')) == point_code or _text(cell.get('pointId')) == point_code), None)。
 def _matrix_cell(row, point_code):
     return next(
         (
@@ -107,6 +240,10 @@ def _matrix_cell(row, point_code):
     )
 
 
+# 点按代码（_point_by_code）。
+# 参数 d_matrix：d矩阵。
+# 参数 point_code：点代码。
+# 返回路径：next((point for point in _arr((d_matrix or {}).get('points')) if _point_code(point) == point_code), {})。
 def _point_by_code(d_matrix, point_code):
     return next(
         (
@@ -118,10 +255,22 @@ def _point_by_code(d_matrix, point_code):
     )
 
 
+# round评分（_round_score）。
+# 参数 value：值。
+# 返回路径：round(float(value), 3)。
 def _round_score(value):
     return round(float(value), 3)
 
 
+# lifecycleseconds（_lifecycle_seconds）。
+# 参数 config：配置。
+# 参数 field：字段。
+# 参数 default：默认。
+# 返回路径：default。
+# 返回路径：float(value)。
+# 分支条件：value is None；满足时执行对应分支。
+# 分支条件：isinstance(value, bool) or not isinstance(value, (int, float))；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _lifecycle_seconds(config, field, default):
     value = config.get(field)
     if value is None:
@@ -133,6 +282,15 @@ def _lifecycle_seconds(config, field, default):
     return float(value)
 
 
+# resource限制int（_resource_limit_int）。
+# 参数 config：配置。
+# 参数 field：字段。
+# 参数 default：默认。
+# 返回路径：default。
+# 返回路径：value。
+# 分支条件：value is None；满足时执行对应分支。
+# 分支条件：isinstance(value, bool) or not isinstance(value, int)；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _resource_limit_int(config, field, default):
     value = config.get(field)
     if value is None:
@@ -144,22 +302,40 @@ def _resource_limit_int(config, field, default):
     return value
 
 
+# 规范化实训类型（normalize_practice_type）。
+# 参数 value：值。
+# 返回路径：practice_type。
+# 分支条件：practice_type not in SUPPORTED_PRACTICE_TYPES；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def normalize_practice_type(value):
     practice_type = _text(value, PRACTICE_TYPE_TROUBLESHOOTING)
     if practice_type not in SUPPORTED_PRACTICE_TYPES:
         raise SimulationBackendError(
             "INVALID_SCHEMA",
             "practiceType",
-            "practiceType must be troubleshooting, inspection1, inspection2, inspection3, or inspection4",
+            "practiceType must be one of: " + ", ".join(sorted(SUPPORTED_PRACTICE_TYPES)),
         )
     return practice_type
 
 
+# Lightweight practice session for inspection and power-on self-test tasks.
+# 类接口：__init__, is_expired, close, lifecycle_summary, initial_response, status_response, record_action, submit。
 class SequencePracticeSession:
-    """Lightweight practice session for the four inspection task types."""
+    """Lightweight practice session for inspection and power-on self-test tasks."""
 
     is_sequence_practice = True
 
+    # 初始化（__init__）。
+    # 参数 practice_session_id：实训会话标识。
+    # 参数 practice_type：实训类型。
+    # 参数 lifecycle：lifecycle；默认 None。
+    # 参数 resource_limits：resource限制集合；默认 None。
+    # 参数 default_max_actions：默认最大值动作集合；默认 200。
+    # 参数 studentid：studentid；默认 ''。
+    # 参数 jobid：jobid；默认 ''。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：self.practice_type == PRACTICE_TYPE_TROUBLESHOOTING；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def __init__(
         self,
         practice_session_id,
@@ -170,51 +346,89 @@ class SequencePracticeSession:
         studentid="",
         jobid="",
     ):
+        # 实例状态 self.practice_session_id：实训会话标识。
+        # 初始化值：practice_session_id。
         self.practice_session_id = practice_session_id
+        # 实例状态 self.simulation_session_id：仿真会话标识。
+        # 初始化值：''。
         self.simulation_session_id = ""
+        # 实例状态 self.practice_type：实训类型。
+        # 初始化值：normalize_practice_type(practice_type)。
         self.practice_type = normalize_practice_type(practice_type)
         if self.practice_type == PRACTICE_TYPE_TROUBLESHOOTING:
             raise SimulationBackendError(
                 "INVALID_SCHEMA",
                 "practiceType",
-                "sequence practice requires inspection1, inspection2, inspection3, or inspection4",
+                "sequence practice requires an inspection or power-on self-test practiceType",
             )
+        # 实例状态 self.student_action_sequence：student动作序列。
+        # 初始化值：[]。
         self.student_action_sequence = []
+        # 实例状态 self.student_action_correctness：student动作correctness。
+        # 初始化值：[]。
+        self.student_action_correctness = []
+        # 实例状态 self.studentid：studentid。
+        # 初始化值：_text(studentid)。
         self.studentid = _text(studentid)
+        # 实例状态 self.jobid：jobid。
+        # 初始化值：_text(jobid)。
         self.jobid = _text(jobid)
+        # 实例状态 self.lock：锁定。
+        # 初始化值：threading.RLock()。
         self.lock = threading.RLock()
+        # 实例状态 self.started_at：已开始at。
+        # 初始化值：time.time()。
         self.started_at = time.time()
+        # 实例状态 self.created_at：createdat。
+        # 初始化值：self.started_at。
         self.created_at = self.started_at
+        # 实例状态 self.last_activity_at：末尾activityat。
+        # 初始化值：self.started_at。
         self.last_activity_at = self.started_at
+        # 实例状态 self.submitted_at：submittedat。
+        # 初始化值：None。
         self.submitted_at = None
+        # 实例状态 self.ended_at：已结束at。
+        # 初始化值：None。
         self.ended_at = None
+        # 实例状态 self.lifecycle_state：lifecycle状态。
+        # 初始化值：'active'。
         self.lifecycle_state = "active"
         lifecycle_config = lifecycle if isinstance(lifecycle, dict) else {}
+        # 实例状态 self.max_lifetime_seconds：最大值lifetimeseconds。
+        # 初始化值：_lifecycle_seconds(lifecycle_config, 'maxLifetimeSeconds', DEFAULT_MAX_LIFETIME_SECONDS)。
         self.max_lifetime_seconds = _lifecycle_seconds(
             lifecycle_config, "maxLifetimeSeconds", DEFAULT_MAX_LIFETIME_SECONDS
         )
-        self.idle_timeout_seconds = _lifecycle_seconds(
-            lifecycle_config, "idleTimeoutSeconds", DEFAULT_IDLE_TIMEOUT_SECONDS
-        )
         resource_config = resource_limits if isinstance(resource_limits, dict) else {}
+        # 实例状态 self.max_actions：最大值动作集合。
+        # 初始化值：_resource_limit_int(resource_config, 'maxActions', default_max_actions)。
         self.max_actions = _resource_limit_int(resource_config, "maxActions", default_max_actions)
 
+    # 判断expired（is_expired）。
+    # 参数 now：now；默认 None。
+    # 返回路径：False。
+    # 返回路径：checked_at - self.created_at >= self.max_lifetime_seconds。
+    # 分支条件：self.lifecycle_state != 'active'；满足时执行对应分支。
     def is_expired(self, now=None):
         if self.lifecycle_state != "active":
             return False
         checked_at = time.time() if now is None else float(now)
-        if self.max_lifetime_seconds is not None and checked_at - self.created_at >= self.max_lifetime_seconds:
-            return True
-        if self.idle_timeout_seconds is not None and checked_at - self.last_activity_at >= self.idle_timeout_seconds:
-            return True
-        return False
+        return checked_at - self.created_at >= self.max_lifetime_seconds
 
+    # 关闭（close）。
+    # 参数 state：状态。
+    # 参数 now：now；默认 None。
+    # 返回路径：self.lifecycle_summary(now=self.ended_at)。
     def close(self, state, now=None):
         self.lifecycle_state = state
         self.ended_at = time.time() if now is None else float(now)
         self.last_activity_at = self.ended_at
         return self.lifecycle_summary(now=self.ended_at)
 
+    # lifecyclesummary（lifecycle_summary）。
+    # 参数 now：now；默认 None。
+    # 返回字段：state（状态）、actionCount（动作数量）、maxActions（最大值动作集合）、durationSeconds（持续时间Seconds）。
     def lifecycle_summary(self, now=None):
         checked_at = time.time() if now is None else float(now)
         duration_until = self.ended_at if self.ended_at is not None else checked_at
@@ -225,6 +439,8 @@ class SequencePracticeSession:
             "durationSeconds": max(0.0, duration_until - self.created_at),
         }
 
+    # 初始响应（initial_response）。
+    # 返回字段：status（状态）、sessionId（会话标识）、practiceSessionId（实训会话标识）、practiceType（实训类型）。
     def initial_response(self):
         return {
             "status": "success",
@@ -233,6 +449,8 @@ class SequencePracticeSession:
             "practiceType": self.practice_type,
         }
 
+    # 状态响应（status_response）。
+    # 返回字段：status（状态）、practiceSessionId（实训会话标识）、practiceType（实训类型）、lifecycle（lifecycle）。
     def status_response(self):
         return {
             "status": "success",
@@ -241,6 +459,13 @@ class SequencePracticeSession:
             "lifecycle": self.lifecycle_summary(),
         }
 
+    # 记录动作（record_action）。
+    # 参数 action：动作。
+    # 参数 steps：步数；默认 1。
+    # 返回字段：status（状态）。
+    # 分支条件：self.practice_type in FIXED_SCORE_PRACTICE_TYPES；满足时执行对应分支。
+    # 分支条件：not isinstance(action, dict)；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def record_action(self, action, steps=1):
         if self.practice_type in FIXED_SCORE_PRACTICE_TYPES:
             raise SimulationBackendError(
@@ -257,6 +482,13 @@ class SequencePracticeSession:
                 "actionNumber",
                 "actionNumber must be a positive integer",
             )
+        is_correct = action.get("isCorrect")
+        if self.practice_type == PRACTICE_TYPE_POWER_ON_SELF_TEST_EXAM and not isinstance(is_correct, bool):
+            raise SimulationBackendError(
+                "INVALID_SCHEMA",
+                "isCorrect",
+                "isCorrect must be a boolean for powerOnSelfTestExam",
+            )
         if len(self.student_action_sequence) >= self.max_actions:
             raise SimulationBackendError(
                 "SIMULATION_LIMIT_EXCEEDED",
@@ -264,9 +496,18 @@ class SequencePracticeSession:
                 "practice action count is outside the allowed range",
             )
         self.student_action_sequence.append(action_number)
+        if self.practice_type == PRACTICE_TYPE_POWER_ON_SELF_TEST_EXAM:
+            self.student_action_correctness.append(is_correct)
         self.last_activity_at = time.time()
         return {"status": "success"}
 
+    # submit（submit）。
+    # 参数 payload：载荷。
+    # 返回字段：studentId（student标识）、jobId（job标识）、totalScore（total评分）。
+    # 返回字段：studentId（student标识）、jobId（job标识）、totalScore（total评分）。
+    # 分支条件：not isinstance(payload, dict)；满足时执行对应分支。
+    # 分支条件：self.practice_type in FIXED_SCORE_PRACTICE_TYPES；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def submit(self, payload):
         if not isinstance(payload, dict):
             raise SimulationBackendError("INVALID_SCHEMA", "submission", "submission must be an object")
@@ -280,16 +521,32 @@ class SequencePracticeSession:
             raise SimulationBackendError(
                 "INVALID_SCHEMA",
                 "actionNumber",
-                f"inspection practice requires exactly {len(expected)} actions before submission",
+                f"{self.practice_type} requires exactly {len(expected)} actions before submission",
             )
-        mismatch_count = sum(1 for expected_number, actual_number in zip(expected, actual) if expected_number != actual_number)
-        deduction_per_step = 100.0 / len(expected)
-        total_score = _round_score(max(0.0, 100.0 - (mismatch_count * deduction_per_step)))
+        if self.practice_type == PRACTICE_TYPE_POWER_ON_SELF_TEST_EXAM:
+            # Order is a prerequisite: correctness earns the remaining half only
+            # when this action matches the expected step at its submitted position.
+            earned_half_steps = sum(
+                1 + int(is_correct)
+                for expected_number, actual_number, is_correct in zip(
+                    expected, actual, self.student_action_correctness
+                )
+                if expected_number == actual_number
+            )
+            total_score = round_practice_total_score(100 * earned_half_steps / (2 * len(expected)))
+        else:
+            correct_count = sum(expected_number == actual_number for expected_number, actual_number in zip(expected, actual))
+            total_score = round_practice_total_score(100 * correct_count / len(expected))
         self.submitted_at = time.time()
         self.close("submitted", now=self.submitted_at)
         return {"studentId": self.studentid, "jobId": self.jobid, "totalScore": total_score}
 
 
+# 规范化连接绑定集合（_normalize_connection_bindings）。
+# 参数 bindings：绑定集合。
+# 返回路径：[binding for binding in grouped.values() if binding['backingEdgeIds']]。
+# 分支条件：not isinstance(binding, dict)；满足时执行对应分支。
+# 分支条件：not all(endpoints)；满足时执行对应分支。
 def _normalize_connection_bindings(bindings):
     grouped = {}
     for binding in _arr(bindings):
@@ -317,7 +574,34 @@ def _normalize_connection_bindings(bindings):
     return [binding for binding in grouped.values() if binding["backingEdgeIds"]]
 
 
+# 实训会话（PracticeSession）。
+# 类接口：__init__, is_expired, close, lifecycle_summary, status_response, _build_troubleshooting_state, _measurement_source_for_point, _record_measurement_source_nodes, _measurement_endpoint_pairs_by_direction, _measurement_endpoint_pairs_for_point, _measurement_element_names_for_point, _resolve_measurement_point_action。
 class PracticeSession:
+    # 初始化（__init__）。
+    # 参数 practice_session_id：实训会话标识。
+    # 参数 simulation_session_id：仿真会话标识。
+    # 参数 simulation_session：仿真会话。
+    # 参数 d_matrix：d矩阵。
+    # 参数 target_fault_id：目标故障标识。
+    # 参数 target_fault_ids：目标故障标识集合；默认 None。
+    # 参数 initial_point_states：初始点状态集合；默认 None。
+    # 参数 initial_recommended_path：初始recommended路径；默认 None。
+    # 参数 scoring_rules：评分rules；默认 None。
+    # 参数 lifecycle：lifecycle；默认 None。
+    # 参数 action_rules：动作rules；默认 None。
+    # 参数 resource_limits：resource限制集合；默认 None。
+    # 参数 display_console_controls：显示控制台controls；默认 None。
+    # 参数 connection_bindings：连接绑定集合；默认 None。
+    # 参数 diagnostic_conditions：诊断conditions；默认 None。
+    # 参数 model_graph：模型图；默认 None。
+    # 参数 default_max_actions：默认最大值动作集合；默认 200。
+    # 参数 studentid：studentid；默认 ''。
+    # 参数 jobid：jobid；默认 ''。
+    # 参数 display_console_devices：显示控制台devices；默认 None。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：normalized_fault_id and normalized_fault_id not in normalized_target_fault_ids；满足时执行对应分支。
+    # 分支条件：missing_target_fault_ids；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def __init__(
         self,
         practice_session_id,
@@ -339,23 +623,59 @@ class PracticeSession:
         default_max_actions=200,
         studentid="",
         jobid="",
+        display_console_devices=None,
     ):
+        # 实例状态 self.practice_session_id：实训会话标识。
+        # 初始化值：practice_session_id。
         self.practice_session_id = practice_session_id
+        # 实例状态 self.simulation_session_id：仿真会话标识。
+        # 初始化值：simulation_session_id。
         self.simulation_session_id = simulation_session_id
+        # 实例状态 self.simulation_session：仿真会话。
+        # 初始化值：simulation_session。
         self.simulation_session = simulation_session
+        # 实例状态 self.model_graph：模型图。
+        # 初始化值：_clone(model_graph) if isinstance(model_graph, dict) else {}。
         self.model_graph = _clone(model_graph) if isinstance(model_graph, dict) else {}
+        time_config = self.model_graph.get("simulationConfig") or {}
+        self.time_unit = _normalize_time_unit(time_config.get("timeUnit", time_config.get("durationUnit")))
+        # 实例状态 self.connection_bindings：连接绑定集合。
+        # 初始化值：_normalize_connection_bindings(connection_bindings)。
         self.connection_bindings = _normalize_connection_bindings(connection_bindings)
+        # 实例状态 self.display_console_devices：显示控制台devices。
+        # 初始化值：[device for device in _arr(self.model_graph.get('displayConsoleDevices')) or _arr(display_console_devices) if isinstance(device, dict) and device.get(。
+        self.display_console_devices = [
+            device for device in (
+                _arr(self.model_graph.get("displayConsoleDevices")) or _arr(display_console_devices)
+            )
+            if isinstance(device, dict) and device.get("type") == "display_console"
+            and isinstance(device.get("id"), str) and device["id"]
+        ]
+        # 实例状态 self.studentid：studentid。
+        # 初始化值：_text(studentid)。
         self.studentid = _text(studentid)
+        # 实例状态 self.jobid：jobid。
+        # 初始化值：_text(jobid)。
         self.jobid = _text(jobid)
         # Practice actions and direct simulation steps touch the same runtime.
         # Sharing one lock prevents the two endpoints from mutating it at once.
+        # 实例状态 self.lock：锁定。
+        # 初始化值：simulation_session.lock。
         self.lock = simulation_session.lock
+        # 实例状态 self.action_runtime：动作运行态。
+        # 初始化值：PracticeActionRuntime(simulation_session, display_console_controls=display_console_controls)。
         self.action_runtime = PracticeActionRuntime(
             simulation_session,
             display_console_controls=display_console_controls,
         )
+        # 实例状态 self.display_console_controls：显示控制台controls。
+        # 初始化值：_clone(_arr(display_console_controls))。
         self.display_console_controls = _clone(_arr(display_console_controls))
+        # 实例状态 self.diagnostic_conditions：诊断conditions。
+        # 初始化值：self._normalize_diagnostic_conditions(diagnostic_conditions, d_matrix)。
         self.diagnostic_conditions = self._normalize_diagnostic_conditions(diagnostic_conditions, d_matrix)
+        # 实例状态 self.rule_engine：ruleengine。
+        # 初始化值：PracticeActionRuleEngine(simulation_session, rules=action_rules)。
         self.rule_engine = PracticeActionRuleEngine(simulation_session, rules=action_rules)
         normalized_target_fault_ids = []
         for fault_id in _arr(target_fault_ids) or [target_fault_id]:
@@ -365,7 +685,10 @@ class PracticeSession:
         primary_target_fault_id = _text(target_fault_id) or (
             normalized_target_fault_ids[0] if normalized_target_fault_ids else ""
         )
+        # 实例状态 self.troubleshooting：troubleshooting。
+        # 初始化值：TroubleshootingSession(d_matrix, primary_target_fault_id)。
         self.troubleshooting = TroubleshootingSession(d_matrix, primary_target_fault_id)
+        self._record_measurement_source_nodes()
         matrix_fault_ids = {
             _fault_id(row)
             for row in _arr(self.troubleshooting.d_matrix.get("rows"))
@@ -380,13 +703,23 @@ class PracticeSession:
                 "targetFaultIds",
                 f"targetFaultIds contains faults that are not present in dMatrix.rows: {', '.join(missing_target_fault_ids)}",
             )
+        # 实例状态 self.target_fault_ids：目标故障标识集合。
+        # 初始化值：normalized_target_fault_ids or [primary_target_fault_id]。
         self.target_fault_ids = normalized_target_fault_ids or [primary_target_fault_id]
+        # 实例状态 self.max_candidate_fault_count：最大值candidate故障数量。
+        # 初始化值：len(matrix_fault_ids)。
         self.max_candidate_fault_count = len(matrix_fault_ids)
+        # 实例状态 self.diagnostic_knowledge_graph：诊断知识图。
+        # 初始化值：build_diagnostic_knowledge_graph(self.troubleshooting.d_matrix, model_graph=model_graph)。
         self.diagnostic_knowledge_graph = build_diagnostic_knowledge_graph(
             self.troubleshooting.d_matrix,
             model_graph=model_graph,
         )
+        # 实例状态 self._knowledge_graph_measurement_points：知识图测量点集合。
+        # 初始化值：{}。
         self._knowledge_graph_measurement_points = {}
+        # 实例状态 self._knowledge_graph_detectability：知识图可检测性。
+        # 初始化值：{}。
         self._knowledge_graph_detectability = {}
         self._index_diagnostic_knowledge_graph()
         # Keep the original matrix for final-fault validation and retain a
@@ -394,74 +727,133 @@ class PracticeSession:
         # Each virtual measurement consumes one point column. Single-fault
         # sessions retain the legacy row filtering, while multi-fault sessions
         # evaluate the saved evidence against fault-row combinations.
+        # 实例状态 self.active_d_matrix：激活状态d矩阵。
+        # 初始化值：_clone(self.troubleshooting.d_matrix)。
         self.active_d_matrix = _clone(self.troubleshooting.d_matrix)
+        # 实例状态 self.initial_point_states：初始点状态集合。
+        # 初始化值：_clone(initial_point_states) if isinstance(initial_point_states, list) else self._initial_point_states_from_d_matrix()。
         self.initial_point_states = (
             _clone(initial_point_states)
             if isinstance(initial_point_states, list)
             else self._initial_point_states_from_d_matrix()
         )
+        # 实例状态 self.target_fault_id：目标故障标识。
+        # 初始化值：primary_target_fault_id。
         self.target_fault_id = primary_target_fault_id
+        # 实例状态 self.scoring_rules：评分rules。
+        # 初始化值：scoring_rules if isinstance(scoring_rules, dict) else {}。
         self.scoring_rules = scoring_rules if isinstance(scoring_rules, dict) else {}
+        # 实例状态 self.started_at：已开始at。
+        # 初始化值：time.time()。
         self.started_at = time.time()
+        # 实例状态 self.submitted_at：submittedat。
+        # 初始化值：None。
         self.submitted_at = None
+        # 实例状态 self.student_actions：student动作集合。
+        # 初始化值：[]。
         self.student_actions = []
+        # 实例状态 self.simulation_action_history：仿真动作历史。
+        # 初始化值：[]。
         self.simulation_action_history = []
+        # 实例状态 self.recommended_path_history：recommended路径历史。
+        # 初始化值：[]。
         self.recommended_path_history = []
+        # 实例状态 self.actual_troubleshooting_steps：实际troubleshooting步数。
+        # 初始化值：[]。
         self.actual_troubleshooting_steps = []
+        # 实例状态 self.dynamic_reference_history：dynamicreference历史。
+        # 初始化值：[]。
         self.dynamic_reference_history = []
+        # 实例状态 self.physical_measurement_snapshots：物理测量snapshots。
+        # 初始化值：[]。
         self.physical_measurement_snapshots = []
+        # 实例状态 self.virtual_measurements：virtualmeasurements。
+        # 初始化值：[]。
         self.virtual_measurements = []
+        # 实例状态 self.repair_attempts：repairattempts。
+        # 初始化值：[]。
         self.repair_attempts = []
+        # 实例状态 self.operation_results：操作结果集合。
+        # 初始化值：{}。
         self.operation_results = {}
+        # 实例状态 self.latest_physical_measurement_snapshot：latest物理测量快照。
+        # 初始化值：None。
         self.latest_physical_measurement_snapshot = None
+        # 实例状态 self.latest_simulation_result：latest仿真结果。
+        # 初始化值：None。
         self.latest_simulation_result = None
+        # 实例状态 self.initial_physical_measurement_snapshot：初始物理测量快照。
+        # 初始化值：None。
         self.initial_physical_measurement_snapshot = None
         generated_initial_path = self._build_initial_recommended_path(self.troubleshooting.initial_response()["currentPath"])
+        # 实例状态 self.initial_best_path：初始best路径。
+        # 初始化值：_clone(initial_recommended_path) if isinstance(initial_recommended_path, dict) else generated_initial_path。
         self.initial_best_path = (
             _clone(initial_recommended_path)
             if isinstance(initial_recommended_path, dict)
             else generated_initial_path
         )
+        # 实例状态 self.initial_best_path：初始best路径。
+        # 初始化值：self._ensure_path_step_texts(self.initial_best_path)。
         self.initial_best_path = self._ensure_path_step_texts(self.initial_best_path)
         # `keySteps` is part of the authored initial path.  Derive scoring
         # nodes from it instead of accepting a second, duplicative keyNodes
         # payload from the client.  Older paths without usable keySteps retain
         # the automatic fault-tree fallback.
+        # 实例状态 self.fault_tree_key_nodes：故障tree键节点集合。
+        # 初始化值：(self._build_key_nodes_from_initial_path(self.initial_best_path) if isinstance(initial_recommended_path, dict) else []) or self._build_fault_tree_key_。
         self.fault_tree_key_nodes = (
             self._build_key_nodes_from_initial_path(self.initial_best_path)
             if isinstance(initial_recommended_path, dict)
             else []
         ) or self._build_fault_tree_key_nodes()
         lifecycle_config = lifecycle if isinstance(lifecycle, dict) else {}
+        # 实例状态 self.max_lifetime_seconds：最大值lifetimeseconds。
+        # 初始化值：_lifecycle_seconds(lifecycle_config, 'maxLifetimeSeconds', DEFAULT_MAX_LIFETIME_SECONDS)。
         self.max_lifetime_seconds = _lifecycle_seconds(
             lifecycle_config, "maxLifetimeSeconds", DEFAULT_MAX_LIFETIME_SECONDS
         )
-        self.idle_timeout_seconds = _lifecycle_seconds(
-            lifecycle_config, "idleTimeoutSeconds", DEFAULT_IDLE_TIMEOUT_SECONDS
-        )
+        # 实例状态 self.lifecycle_state：lifecycle状态。
+        # 初始化值：'active'。
         self.lifecycle_state = "active"
+        # 实例状态 self.created_at：createdat。
+        # 初始化值：self.started_at。
         self.created_at = self.started_at
+        # 实例状态 self.last_activity_at：末尾activityat。
+        # 初始化值：self.started_at。
         self.last_activity_at = self.started_at
+        # 实例状态 self.ended_at：已结束at。
+        # 初始化值：None。
         self.ended_at = None
         resource_config = resource_limits if isinstance(resource_limits, dict) else {}
+        # 实例状态 self.max_actions：最大值动作集合。
+        # 初始化值：_resource_limit_int(resource_config, 'maxActions', default_max_actions)。
         self.max_actions = _resource_limit_int(resource_config, "maxActions", default_max_actions)
 
+    # 判断expired（is_expired）。
+    # 参数 now：now；默认 None。
+    # 返回路径：False。
+    # 返回路径：checked_at - self.created_at >= self.max_lifetime_seconds。
+    # 分支条件：self.lifecycle_state != 'active'；满足时执行对应分支。
     def is_expired(self, now=None):
         if self.lifecycle_state != "active":
             return False
         checked_at = time.time() if now is None else now
-        if self.max_lifetime_seconds is not None and checked_at - self.created_at >= self.max_lifetime_seconds:
-            return True
-        if self.idle_timeout_seconds is not None and checked_at - self.last_activity_at >= self.idle_timeout_seconds:
-            return True
-        return False
+        return checked_at - self.created_at >= self.max_lifetime_seconds
 
+    # 关闭（close）。
+    # 参数 state：状态。
+    # 参数 now：now；默认 None。
+    # 返回路径：self.lifecycle_summary(now=self.ended_at)。
     def close(self, state, now=None):
         self.lifecycle_state = state
         self.ended_at = time.time() if now is None else now
         self.last_activity_at = self.ended_at
         return self.lifecycle_summary(now=self.ended_at)
 
+    # lifecyclesummary（lifecycle_summary）。
+    # 参数 now：now；默认 None。
+    # 返回字段：state（状态）、createdAt（createdAt）、lastActivityAt（末尾ActivityAt）、submittedAt（submittedAt）、endedAt（已结束At）、durationSeconds（持续时间Seconds）、idleSeconds（空闲Seconds）、actionCount（动作数量）、maxLifetimeSeconds（最大值LifetimeSeconds）、idleTimeoutSeconds（空闲TimeoutSeconds）、maxActions（最大值动作集合）。
     def lifecycle_summary(self, now=None):
         checked_at = time.time() if now is None else now
         ended_at = self.ended_at
@@ -476,10 +868,12 @@ class PracticeSession:
             "idleSeconds": max(0.0, checked_at - self.last_activity_at),
             "actionCount": len(self.student_actions),
             "maxLifetimeSeconds": self.max_lifetime_seconds,
-            "idleTimeoutSeconds": self.idle_timeout_seconds,
+            "idleTimeoutSeconds": None,
             "maxActions": self.max_actions,
         }
 
+    # 状态响应（status_response）。
+    # 返回字段：status（状态）、sessionId（会话标识）、practiceSessionId（实训会话标识）、simulationSessionId（仿真会话标识）、targetFaultId（目标故障标识）、lifecycle（lifecycle）、troubleshootingState（troubleshooting状态）。
     def status_response(self):
         return {
             "status": "success",
@@ -491,6 +885,8 @@ class PracticeSession:
             "troubleshootingState": self._build_troubleshooting_state(),
         }
 
+    # 构建troubleshooting状态（_build_troubleshooting_state）。
+    # 返回字段：virtualMeasurements（virtualMeasurements）、repairAttempts（repairAttempts）、faultCandidates（故障Candidates）、faultCandidateCombinations（故障CandidateCombinations）、continuousPath（连续路径）、nextContinuousAction（下一连续动作）、diagnosticContext（诊断上下文）、status（状态）。
     def _build_troubleshooting_state(self):
         candidate_combinations = self._candidate_fault_id_combinations_from_current_evidence()
         dynamic_reference = self._build_dynamic_reference()
@@ -507,11 +903,40 @@ class PracticeSession:
             "status": "resolved" if not _arr((self.latest_physical_measurement_snapshot or {}).get("abnormalPointCodes")) else "inProgress",
         }
 
+    # 测量源面向点（_measurement_source_for_point）。
+    # 参数 point：点。
+    # 返回路径：(source_node_id, source_device_id, source_port, channel, edge)。
+    # 分支条件：edge is None；满足时执行对应分支。
+    # 分支条件：all(endpoints)；满足时执行对应分支。
     def _measurement_source_for_point(self, point):
         graph = self.simulation_session.graph
         edge_id = _text(point.get("edgeId") or point.get("edgeID") or point.get("targetEdgeId") or point.get("targetId"))
         channel = _text(point.get("channel"), edge_id)
         edge = next((item for item in graph.edges if item.id == edge_id), None)
+
+        if edge is None:
+            endpoints = (
+                _text(point.get("sourceDeviceId")),
+                _text(point.get("sourcePort")),
+                _text(point.get("targetDeviceId")),
+                _text(point.get("targetPort")),
+            )
+            if all(endpoints):
+                public_binding = next(
+                    (
+                        item for item in self.connection_bindings
+                        if tuple(item[key] for key in (
+                            "sourceDeviceId", "sourcePort", "targetDeviceId", "targetPort"
+                        )) == endpoints
+                    ),
+                    None,
+                )
+                if public_binding is not None:
+                    edges_by_id = {item.id: item for item in graph.edges}
+                    edge = next(
+                        (edges_by_id[edge_id] for edge_id in public_binding["backingEdgeIds"] if edge_id in edges_by_id),
+                        None,
+                    )
 
         if edge is None and channel:
             binding = next((item for item in graph.measurements if item.id == channel), None)
@@ -539,6 +964,15 @@ class PracticeSession:
             "",
         )
         if not source_node_id:
+            for candidate in source_candidates:
+                matches = [
+                    node_id for node_id, node in graph.nodes.items()
+                    if candidate and _component_module_id(node) == candidate
+                ]
+                if len(matches) == 1:
+                    source_node_id = matches[0]
+                    break
+        if not source_node_id:
             source_node_id = _text(edge.source_node_id) if edge is not None else ""
         if not source_node_id:
             source_node_id = next((candidate for candidate in source_candidates if candidate), "")
@@ -552,6 +986,37 @@ class PracticeSession:
                 source_port = "output" if edge.source_port_index == 0 else f"output-{edge.source_port_index + 1}"
         return source_node_id, source_device_id, source_port, channel, edge
 
+    # Record the sources used by the public measurement and console results.
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：source_node_id in graph.nodes；满足时执行对应分支。
+    # 分支条件：isinstance(channels, dict)；满足时执行对应分支。
+    def _record_measurement_source_nodes(self):
+        """Record the sources used by the public measurement and console results."""
+        graph = self.simulation_session.graph
+        source_ids = set()
+        for point in _arr((self.troubleshooting.d_matrix or {}).get("points")):
+            source_node_id, *_ = self._measurement_source_for_point(point)
+            if source_node_id in graph.nodes:
+                source_ids.add(source_node_id)
+        for device in self.display_console_devices:
+            channels = device.get("channels")
+            if isinstance(channels, dict):
+                source_ids.update(
+                    _text(channel.get("sourceDeviceId"))
+                    for channel in channels.values() if isinstance(channel, dict)
+                )
+        source_ids.intersection_update(graph.nodes)
+        if not source_ids.issubset(graph.recorded_node_ids):
+            self.simulation_session.graph = replace(
+                graph,
+                reported_node_ids=graph.reported_node_ids | source_ids,
+            )
+
+    # 测量端点pairs按方向（_measurement_endpoint_pairs_by_direction）。
+    # 参数 point：点。
+    # 返回字段：source（源）、target（目标）。
+    # 分支条件：separator and channel_component and channel_port；满足时执行对应分支。
+    # 分支条件：edge is not None；满足时执行对应分支。
     def _measurement_endpoint_pairs_by_direction(self, point):
         source_node_id, source_device_id, source_port, channel, edge = self._measurement_source_for_point(point)
         graph = self.simulation_session.graph
@@ -588,13 +1053,26 @@ class PracticeSession:
             "target": {(component_id, port_id) for component_id, port_id in target_pairs if component_id and port_id},
         }
 
+    # 测量端点pairs面向点（_measurement_endpoint_pairs_for_point）。
+    # 参数 point：点。
+    # 返回路径：directional_pairs['source'] | directional_pairs['target']。
     def _measurement_endpoint_pairs_for_point(self, point):
         directional_pairs = self._measurement_endpoint_pairs_by_direction(point)
         return directional_pairs["source"] | directional_pairs["target"]
 
+    # 测量元素名称集合面向点（_measurement_element_names_for_point）。
+    # 参数 point：点。
+    # 参数 requested_pair：requestedpair。
+    # 返回路径：names。
+    # 分支条件：uses_source；满足时执行对应分支。
+    # 分支条件：uses_target；满足时执行对应分支。
     def _measurement_element_names_for_point(self, point, requested_pair):
         names = []
 
+        # 添加（add）。
+        # 参数 value：值。
+        # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+        # 分支条件：name and name not in names；满足时执行对应分支。
         def add(value):
             name = _text(value)
             if name and name not in names:
@@ -615,6 +1093,11 @@ class PracticeSession:
         if isinstance(vector_index, bool) or not isinstance(vector_index, int) or vector_index < 0:
             vector_index = 0
 
+        # 添加端口名称集合（add_port_names）。
+        # 参数 port：端口。
+        # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+        # 分支条件：not isinstance(port, dict)；满足时执行对应分支。
+        # 分支条件：isinstance(element_names, list)；满足时执行对应分支。
         def add_port_names(port):
             if not isinstance(port, dict):
                 return
@@ -645,6 +1128,12 @@ class PracticeSession:
                 add_port_names(target_ports[edge.target_port_index])
         return names
 
+    # 解析测量点动作（_resolve_measurement_point_action）。
+    # 参数 action_record：动作记录。
+    # 返回路径：resolved。
+    # 分支条件：not candidates；满足时执行对应分支。
+    # 分支条件：len(candidates) > 1；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def _resolve_measurement_point_action(self, action_record):
         requested_element_name = _text(action_record.get("elementName"))
 
@@ -695,6 +1184,11 @@ class PracticeSession:
         }
         return resolved
 
+    # 仿真结果设备标识（_simulation_result_device_id）。
+    # 参数 node_id：节点标识。
+    # 返回路径：node_id。
+    # 返回路径：module_id if module_count == 1 else node_id。
+    # 分支条件：not module_id；满足时执行对应分支。
     def _simulation_result_device_id(self, node_id):
         graph = self.simulation_session.graph
         node = graph.nodes.get(node_id)
@@ -708,18 +1202,48 @@ class PracticeSession:
         )
         return module_id if module_count == 1 else node_id
 
-    def _measurement_actual_value(self, simulation_result, sample_index, channel, source_device_id, source_port, edge):
+    # 测量实际值（_measurement_actual_value）。
+    # 参数 simulation_result：仿真结果。
+    # 参数 sample_index：采样索引。
+    # 参数 channel：通道。
+    # 参数 source_node_id：源节点标识。
+    # 参数 source_device_id：源设备标识。
+    # 参数 source_port：源端口。
+    # 参数 edge：连线。
+    # 参数 point：点。
+    # 返回路径：value。
+    # 返回路径：None。
+    # 返回路径：next((value for raw in outputs.values() if (value := selected_value(raw)) is not None), None)。
+    # 分支条件：isinstance(curve_values, list) and sample_index < len(curve_values)；满足时执行对应分支。
+    # 分支条件：value is not None；满足时执行对应分支。
+    def _measurement_actual_value(self, simulation_result, sample_index, channel, source_node_id, source_device_id, source_port, edge, point):
+        # 所选值（selected_value）。
+        # 参数 raw：原始。
+        # 返回路径：value[max(0, min(index, len(value) - 1))] if value else None。
+        # 返回路径：value。
+        # 分支条件：isinstance(value, list)；满足时执行对应分支。
+        def selected_value(raw):
+            value = _public_signal_value(raw)
+            if isinstance(value, list):
+                try:
+                    index = int(point.get("vectorIndex", 0))
+                except (TypeError, ValueError):
+                    index = 0
+                return value[max(0, min(index, len(value) - 1))] if value else None
+            return value
+
         channels = ((simulation_result or {}).get("curves") or {}).get("channels") or {}
         curve_values = channels.get(f"{channel}.actual")
         if isinstance(curve_values, list) and sample_index < len(curve_values):
-            value = curve_values[sample_index]
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
+            value = selected_value(curve_values[sample_index])
+            if value is not None:
                 return value
 
         steps = ((simulation_result or {}).get("componentOutputs") or {}).get("steps") or []
-        if sample_index >= len(steps) or not source_device_id:
+        if sample_index >= len(steps) or not (source_node_id or source_device_id):
             return None
-        outputs = ((steps[sample_index].get("actual") or {}).get(source_device_id) or {})
+        actual_outputs = steps[sample_index].get("actual") or {}
+        outputs = actual_outputs.get(source_node_id) or actual_outputs.get(source_device_id) or {}
         keys = [source_port]
         if edge is not None:
             source_node = self.simulation_session.graph.nodes.get(edge.source_node_id)
@@ -730,14 +1254,106 @@ class PracticeSession:
                 f"output-{edge.source_port_index}",
             ])
         for key in keys:
-            value = outputs.get(key)
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
+            value = selected_value(outputs.get(key))
+            if value is not None:
                 return value
         return next(
-            (value for value in outputs.values() if isinstance(value, (int, float)) and not isinstance(value, bool)),
+            (value for raw in outputs.values() if (value := selected_value(raw)) is not None),
             None,
         )
 
+    def _display_time(self, seconds):
+        if not isinstance(seconds, (int, float)) or not math.isfinite(seconds):
+            return seconds
+        scale = _TIME_UNIT_SECONDS[getattr(self, "time_unit", "s")]
+        return float(format(seconds / scale, ".15g"))
+
+    def _wire_fault_context(self, edge):
+        if edge is None:
+            return False, None
+        binding = next((item for item in getattr(self, "connection_bindings", [])
+                        if edge.id in item["backingEdgeIds"]), None)
+        edge_ids = set(binding["backingEdgeIds"] if binding else [edge.id])
+        runtime = getattr(self.simulation_session, "fault_runtime", None)
+        faults = getattr(runtime, "fault_instances", [])
+        return any(fault.get("enabled", True) and fault.get("targetId") in edge_ids
+                   for fault in faults), binding
+
+    def _wire_endpoint_measurement(self, base, point, edge, binding, simulation_result, times):
+        graph = self.simulation_session.graph
+        raw_nodes = {node.get("id"): node for node in getattr(self, "model_graph", {}).get("nodes", [])}
+        source_node = raw_nodes.get(edge.source_node_id, {})
+        target_node = raw_nodes.get(edge.target_node_id, {})
+        source_ports = _arr(source_node.get("outputs")) + _arr(source_node.get("powerOutputs"))
+        target_ports = _arr(target_node.get("inputs")) + _arr(target_node.get("powerInputs"))
+        source_meta = source_ports[edge.source_port_index] if edge.source_port_index < len(source_ports) else {}
+        target_meta = target_ports[edge.target_port_index] if edge.target_port_index < len(target_ports) else {}
+        target_node_compiled = graph.nodes.get(edge.target_node_id)
+        compiled_inputs = (getattr(target_node_compiled, "input_ports", ())
+                           + getattr(target_node_compiled, "power_input_ports", ()))
+        target_port = (compiled_inputs[edge.target_port_index].get("id")
+                       if edge.target_port_index < len(compiled_inputs) else "")
+        endpoints = binding or {
+            "sourceDeviceId": _text(point.get("sourceDeviceId")) or base["sourceDeviceId"],
+            "sourcePort": _text(point.get("sourcePort")) or base["sourcePort"],
+            "targetDeviceId": _text(point.get("targetDeviceId")) or self._simulation_result_device_id(edge.target_node_id),
+            "targetPort": _text(point.get("targetPort")) or target_port or ("input" if edge.target_port_index == 0 else f"input-{edge.target_port_index + 1}"),
+        }
+        steps = _arr(((simulation_result or {}).get("componentOutputs") or {}).get("steps"))
+        traces = [(step.get("edgeValues") or {}).get(edge.id) for step in steps]
+        length = max([0] + [len(trace["source"]) for trace in traces
+                            if trace and isinstance(trace.get("source"), list)]
+                     + [int(meta.get("vectorLength") or 0) for meta in (source_meta, target_meta)])
+        requested_index = point.get("vectorIndex")
+        index = (max(0, min(requested_index, length - 1))
+                 if isinstance(requested_index, int) and not isinstance(requested_index, bool) and length
+                 else 0 if length else None)
+        local_has_fault = any(fault.get("enabled", True) and fault.get("targetId") == edge.id
+                              for fault in self.simulation_session.fault_runtime.fault_instances)
+        measurement = {
+            key: base[key] for key in ("pointCode", "pointId", "pointName", "channel", "hasWireFault")
+        }
+        if index is not None:
+            measurement["vectorIndex"] = index
+        element_names = {}
+        for side, meta in (("source", source_meta), ("target", target_meta)):
+            if index is None:
+                name = _text(point.get(f"{side}ElementName")) or _text(
+                    next(iter(_arr(meta.get("elementNames"))), "") or meta.get("elementName"))
+                fallback = element_names.get("source", "元素 1")
+            else:
+                names = _arr(meta.get("vectorElementNames"))
+                saved_names = _arr(point.get("vectorElementNames"))
+                name = _text(point.get(f"{side}VectorElementName"))
+                name = name or (_text(names[index]) if index < len(names) else "")
+                fallback = element_names.get("source") or (
+                    _text(saved_names[index]) if index < len(saved_names) else "") or f"第 {index + 1} 路"
+            element_names[side] = name or fallback
+            samples = []
+            for sample_index, time_value in enumerate(times):
+                trace = traces[sample_index] if sample_index < len(traces) else None
+                if trace is not None:
+                    value = _public_signal_value(trace.get(side))
+                    if index is not None:
+                        value = value[index] if isinstance(value, list) and index < len(value) else None
+                elif side == "source" or not local_has_fault:
+                    selected_point = {**point, **({"vectorIndex": index} if index is not None else {})}
+                    value = self._measurement_actual_value(
+                        {"componentOutputs": (simulation_result or {}).get("componentOutputs", {})},
+                        sample_index, "", edge.source_node_id, base["sourceDeviceId"], base["sourcePort"], edge, selected_point)
+                else:
+                    # Older traces must never substitute the upstream value for the faulty input.
+                    value = None
+                samples.append({"time": self._display_time(time_value), "actual": value})
+            measurement[side] = {
+                f"{side}DeviceId": endpoints[f"{side}DeviceId"],
+                f"{side}Port": endpoints[f"{side}Port"],
+                f"{side}ElementName": element_names[side],
+                "samples": _compact_measurement_samples(samples),
+            }
+        return measurement
+
+    # Public sample axes use the task's saved unit; runtime values remain in seconds.
     def _build_measurement_result(self, simulation_result):
         times = _arr(((simulation_result or {}).get("curves") or {}).get("time"))
         points_by_type = {"physical": [], "virtual": []}
@@ -746,22 +1362,25 @@ class PracticeSession:
             source_node_id, source_device_id, source_port, channel, edge = self._measurement_source_for_point(point)
             samples = [
                 {
-                    "time": time_value,
+                    "time": self._display_time(time_value),
                     "actual": self._measurement_actual_value(
-                        simulation_result, index, channel, source_node_id, source_port, edge
+                        simulation_result, index, channel, source_node_id, source_device_id, source_port, edge, point
                     ),
                 }
                 for index, time_value in enumerate(times)
             ]
+            samples = _compact_measurement_samples(samples)
             source_vector_element_name = _text(point.get("sourceVectorElementName"))
             target_vector_element_name = _text(point.get("targetVectorElementName"))
-            points_by_type[point_type(self.troubleshooting.d_matrix, point_code)].append({
+            has_wire_fault, wire_binding = self._wire_fault_context(edge)
+            measurement = {
                 "pointCode": point_code,
                 "pointId": _text(point.get("pointId")),
                 "pointName": _text(point.get("name")),
                 "channel": channel,
                 "sourceDeviceId": source_device_id,
                 "sourcePort": source_port,
+                "hasWireFault": has_wire_fault,
                 "samples": samples,
                 **(
                     {"sourceVectorElementName": source_vector_element_name}
@@ -773,13 +1392,20 @@ class PracticeSession:
                     if target_vector_element_name
                     else {}
                 ),
-            })
+            }
+            bucket = points_by_type[point_type(self.troubleshooting.d_matrix, point_code)]
+            if has_wire_fault:
+                bucket.append(self._wire_endpoint_measurement(
+                    measurement, point, edge, wire_binding, simulation_result, times))
+            else:
+                bucket.append(measurement)
         metrics = (simulation_result or {}).get("metrics") or {}
         return {
             "status": "completed" if metrics.get("done") else _text((simulation_result or {}).get("status"), "completed"),
             "simulationConfig": {
                 "duration": self.simulation_session.graph.duration,
                 "stepSize": self.simulation_session.graph.step_size,
+                "timeUnit": getattr(self, "time_unit", "s"),
             },
             "physicalMeasurements": points_by_type["physical"],
             "virtualMeasurements": points_by_type["virtual"],
@@ -792,6 +1418,129 @@ class PracticeSession:
             },
         }
 
+    # 显示控制台通道序列（_display_console_channel_series）。
+    # 参数 console_id：控制台标识。
+    # 参数 channel：通道。
+    # 参数 steps：步数。
+    # 返回路径：[]。
+    # 返回路径：_compact_measurement_samples(samples, value_key='value')。
+    # 分支条件：not channel.get('connected')；满足时执行对应分支。
+    # 分支条件：any((type(index) is not int or index < 0 for index in (port_index, input_index)))；满足时执行对应分支。
+    def _display_console_channel_series(self, console_id, channel, steps):
+        if not channel.get("connected"):
+            return []
+        port_index = channel.get("portIndex")
+        input_index = channel.get("inputIndex")
+        if any(type(index) is not int or index < 0 for index in (port_index, input_index)):
+            return []
+
+        graph = self.simulation_session.graph
+        console = graph.nodes.get(console_id)
+        console_output = (
+            console.output_names[port_index]
+            if console is not None and console.type == "display_console" and port_index < len(console.input_ports)
+            else None
+        )
+
+        source_id = _text(channel.get("sourceDeviceId"))
+        source = graph.nodes.get(source_id)
+        source_port = _text(channel.get("sourcePort"))
+        source_output = (
+            source.output_names[source.output_port_ids.index(source_port)]
+            if source is not None and source_port in source.output_port_ids
+            else None
+        )
+
+        samples = []
+        for step in steps:
+            outputs = step.get("actual") or {}
+            console_outputs = outputs.get(console_id) or {}
+            if console_output is not None and console_output in console_outputs:
+                vector = console_outputs[console_output]
+            else:
+                vector = (outputs.get(source_id) or {}).get(source_output)
+            value = vector[input_index] if isinstance(vector, list) and input_index < len(vector) else None
+            samples.append({"t": self._display_time(step["time"]), "value": self._display_console_series_value(value)})
+        return _compact_measurement_samples(samples, value_key="value")
+
+    # 显示控制台序列值（_display_console_series_value）。
+    # 参数 value：值。
+    # 返回路径：[PracticeSession._display_console_series_value(item) for item in value]。
+    # 返回路径：value。
+    # 返回路径：None。
+    # 分支条件：isinstance(value, list)；满足时执行对应分支。
+    # 分支条件：isinstance(value, (int, float)) and math.isfinite(value)；满足时执行对应分支。
+    @staticmethod
+    def _display_console_series_value(value):
+        if isinstance(value, list):
+            return [PracticeSession._display_console_series_value(item) for item in value]
+        if isinstance(value, (int, float)) and math.isfinite(value):
+            return value
+        return None
+
+    # 构建显示控制台渲染数据（_build_display_console_render_data）。
+    # 参数 simulation_result：仿真结果。
+    # 返回字段：devices（devices）。
+    # 分支条件：not isinstance(channel, dict)；满足时执行对应分支。
+    # 分支条件：isinstance(control_state, dict)；满足时执行对应分支。
+    def _build_display_console_render_data(self, simulation_result):
+        steps = _arr((simulation_result.get("componentOutputs") or {}).get("steps"))
+        devices = []
+        for definition in self.display_console_devices:
+            device = {
+                key: _clone(definition[key])
+                for key in ("id", "displayName", "type", "measurementPorts", "controlState")
+                if key in definition
+            }
+            channels = definition.get("channels")
+            device["channels"] = {}
+            for channel_id, channel in (channels.items() if isinstance(channels, dict) else ()):
+                if not isinstance(channel, dict):
+                    continue
+                device["channels"][channel_id] = {
+                    **{key: channel[key] for key in (
+                        "label", "unit", "dataType", "displayScale", "portId", "portIndex",
+                        "inputIndex", "connected", "sourceDeviceId", "sourcePort",
+                    ) if key in channel},
+                    "series": self._display_console_channel_series(device["id"], channel, steps),
+                }
+            control_state = device.get("controlState")
+            if isinstance(control_state, dict):
+                for target in [control_state, *_arr(control_state.get("targets"))]:
+                    if not isinstance(target, dict):
+                        continue
+                    node = self.simulation_session.graph.nodes.get(_text(target.get("targetComponentId")))
+                    if node is None:
+                        continue
+                    for parameter in _arr(target.get("parameters")):
+                        key = _text(parameter.get("key")) if isinstance(parameter, dict) else ""
+                        if key in node.parameters:
+                            value = node.parameters[key]
+                            parameter["value"] = value
+                            parameter["displayValue"] = self._display_console_parameter_value(parameter, value)
+            devices.append(device)
+        return {"devices": devices, "timeUnit": getattr(self, "time_unit", "s")}
+
+    # 显示控制台参数值（_display_console_parameter_value）。
+    # 参数 parameter：参数。
+    # 参数 value：值。
+    # 返回路径：value * base / display。
+    # 返回路径：value。
+    # 分支条件：base and display and isinstance(value, (int, float))；满足时执行对应分支。
+    @staticmethod
+    def _display_console_parameter_value(parameter, value):
+        frequency_factors = {"hz": 1, "khz": 1e3, "mhz": 1e6, "ghz": 1e9}
+        base = frequency_factors.get(_text(parameter.get("unit")).lower())
+        display = frequency_factors.get(_text(parameter.get("displayUnit")).lower())
+        if base and display and isinstance(value, (int, float)):
+            return value * base / display
+        return value
+
+    # 组件显示名称（_component_display_name）。
+    # 参数 component_id：组件标识。
+    # 返回路径：_text(node.get('name'), component_id)。
+    # 返回路径：component_id。
+    # 分支条件：_text(node.get('id')) == component_id；满足时执行对应分支。
     def _component_display_name(self, component_id):
         component_id = _text(component_id)
         for node in _arr(self.model_graph.get("nodes")):
@@ -799,10 +1548,25 @@ class PracticeSession:
                 return _text(node.get("name"), component_id)
         return component_id
 
+    # wire显示名称（_wire_display_name）。
+    # 参数 wire_id：wire标识。
+    # 返回路径：edge_endpoint_display_name(self.model_graph, wire_id)。
     def _wire_display_name(self, wire_id):
         wire_id = _text(wire_id)
         return edge_endpoint_display_name(self.model_graph, wire_id)
 
+    # 路径阶跃文本（_path_step_text）。
+    # 参数 action_type：动作类型。
+    # 参数 target：目标；默认 None。
+    # 参数 point_code：点代码；默认 ''。
+    # 参数 component_id：组件标识；默认 ''。
+    # 参数 parameter：参数；默认 ''。
+    # 参数 value：值；默认 None。
+    # 返回路径：f"检测测点：{_text(point_code)}{(f' {point_name}' if point_name else '')}。"。
+    # 返回路径：f'更换连线：{self._wire_display_name(target_id)}。'。
+    # 返回路径：f'更换设备：{self._component_display_name(target_id)}。'。
+    # 分支条件：action_type in {'measure', 'measurePoint'}；满足时执行对应分支。
+    # 分支条件：action_type == 'replaceWire'；满足时执行对应分支。
     def _path_step_text(self, action_type, target=None, point_code="", component_id="", parameter="", value=None):
         action_type = _text(action_type)
         target = target if isinstance(target, dict) else {}
@@ -820,6 +1584,11 @@ class PracticeSession:
             return f"调整显控台参数：{component_name} 的 {_text(parameter)} 设置为 {value}。"
         return "执行排故操作。"
 
+    # 确保路径阶跃texts（_ensure_path_step_texts）。
+    # 参数 path：路径。
+    # 返回路径：normalized_path。
+    # 分支条件：not isinstance(step, dict)；满足时执行对应分支。
+    # 分支条件：not _text(enriched.get('text'))；满足时执行对应分支。
     def _ensure_path_step_texts(self, path):
         normalized_path = _clone(path) if isinstance(path, dict) else {}
         normalized_steps = []
@@ -844,6 +1613,10 @@ class PracticeSession:
         normalized_path["steps"] = normalized_steps
         return normalized_path
 
+    # 追加测量路径阶跃（_append_measurement_path_step）。
+    # 参数 action_record：动作记录。
+    # 参数 virtual_measurement：virtual测量。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def _append_measurement_path_step(self, action_record, virtual_measurement):
         candidate_fault_combinations = self._candidate_fault_id_combinations_from_current_evidence()
         self.actual_troubleshooting_steps.append({
@@ -864,6 +1637,11 @@ class PracticeSession:
             "candidateFaultCombinationsAfterAction": candidate_fault_combinations,
         })
 
+    # 追加repair路径阶跃（_append_repair_path_step）。
+    # 参数 action_record：动作记录。
+    # 参数 action_application：动作application。
+    # 参数 repair_effect：repaireffect。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def _append_repair_path_step(self, action_record, action_application, repair_effect):
         action_type = action_record.get("actionType") or ""
         candidate_fault_combinations = self._candidate_fault_id_combinations_from_current_evidence()
@@ -891,6 +1669,8 @@ class PracticeSession:
             "candidateFaultCombinationsAfterAction": candidate_fault_combinations,
         })
 
+    # 实际troubleshooting路径（_actual_troubleshooting_path）。
+    # 返回字段：ok（成功）、basis（basis）、faultId（故障标识）、steps（步数）。
     def _actual_troubleshooting_path(self):
         return {
             "ok": True,
@@ -899,6 +1679,11 @@ class PracticeSession:
             "steps": _clone(self.actual_troubleshooting_steps),
         }
 
+    # 构建初始recommended路径（_build_initial_recommended_path）。
+    # 参数 base_path：基础路径。
+    # 返回路径：path。
+    # 分支条件：action in {'replaceComponent', 'replaceWire'}；满足时执行对应分支。
+    # 分支条件：action == 'adjustDisplayConsoleParameter'；满足时执行对应分支。
     def _build_initial_recommended_path(self, base_path):
         path = _clone(base_path)
         steps = []
@@ -957,11 +1742,21 @@ class PracticeSession:
         path["steps"] = steps
         return path
 
+    # 键节点标签面向点（_key_node_label_for_point）。
+    # 参数 prefix：prefix。
+    # 参数 point_code：点代码。
+    # 返回路径：f'{prefix} {point_code} {name}'.strip()。
     def _key_node_label_for_point(self, prefix, point_code):
         point = _point_by_code(self.troubleshooting.d_matrix, point_code)
         name = _text(point.get("name") or point.get("pointName") or point_code, point_code)
         return f"{prefix} {point_code} {name}".strip()
 
+    # Convert authored initial-path key steps into scoring key nodes.
+    # 参数 initial_path：初始路径。
+    # 返回路径：[]。
+    # 返回路径：nodes。
+    # 分支条件：not isinstance(initial_path, dict)；满足时执行对应分支。
+    # 分支条件：not isinstance(step, dict)；满足时执行对应分支。
     def _build_key_nodes_from_initial_path(self, initial_path):
         """Convert authored initial-path key steps into scoring key nodes."""
         if not isinstance(initial_path, dict):
@@ -1058,6 +1853,11 @@ class PracticeSession:
             allocated_score += node["score"]
         return nodes
 
+    # 构建故障tree键节点集合（_build_fault_tree_key_nodes）。
+    # 返回路径：[]。
+    # 返回路径：nodes。
+    # 分支条件：not isinstance(target_row, dict)；满足时执行对应分支。
+    # 分支条件：virtual_cells；满足时执行对应分支。
     def _build_fault_tree_key_nodes(self):
         target_row = self.troubleshooting.target_row
         if not isinstance(target_row, dict):
@@ -1147,6 +1947,10 @@ class PracticeSession:
                 allocated_repair_score += repair_node["score"]
         return nodes
 
+    # known点observations（_known_point_observations）。
+    # 返回路径：observations。
+    # 分支条件：point_code and observed in {'normal', 'abnormal'}；满足时执行对应分支。
+    # 分支条件：point_code and observed in {'normal', 'abnormal'}；满足时执行对应分支。
     def _known_point_observations(self):
         observations = {}
         for point in _arr((self.latest_physical_measurement_snapshot or {}).get("points")):
@@ -1161,6 +1965,8 @@ class PracticeSession:
                 observations[point_code] = observed
         return observations
 
+    # 启用故障标识集合（_enabled_fault_ids）。
+    # 返回路径：enabled or {_fault_id(row) for row in _arr(self.troubleshooting.d_matrix.get('rows')) if _fault_id(row)}。
     def _enabled_fault_ids(self):
         enabled = {
             _text(fault.get("faultId"))
@@ -1173,6 +1979,12 @@ class PracticeSession:
             if _fault_id(row)
         }
 
+    # 规范化诊断conditions（_normalize_diagnostic_conditions）。
+    # 参数 conditions：conditions。
+    # 参数 d_matrix：d矩阵。
+    # 返回路径：normalized。
+    # 分支条件：not isinstance(raw, dict)；满足时执行对应分支。
+    # 分支条件：not key；满足时执行对应分支。
     @staticmethod
     def _normalize_diagnostic_conditions(conditions, d_matrix):
         context = (d_matrix or {}).get("diagnosticContext") if isinstance(d_matrix, dict) else {}
@@ -1207,6 +2019,8 @@ class PracticeSession:
             })
         return normalized
 
+    # 当前condition值集合（_current_condition_values）。
+    # 返回路径：values。
     def _current_condition_values(self):
         values = {}
         for condition in self.diagnostic_conditions:
@@ -1220,12 +2034,26 @@ class PracticeSession:
             )
         return values
 
+    # condition值集合equal（_condition_values_equal）。
+    # 参数 left：左侧。
+    # 参数 right：右侧。
+    # 返回路径：float(left) == float(right)。
+    # 返回路径：str(left) == str(right)。
+    # 分支条件：isinstance(left, (int, float)) and (not isinstance(left, bool)) and isinstance(right, (int, float)) and (not isinstance(right, bool))；满足时执行对应分支。
     @staticmethod
     def _condition_values_equal(left, right):
         if isinstance(left, (int, float)) and not isinstance(left, bool) and isinstance(right, (int, float)) and not isinstance(right, bool):
             return float(left) == float(right)
         return str(left) == str(right)
 
+    # condition可检测性（_condition_detectability）。
+    # 参数 point：点。
+    # 参数 row：行。
+    # 参数 values：值集合。
+    # 返回路径：None。
+    # 返回路径：bool(matching_rules[0].get('detectable'))。
+    # 分支条件：not condition_keys；满足时执行对应分支。
+    # 分支条件：_text(rule.get('faultId') or rule.get('faultTypeId')) != fault_id；满足时执行对应分支。
     @staticmethod
     def _condition_detectability(point, row, values):
         condition_keys = [_text(key) for key in _arr(point.get("conditionKeys")) if _text(key)]
@@ -1244,6 +2072,11 @@ class PracticeSession:
         matching_rules.sort(key=lambda rule: len(rule.get("when") or {}), reverse=True)
         return bool(matching_rules[0].get("detectable"))
 
+    # 矩阵面向当前conditions（_matrix_for_current_conditions）。
+    # 参数 matrix：矩阵。
+    # 返回路径：matrix。
+    # 分支条件：not self.diagnostic_conditions；满足时执行对应分支。
+    # 分支条件：not point_code；满足时执行对应分支。
     def _matrix_for_current_conditions(self, matrix):
         if not self.diagnostic_conditions:
             return matrix
@@ -1266,6 +2099,9 @@ class PracticeSession:
         }
         return matrix
 
+    # condition控制器（_condition_controller）。
+    # 参数 condition：condition。
+    # 返回路径：next((control for control in self.display_console_controls if _text(control.get('targetComponentId') or control.get('componentId')) == component_id an。
     def _condition_controller(self, condition):
         component_id = _text(condition.get("componentId"))
         parameter_key = _text(condition.get("parameterKey"))
@@ -1275,6 +2111,13 @@ class PracticeSession:
             and parameter_key in {_text(key) for key in _arr(control.get("parameterKeys"))}
         ), None)
 
+    # 单个参数condition动作（_single_parameter_condition_action）。
+    # 参数 matrix：矩阵。
+    # 参数 target_fault_ids：目标故障标识集合。
+    # 返回路径：None。
+    # 返回路径：actions[0] if actions else None。
+    # 分支条件：len(target_fault_ids) != 1 or not self.diagnostic_conditions；满足时执行对应分支。
+    # 分支条件：target_row is None；满足时执行对应分支。
     def _single_parameter_condition_action(self, matrix, target_fault_ids):
         if len(target_fault_ids) != 1 or not self.diagnostic_conditions:
             return None
@@ -1343,6 +2186,8 @@ class PracticeSession:
                     })
         return actions[0] if actions else None
 
+    # D matrix for faults which are still present after student repairs.
+    # 返回路径：self._matrix_for_current_conditions(matrix)。
     def _current_diagnostic_matrix(self):
         """D matrix for faults which are still present after student repairs."""
         enabled_fault_ids = self._enabled_fault_ids()
@@ -1353,10 +2198,18 @@ class PracticeSession:
         ]
         return self._matrix_for_current_conditions(matrix)
 
+    # 当前目标故障标识集合（_current_target_fault_ids）。
+    # 返回路径：[fault_id for fault_id in self.target_fault_ids if fault_id in enabled_fault_ids]。
     def _current_target_fault_ids(self):
         enabled_fault_ids = self._enabled_fault_ids()
         return [fault_id for fault_id in self.target_fault_ids if fault_id in enabled_fault_ids]
 
+    # 报告目标名称（_report_target_name）。
+    # 参数 target_type：目标类型。
+    # 参数 target_id：目标标识。
+    # 返回路径：_text(node.get('label'), normalized_id)。
+    # 返回路径：normalized_id。
+    # 分支条件：node.get('kind') == expected_kind and _text(node.get('id')) == normalized_id；满足时执行对应分支。
     def _report_target_name(self, target_type, target_id):
         expected_kind = "signalEdge" if target_type == "wire" else "component"
         normalized_id = _text(target_id)
@@ -1365,6 +2218,11 @@ class PracticeSession:
                 return _text(node.get("label"), normalized_id)
         return normalized_id
 
+    # 替换报告repair目标标识集合with名称集合（_replace_report_repair_target_ids_with_names）。
+    # 参数 evaluation_report：evaluation报告。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：not isinstance(student_action, dict)；满足时执行对应分支。
+    # 分支条件：student_action.get('actionType') not in {'replaceComponent', 'replaceWire'}；满足时执行对应分支。
     def _replace_report_repair_target_ids_with_names(self, evaluation_report):
         for evaluation in _arr(evaluation_report.get("stepEvaluations")):
             student_action = evaluation.get("studentAction")
@@ -1384,6 +2242,11 @@ class PracticeSession:
                 "name": self._report_target_name(target_type, target_id),
             }
 
+    # 连续dynamic路径（_continuous_dynamic_path）。
+    # 返回字段：ok（成功）、isolated（isolated）、faultIds（故障标识集合）、remainingCandidateFaultSets（remainingCandidate故障Sets）、steps（步数）、summary（summary）。
+    # 返回路径：plan。
+    # 返回路径：None。
+    # 分支条件：not target_fault_ids or not _arr(matrix.get('rows'))；满足时执行对应分支。
     def _continuous_dynamic_path(self):
         target_fault_ids = self._current_target_fault_ids()
         matrix = self._current_diagnostic_matrix()
@@ -1411,6 +2274,13 @@ class PracticeSession:
             # older task packages that do not contain a usable D matrix.
             return None
 
+    # 连续路径下一动作集合（_continuous_path_next_actions）。
+    # 参数 path：路径。
+    # 返回路径：[]。
+    # 返回路径：[{'actionType': 'measurePoint', 'target': {'type': 'testPoint', 'id': _text(point.get('channel') or step.get('pointId') or point_code)}, 'pointCode': 。
+    # 返回路径：[result]。
+    # 分支条件：not isinstance(path, dict)；满足时执行对应分支。
+    # 分支条件：step is None；满足时执行对应分支。
     def _continuous_path_next_actions(self, path):
         if not isinstance(path, dict):
             return []
@@ -1480,6 +2350,12 @@ class PracticeSession:
             }]
         return []
 
+    # invalidatedvirtual点codes从repair（_invalidated_virtual_point_codes_from_repair）。
+    # 参数 action_application：动作application。
+    # 返回路径：[]。
+    # 返回路径：sorted(invalidated)。
+    # 分支条件：not cleared_fault_ids；满足时执行对应分支。
+    # 分支条件：_fault_id(row) not in cleared_fault_ids；满足时执行对应分支。
     def _invalidated_virtual_point_codes_from_repair(self, action_application):
         cleared_fault_ids = {
             _text(change.get("faultId"))
@@ -1498,6 +2374,11 @@ class PracticeSession:
                     invalidated.add(point_code)
         return sorted(invalidated)
 
+    # invalidatevirtualmeasurementsafterrepair（_invalidate_virtual_measurements_after_repair）。
+    # 参数 action_application：动作application。
+    # 返回路径：[]。
+    # 返回路径：invalidated。
+    # 分支条件：not invalidated；满足时执行对应分支。
     def _invalidate_virtual_measurements_after_repair(self, action_application):
         invalidated = self._invalidated_virtual_point_codes_from_repair(action_application)
         if not invalidated:
@@ -1516,10 +2397,16 @@ class PracticeSession:
             )
         return invalidated
 
+    # Legacy fallback when an older task does not provide saved results.
+    # 返回路径：self._point_states_from_d_matrix(use_target_when_no_enabled_faults=True)。
     def _initial_point_states_from_d_matrix(self):
         """Legacy fallback when an older task does not provide saved results."""
         return self._point_states_from_d_matrix(use_target_when_no_enabled_faults=True)
 
+    # Build current normal/abnormal point states from enabled faults and the D matrix.
+    # 参数 use_target_when_no_enabled_faults：use目标whenno启用故障集合；默认 False。
+    # 返回路径：[point_state(point) for point in points]。
+    # 分支条件：not rows and (enabled_fault_ids or use_target_when_no_enabled_faults)；满足时执行对应分支。
     def _point_states_from_d_matrix(self, use_target_when_no_enabled_faults=False):
         """Build current normal/abnormal point states from enabled faults and the D matrix."""
         matrix = self._matrix_for_current_conditions(_clone(self.troubleshooting.d_matrix))
@@ -1542,6 +2429,9 @@ class PracticeSession:
             )
             rows = [target_row] if target_row is not None else []
 
+        # 点状态（point_state）。
+        # 参数 point：点。
+        # 返回字段：pointCode（点代码）、observed（observed）。
         def point_state(point):
             point_code = _point_code(point)
             states = [
@@ -1564,6 +2454,9 @@ class PracticeSession:
         points = _arr(matrix.get("points"))
         return [point_state(point) for point in points]
 
+    # d矩阵测量面向点（_d_matrix_measurement_for_point）。
+    # 参数 point_code：点代码。
+    # 返回字段：pointCode（点代码）、pointId（点标识）、pointName（点名称）、channel（通道）、observed（observed）、source（源）。
     def _d_matrix_measurement_for_point(self, point_code):
         measurement = next(
             (
@@ -1592,6 +2485,8 @@ class PracticeSession:
             "source": "d-matrix",
         }
 
+    # 物理快照从d矩阵（_physical_snapshot_from_d_matrix）。
+    # 返回字段：source（源）、points（点集合）、abnormalPointCodes（abnormal点Codes）、normalPointCodes（normal点Codes）、unknownPointCodes（unknown点Codes）。
     def _physical_snapshot_from_d_matrix(self):
         points = [
             self._d_matrix_measurement_for_point(_point_code(point))
@@ -1606,6 +2501,12 @@ class PracticeSession:
             "unknownPointCodes": [point["pointCode"] for point in points if point["observed"] == "unknown"],
         }
 
+    # 初始测量面向点（_initial_measurement_for_point）。
+    # 参数 point_code：点代码。
+    # 参数 measurement_type：测量类型。
+    # 返回字段：pointCode（点代码）、pointId（点标识）、pointName（点名称）、channel（通道）、observed（observed）、source（源）。
+    # 返回字段：pointCode（点代码）、pointId（点标识）、pointName（点名称）、channel（通道）、observed（observed）、source（源）。
+    # 分支条件：measurement is None；满足时执行对应分支。
     def _initial_measurement_for_point(self, point_code, measurement_type):
         measurement = next(
             (
@@ -1635,6 +2536,8 @@ class PracticeSession:
             "source": "initial-point-states",
         }
 
+    # 初始物理快照（_initial_physical_snapshot）。
+    # 返回字段：source（源）、points（点集合）、abnormalPointCodes（abnormal点Codes）、normalPointCodes（normal点Codes）、unknownPointCodes（unknown点Codes）。
     def _initial_physical_snapshot(self):
         points = [
             self._initial_measurement_for_point(_point_code(point), "physical")
@@ -1649,6 +2552,12 @@ class PracticeSession:
             "unknownPointCodes": [point["pointCode"] for point in points if point["observed"] == "unknown"],
         }
 
+    # Apply a measured virtual-point state to the working D matrix.
+    # 参数 point_code：点代码。
+    # 参数 observed：observed。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：not point_code；满足时执行对应分支。
+    # 分支条件：self.max_candidate_fault_count == 1 and normalized_observed in {'normal', 'abnormal'}；满足时执行对应分支。
     def _apply_virtual_measurement_to_active_d_matrix(self, point_code, observed):
         """Apply a measured virtual-point state to the working D matrix."""
         point_code = _text(point_code)
@@ -1676,6 +2585,10 @@ class PracticeSession:
                 if _text(cell.get("pointCode") or cell.get("pointId")) != point_code
             ]
 
+    # 索引诊断知识图（_index_diagnostic_knowledge_graph）。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：node.get('kind') != 'measurementPoint'；满足时执行对应分支。
+    # 分支条件：not point_code or not point_id；满足时执行对应分支。
     def _index_diagnostic_knowledge_graph(self):
         self._knowledge_graph_measurement_points = {}
         self._knowledge_graph_detectability = {}
@@ -1702,6 +2615,12 @@ class PracticeSession:
                     relation.get("detectable")
                 )
 
+    # combined预期观测（_combined_expected_observation）。
+    # 参数 candidate_rows：candidate行集合。
+    # 参数 point_code：点代码。
+    # 返回路径：None。
+    # 返回路径：'abnormal' if any(detectable_states) else 'normal'。
+    # 分支条件：not detectable_states；满足时执行对应分支。
     def _combined_expected_observation(self, candidate_rows, point_code):
         detectable_states = [
             self._knowledge_graph_detectability[(fault_id, point_code)]
@@ -1713,6 +2632,8 @@ class PracticeSession:
             return None
         return "abnormal" if any(detectable_states) else "normal"
 
+    # 全部candidate故障combinations（_all_candidate_fault_combinations）。
+    # 返回路径：[list(candidate_rows) for fault_count in range(1, max_fault_count + 1) for candidate_rows in combinations(rows, fault_count)]。
     def _all_candidate_fault_combinations(self):
         rows = [row for row in _arr(self.troubleshooting.d_matrix.get("rows")) if _fault_id(row)]
         max_fault_count = min(self.max_candidate_fault_count, len(rows))
@@ -1722,6 +2643,11 @@ class PracticeSession:
             for candidate_rows in combinations(rows, fault_count)
         ]
 
+    # candidate故障combinations从当前evidence（_candidate_fault_combinations_from_current_evidence）。
+    # 返回路径：all_combinations。
+    # 返回路径：candidates or all_combinations。
+    # 分支条件：not observations；满足时执行对应分支。
+    # 分支条件：expected is not None and expected != observed；满足时执行对应分支。
     def _candidate_fault_combinations_from_current_evidence(self):
         all_combinations = self._all_candidate_fault_combinations()
         observations = self._known_point_observations()
@@ -1740,6 +2666,9 @@ class PracticeSession:
                 candidates.append(candidate_rows)
         return candidates or all_combinations
 
+    # candidate行集合从当前evidence（_candidate_rows_from_current_evidence）。
+    # 返回路径：rows。
+    # 分支条件：fault_id and fault_id not in seen_fault_ids；满足时执行对应分支。
     def _candidate_rows_from_current_evidence(self):
         rows = []
         seen_fault_ids = set()
@@ -1751,12 +2680,18 @@ class PracticeSession:
                     rows.append(row)
         return rows
 
+    # candidate故障标识combinations从当前evidence（_candidate_fault_id_combinations_from_current_evidence）。
+    # 返回路径：[[_fault_id(row) for row in candidate_rows if _fault_id(row)] for candidate_rows in self._candidate_fault_combinations_from_current_evidence()]。
     def _candidate_fault_id_combinations_from_current_evidence(self):
         return [
             [_fault_id(row) for row in candidate_rows if _fault_id(row)]
             for candidate_rows in self._candidate_fault_combinations_from_current_evidence()
         ]
 
+    # 展平candidate故障标识集合（_flatten_candidate_fault_ids）。
+    # 参数 candidate_fault_combinations：candidate故障combinations。
+    # 返回路径：fault_ids。
+    # 分支条件：fault_id and fault_id not in fault_ids；满足时执行对应分支。
     def _flatten_candidate_fault_ids(self, candidate_fault_combinations):
         fault_ids = []
         for candidate_fault_ids in candidate_fault_combinations:
@@ -1765,11 +2700,20 @@ class PracticeSession:
                     fault_ids.append(fault_id)
         return fault_ids
 
+    # candidate故障标识集合从当前evidence（_candidate_fault_ids_from_current_evidence）。
+    # 返回路径：self._flatten_candidate_fault_ids(self._candidate_fault_id_combinations_from_current_evidence())。
     def _candidate_fault_ids_from_current_evidence(self):
         return self._flatten_candidate_fault_ids(
             self._candidate_fault_id_combinations_from_current_evidence()
         )
 
+    # 预期information增益（_expected_information_gain）。
+    # 参数 point_code：点代码。
+    # 参数 candidate_combinations：candidatecombinations；默认 None。
+    # 返回路径：0.0。
+    # 返回路径：_round_score(min(detectable, non_detectable) * 2 / total)。
+    # 分支条件：point_code in known or len(candidate_combinations) <= 1；满足时执行对应分支。
+    # 分支条件：expected is None；满足时执行对应分支。
     def _expected_information_gain(self, point_code, candidate_combinations=None):
         candidate_combinations = (
             candidate_combinations
@@ -1795,6 +2739,9 @@ class PracticeSession:
             return 0.0
         return _round_score((min(detectable, non_detectable) * 2) / total)
 
+    # riskcost（_risk_cost）。
+    # 参数 risk_level：risk级别。
+    # 返回路径：{'none': 0, 'low': 1, 'medium': 2, 'high': 3}.get(_text(risk_level).lower(), 2)。
     def _risk_cost(self, risk_level):
         return {
             "none": 0,
@@ -1803,6 +2750,13 @@ class PracticeSession:
             "high": 3,
         }.get(_text(risk_level).lower(), 2)
 
+    # recommendationtier（_recommendation_tier）。
+    # 参数 priority：priority。
+    # 返回路径：'optimal'。
+    # 返回路径：'acceptable'。
+    # 返回路径：'lowValue'。
+    # 分支条件：priority >= 80；满足时执行对应分支。
+    # 分支条件：priority >= 50；满足时执行对应分支。
     def _recommendation_tier(self, priority):
         if priority >= 80:
             return "optimal"
@@ -1810,6 +2764,10 @@ class PracticeSession:
             return "acceptable"
         return "lowValue"
 
+    # safetyprerequisites（_safety_prerequisites）。
+    # 参数 action_type：动作类型。
+    # 返回路径：prerequisites。
+    # 分支条件：rule.get('requiresPowerOff')；满足时执行对应分支。
     def _safety_prerequisites(self, action_type):
         rule = self.rule_engine.rules.get(action_type, {})
         prerequisites = []
@@ -1817,6 +2775,13 @@ class PracticeSession:
             prerequisites.append({"type": "powerOff", "required": True})
         return prerequisites
 
+    # safetyprerequisitessatisfied（_safety_prerequisites_satisfied）。
+    # 参数 action_record：动作记录。
+    # 参数 candidate：candidate。
+    # 返回路径：True。
+    # 返回路径：False。
+    # 分支条件：not prerequisites；满足时执行对应分支。
+    # 分支条件：prerequisite.get('type') == 'powerOff' and prerequisite.get('required') and (safety_state.get('powerOff') is not True)；满足时执行对应分支。
     def _safety_prerequisites_satisfied(self, action_record, candidate):
         prerequisites = _arr(candidate.get("safetyPrerequisites"))
         if not prerequisites:
@@ -1827,6 +2792,13 @@ class PracticeSession:
                 return False
         return True
 
+    # 匹配quality评分（_match_quality_score）。
+    # 参数 candidate：candidate。
+    # 返回路径：('optimal', 1.0)。
+    # 返回路径：('acceptable', 0.7)。
+    # 返回路径：('lowValue', 0.4)。
+    # 分支条件：tier == 'optimal'；满足时执行对应分支。
+    # 分支条件：tier == 'acceptable'；满足时执行对应分支。
     def _match_quality_score(self, candidate):
         tier = candidate.get("recommendationTier")
         if tier == "optimal":
@@ -1837,6 +2809,10 @@ class PracticeSession:
             return "lowValue", 0.4
         return "acceptable", 0.7
 
+    # 测量reference动作集合（_measurement_reference_actions）。
+    # 返回路径：actions。
+    # 分支条件：point_code not in active_point_codes or point_code in measured_codes；满足时执行对应分支。
+    # 分支条件：(graph_point_type or point_type(self.active_d_matrix, point_code)) != 'virtual'；满足时执行对应分支。
     def _measurement_reference_actions(self):
         measured_codes = {
             _text(measurement.get("pointCode"))
@@ -1883,6 +2859,15 @@ class PracticeSession:
             })
         return actions
 
+    # repair动作priority（_repair_action_priority）。
+    # 参数 candidate_count：candidate数量。
+    # 参数 best_measurement_gain：best测量增益。
+    # 参数 observed_count：observed数量。
+    # 参数 support_ratio：support比例。
+    # 返回路径：(92, 0.9)。
+    # 返回路径：(priority, min(0.9, confidence))。
+    # 分支条件：candidate_count <= 1 and support_ratio > 0；满足时执行对应分支。
+    # 分支条件：best_measurement_gain > 0；满足时执行对应分支。
     def _repair_action_priority(
         self,
         candidate_count,
@@ -1899,6 +2884,10 @@ class PracticeSession:
         confidence = 0.35 + (0.5 * support_ratio) + (0.05 if observed_count else 0)
         return priority, min(0.9, confidence)
 
+    # 知识图repair关系集合按故障（_knowledge_graph_repair_relations_by_fault）。
+    # 返回路径：relations_by_fault。
+    # 分支条件：relation.get('type') != 'RESOLVED_BY_REPLACING'；满足时执行对应分支。
+    # 分支条件：action_type not in {'replaceComponent', 'replaceWire'}；满足时执行对应分支。
     def _knowledge_graph_repair_relations_by_fault(self):
         relations_by_fault = {}
         graph_node_ids = set(self.simulation_session.graph.nodes)
@@ -1929,6 +2918,11 @@ class PracticeSession:
                 })
         return relations_by_fault
 
+    # candidaterepair目标support（_candidate_repair_target_support）。
+    # 参数 candidate_combinations：candidatecombinations。
+    # 返回路径：list(support_by_target.values())。
+    # 分支条件：fault_id not in item['faultIds']；满足时执行对应分支。
+    # 分支条件：fault_id not in support['faultIds']；满足时执行对应分支。
     def _candidate_repair_target_support(self, candidate_combinations):
         relations_by_fault = self._knowledge_graph_repair_relations_by_fault()
         support_by_target = {}
@@ -1957,6 +2951,9 @@ class PracticeSession:
                         support["faultIds"].append(fault_id)
         return list(support_by_target.values())
 
+    # repairreference动作集合（_repair_reference_actions）。
+    # 返回路径：actions。
+    # 分支条件：safety_prerequisites；满足时执行对应分支。
     def _repair_reference_actions(self):
         candidate_combinations = self._candidate_fault_combinations_from_current_evidence()
         candidate_count = len(candidate_combinations)
@@ -2010,6 +3007,9 @@ class PracticeSession:
             actions.append(action)
         return actions
 
+    # rankrepair动作集合（_rank_repair_actions）。
+    # 参数 actions：动作集合。
+    # 返回路径：sorted_actions。
     def _rank_repair_actions(self, actions):
         sorted_actions = sorted(
             (_clone(action) for action in actions),
@@ -2025,6 +3025,9 @@ class PracticeSession:
             action["rank"] = index
         return sorted_actions
 
+    # rankreference动作集合（_rank_reference_actions）。
+    # 参数 actions：动作集合。
+    # 返回路径：sorted_actions。
     def _rank_reference_actions(self, actions):
         role_order = {"evidenceCollection": 0, "repairAttempt": 1, "recoveryVerification": 2}
         sorted_actions = sorted(
@@ -2042,6 +3045,9 @@ class PracticeSession:
             action["rank"] = index
         return sorted_actions
 
+    # 构建dynamicreference（_build_dynamic_reference）。
+    # 返回路径：reference。
+    # 分支条件：continuous_path is not None；满足时执行对应分支。
     def _build_dynamic_reference(self):
         continuous_path = self._continuous_dynamic_path()
         continuous_actions = self._continuous_path_next_actions(continuous_path)
@@ -2067,6 +3073,14 @@ class PracticeSession:
             reference["nextContinuousAction"] = _clone(continuous_actions[0]) if continuous_actions else None
         return reference
 
+    # 匹配dynamicreference（_match_dynamic_reference）。
+    # 参数 action_record：动作记录。
+    # 参数 reference：reference。
+    # 返回字段：matched（matched）、matchType（匹配类型）、matchQuality（匹配Quality）、score（评分）、safetyPrerequisiteSatisfied（safetyPrerequisiteSatisfied）、matchedAction（matched动作）。
+    # 返回字段：matched（matched）、matchType（匹配类型）、matchQuality（匹配Quality）、score（评分）、safetyPrerequisiteSatisfied（safetyPrerequisiteSatisfied）、matchedAction（matched动作）。
+    # 返回字段：matched（matched）、matchType（匹配类型）、matchQuality（匹配Quality）、score（评分）、safetyPrerequisiteSatisfied（safetyPrerequisiteSatisfied）、matchedAction（matched动作）。
+    # 分支条件：candidate.get('actionType') != action_record.get('actionType')；满足时执行对应分支。
+    # 分支条件：candidate.get('actionType') == 'measurePoint' and candidate.get('pointCode') == action_record.get('pointCode')；满足时执行对应分支。
     def _match_dynamic_reference(self, action_record, reference):
         for candidate in _arr(reference.get("recommendedActionSet")):
             if candidate.get("actionType") != action_record.get("actionType"):
@@ -2113,6 +3127,11 @@ class PracticeSession:
             "matchedAction": None,
         }
 
+    # student动作summary（_student_action_summary）。
+    # 参数 action_record：动作记录。
+    # 返回路径：summary。
+    # 分支条件：action_record.get('operationId')；满足时执行对应分支。
+    # 分支条件：action_record.get('pointCode')；满足时执行对应分支。
     def _student_action_summary(self, action_record):
         summary = {
             "actionType": action_record.get("actionType") or "",
@@ -2130,6 +3149,10 @@ class PracticeSession:
             summary["safetyViolation"] = True
         return summary
 
+    # 追加dynamicreference记录（_append_dynamic_reference_record）。
+    # 参数 action_record：动作记录。
+    # 参数 reference_before：referencebefore。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def _append_dynamic_reference_record(self, action_record, reference_before):
         self.dynamic_reference_history.append({
             "stepIndex": len(self.dynamic_reference_history) + 1,
@@ -2140,6 +3163,8 @@ class PracticeSession:
             "referenceAfterAction": self._build_dynamic_reference(),
         })
 
+    # 求值路径quality（_evaluate_path_quality）。
+    # 返回路径：evaluate_path_quality(actual_troubleshooting_steps=self.actual_troubleshooting_steps, student_actions=self.student_actions, dynamic_reference_history=。
     def _evaluate_path_quality(self):
         return evaluate_path_quality(
             actual_troubleshooting_steps=self.actual_troubleshooting_steps,
@@ -2149,6 +3174,8 @@ class PracticeSession:
             fault_tree_key_nodes=self.fault_tree_key_nodes,
         )
 
+    # 初始响应（initial_response）。
+    # 返回字段：status（状态）、sessionId（会话标识）、practiceSessionId（实训会话标识）、simulationSessionId（仿真会话标识）、lifecycle（lifecycle）。
     def initial_response(self):
         snapshot = self._initial_physical_snapshot()
         self.latest_physical_measurement_snapshot = _clone(snapshot)
@@ -2159,9 +3186,12 @@ class PracticeSession:
             "sessionId": self.practice_session_id,
             "practiceSessionId": self.practice_session_id,
             "simulationSessionId": self.simulation_session_id,
+            "timeUnit": self.time_unit,
             "lifecycle": self.lifecycle_summary(),
         }
 
+    # 创建动作transaction快照（_create_action_transaction_snapshot）。
+    # 返回字段：simulation（仿真）、practice（实训）。
     def _create_action_transaction_snapshot(self):
         session_fields = (
             "active_d_matrix",
@@ -2185,11 +3215,21 @@ class PracticeSession:
             },
         }
 
+    # restore动作transaction快照（_restore_action_transaction_snapshot）。
+    # 参数 snapshot：快照。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def _restore_action_transaction_snapshot(self, snapshot):
         self.simulation_session.restore_state_snapshot(snapshot["simulation"])
         for field, value in snapshot["practice"].items():
             setattr(self, field, copy.deepcopy(value))
 
+    # cached操作结果（_cached_operation_result）。
+    # 参数 normalized_action：规范化后的动作。
+    # 返回路径：None。
+    # 返回路径：copy.deepcopy(existing['result'])。
+    # 分支条件：not operation_id；满足时执行对应分支。
+    # 分支条件：existing is None；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def _cached_operation_result(self, normalized_action):
         operation_id = normalized_action.get("operationId") or ""
         if not operation_id:
@@ -2205,6 +3245,11 @@ class PracticeSession:
             )
         return copy.deepcopy(existing["result"])
 
+    # remember操作结果（_remember_operation_result）。
+    # 参数 normalized_action：规范化后的动作。
+    # 参数 result：结果。
+    # 返回路径：result。
+    # 分支条件：operation_id；满足时执行对应分支。
     def _remember_operation_result(self, normalized_action, result):
         operation_id = normalized_action.get("operationId") or ""
         if operation_id:
@@ -2214,6 +3259,13 @@ class PracticeSession:
             }
         return result
 
+    # Resolve a public component ID to its model node instance.
+    # 参数 action_record：动作记录。
+    # 返回路径：(action_record, requested_module_id)。
+    # 返回路径：(resolved_action, resolved_node_id)。
+    # 分支条件：not matched_node_ids；满足时执行对应分支。
+    # 分支条件：requested_module_id in self.simulation_session.graph.nodes；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def _resolve_component_module_target(self, action_record):
         """Resolve a public component ID to its model node instance.
 
@@ -2253,6 +3305,13 @@ class PracticeSession:
         resolved_action["componentModuleId"] = requested_module_id
         return resolved_action, resolved_node_id
 
+    # wire端点端口标识（_wire_endpoint_port_id）。
+    # 参数 edge：连线。
+    # 参数 direction：方向。
+    # 返回路径：_text(ports[port_index].get('id'), fallback)。
+    # 返回路径：fallback。
+    # 分支条件：direction == 'source'；满足时执行对应分支。
+    # 分支条件：0 <= port_index < len(ports)；满足时执行对应分支。
     def _wire_endpoint_port_id(self, edge, direction):
         if direction == "source":
             node_id = _text(edge.source_node_id)
@@ -2274,6 +3333,13 @@ class PracticeSession:
             return _text(ports[port_index].get("id"), fallback)
         return fallback
 
+    # 解析wire端点目标（_resolve_wire_endpoint_target）。
+    # 参数 action_record：动作记录。
+    # 返回路径：action_record。
+    # 返回路径：resolved_action。
+    # 分支条件：not all((_text(action_record.get(field)) for field in endpoint_fields))；满足时执行对应分支。
+    # 分支条件：binding_matches；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def _resolve_wire_endpoint_target(self, action_record):
         endpoint_fields = (
             "sourceComponentId",
@@ -2316,6 +3382,10 @@ class PracticeSession:
             resolved_action["targetIds"] = edge_ids
             return resolved_action
 
+        # 组件matches（component_matches）。
+        # 参数 requested_id：requested标识。
+        # 参数 node_id：节点标识。
+        # 返回路径：requested_id in {node_id, self._simulation_result_device_id(node_id)}。
         def component_matches(requested_id, node_id):
             return requested_id in {node_id, self._simulation_result_device_id(node_id)}
 
@@ -2342,6 +3412,14 @@ class PracticeSession:
         resolved_action["targetIds"] = [edge.id for edge in matches]
         return resolved_action
 
+    # 记录动作（record_action）。
+    # 参数 action：动作。
+    # 参数 steps：步数；默认 1。
+    # 返回路径：cached_result。
+    # 返回路径：self._remember_operation_result(normalized_action, result)。
+    # 分支条件：not isinstance(action, dict)；满足时执行对应分支。
+    # 分支条件：action_record.get('actionType') == 'measurePoint'；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def record_action(self, action, steps=1):
         if not isinstance(action, dict):
             raise SimulationBackendError("INVALID_SCHEMA", "action", "action must be an object")
@@ -2425,6 +3503,8 @@ class PracticeSession:
                     else {}
                 ),
             }
+            if action_record.get("actionType") in {"replaceComponent", "replaceWire"}:
+                result["renderData"] = self._build_display_console_render_data(simulation_result)
             if resolved_component_node_id:
                 result["normalizedAction"]["resolvedTarget"] = {
                     "type": "component",
@@ -2435,6 +3515,15 @@ class PracticeSession:
             self._restore_action_transaction_snapshot(transaction_snapshot)
             raise
 
+    # 记录测量点动作（_record_measure_point_action）。
+    # 参数 action_record：动作记录。
+    # 参数 normalized_action：规范化后的动作。
+    # 参数 steps：步数。
+    # 参数 reference_before：referencebefore。
+    # 返回字段：status（状态）、sessionId（会话标识）、practiceSessionId（实训会话标识）、simulationSessionId（仿真会话标识）、normalizedAction（规范化后的动作）。
+    # 分支条件：measured_point_type != 'virtual'；满足时执行对应分支。
+    # 分支条件：isinstance(self.latest_simulation_result, dict)；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def _record_measure_point_action(self, action_record, normalized_action, steps, reference_before):
         measured_point_type = point_type(self.troubleshooting.d_matrix, action_record.get("pointCode"))
         if measured_point_type != "virtual":
@@ -2473,6 +3562,12 @@ class PracticeSession:
             "normalizedAction": normalized_action,
         }
 
+    # submit（submit）。
+    # 参数 payload：载荷。
+    # 返回字段：status（状态）、sessionId（会话标识）、practiceSessionId（实训会话标识）、simulationSessionId（仿真会话标识）、evaluationReport（evaluation报告）。
+    # 分支条件：not isinstance(payload, dict)；满足时执行对应分支。
+    # 分支条件：not isinstance(final_target_inputs, list) or not final_target_inputs；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def submit(self, payload):
         if not isinstance(payload, dict):
             raise SimulationBackendError("INVALID_SCHEMA", "submission", "submission must be an object")
@@ -2599,6 +3694,9 @@ class PracticeSession:
             "evaluationReport": evaluation_report,
         }
 
+    # 构建recommendation记录（_build_recommendation_record）。
+    # 参数 action_record：动作记录。
+    # 返回字段：stepIndex（阶跃索引）、operationId（操作标识）、actionType（动作类型）、recommendedStep（recommended阶跃）、recommendedPath（recommended路径）、actualPointCode（实际点代码）、actualPointId（实际点标识）、observed（observed）、matchedRecommendedStep（matchedRecommended阶跃）。
     def _build_recommendation_record(self, action_record):
         before_path = self.troubleshooting._next_path()
         recommended_step = before_path["steps"][0] if before_path.get("steps") else None
@@ -2617,6 +3715,9 @@ class PracticeSession:
             ),
         }
 
+    # grade（_grade）。
+    # 参数 score：评分。
+    # 返回路径：grade_for_score(score)。
     @staticmethod
     def _grade(score):
         return grade_for_score(score)

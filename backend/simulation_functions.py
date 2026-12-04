@@ -1,3 +1,6 @@
+# Python 模块：backend/simulation_functions.py。
+# 公开定义：coerce_envelope、is_envelope_collection、coerce_envelope_collection、coerce_envelope_vector、map_envelopes、map_envelope_vector、with_iq、apply_envelope_gain、apply_envelope_amplitude_phase_modulation、apply_envelope_upconversion、apply_envelope_downconversion、apply_envelope_low_pass_filter、apply_envelope_band_pass_filter、apply_envelope_band_stop_filter、power_divide、power_combine、magnitude、limit_envelope_amplitude、rotate_iq、as_float、clamp、floor_power_of_two、fft_radix2、extract_complex_envelope_pulse_features、quantize_bipolar_sample、dequantize_bipolar_code、estimate_fft_peak_frequency、estimate_complex_fft_positive_peak_frequency、limit_rf_amplitude、amplify_rf_signal、amplify_rf_excitation、amplify_rf_power、amplify_rf_final_power_2、amplify_rf_relay、multiplex_wavelength_division、control_rf_beam_array、process_rf_frontend、combine_split_rf_power、adc_convert_rf、dac_convert_rf、adc_codes_to_normalized_iq、normalized_iq_to_dac_codes、dbf_form_baseband_signal、low_pass_rf_filter、high_pass_rf_filter、band_pass_rf_filter、band_pass_fir_filter、band_stop_rf_filter、downconvert_rf_signal、upconvert_rf_signal、sp2t_switch、split_rf_power_2_to_8、select_excitation_signal、control_excitation_power_split、control_rf_channel_amplitude_phase、control_signal_amplitude_phase、select_rf_switch、first_numeric、first_order_response、rate_limit、periodic_gate、pulse_train、deterministic_noise、deterministic_gaussian_noise、select_rf_switch_n。
+# 依赖模块：math。
 """后端射频仿真函数库。
 
 本模块仅依赖 Python 标准库，兼容 Python 3.8.10。后续仿真组件可直接导入
@@ -7,6 +10,11 @@
 import math
 
 
+# 规范化一个 I/Q 复数包络。
+# 参数 value：值。
+# 返回字段：i（i）、q（q）、referenceFrequencyHz（reference频率Hz）、impedanceOhm（impedanceOhm）、unit（单位）。
+# 分支条件：not isinstance(value, dict)；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def coerce_envelope(value):
     """规范化一个 I/Q 复数包络。
 
@@ -38,11 +46,21 @@ def coerce_envelope(value):
     }
 
 
+# 判断输入是否为多路包络列表；是列表返回 True，否则返回 False。
+# 参数 value：值。
+# 返回路径：isinstance(value, list)。
 def is_envelope_collection(value):
     """判断输入是否为多路包络列表；是列表返回 True，否则返回 False。"""
     return isinstance(value, list)
 
 
+# 规范化单路或多路 I/Q 包络，并保持输入结构。
+# 参数 value：值。
+# 返回路径：[coerce_envelope(item) for item in value]。
+# 返回路径：coerce_envelope(value)。
+# 分支条件：is_envelope_collection(value)；满足时执行对应分支。
+# 分支条件：not value；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def coerce_envelope_collection(value):
     """规范化单路或多路 I/Q 包络，并保持输入结构。
 
@@ -63,6 +81,13 @@ def coerce_envelope_collection(value):
     return coerce_envelope(value)
 
 
+# 规范化指定长度的复数包络向量。
+# 参数 value：值。
+# 参数 length：长度；默认 4。
+# 返回路径：envelopes。
+# 分支条件：expected_length < 1；满足时执行对应分支。
+# 分支条件：not is_envelope_collection(value)；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def coerce_envelope_vector(value, length=4):
     """规范化指定长度的复数包络向量。
 
@@ -89,6 +114,12 @@ def coerce_envelope_vector(value, length=4):
     return envelopes
 
 
+# 对单路或任意路数的包络逐路执行变换，并保持输入结构。
+# 参数 value：值。
+# 参数 transform：transform。
+# 返回路径：[transform(envelope, index) for index, envelope in enumerate(envelopes)]。
+# 返回路径：transform(envelopes, 0)。
+# 分支条件：isinstance(envelopes, list)；满足时执行对应分支。
 def map_envelopes(value, transform):
     """对单路或任意路数的包络逐路执行变换，并保持输入结构。
 
@@ -106,6 +137,11 @@ def map_envelopes(value, transform):
     return transform(envelopes, 0)
 
 
+# 对指定长度的复数包络向量逐路执行变换。
+# 参数 value：值。
+# 参数 transform：transform。
+# 参数 length：长度；默认 4。
+# 返回路径：[transform(envelope, index) for index, envelope in enumerate(coerce_envelope_vector(value, length))]。
 def map_envelope_vector(value, transform, length=4):
     """对指定长度的复数包络向量逐路执行变换。
 
@@ -123,6 +159,11 @@ def map_envelope_vector(value, transform, length=4):
     ]
 
 
+# 复制并规范化一个包络，仅替换其 I、Q 分量。
+# 参数 envelope：包络。
+# 参数 i_value：i值。
+# 参数 q_value：q值。
+# 返回路径：normalized。
 def with_iq(envelope, i_value, q_value):
     """复制并规范化一个包络，仅替换其 I、Q 分量。
 
@@ -140,6 +181,10 @@ def with_iq(envelope, i_value, q_value):
     return normalized
 
 
+# 对单路或任意路数的复数包络施加统一的电压增益。
+# 参数 input_envelope：输入包络。
+# 参数 gain_db：增益db；默认 0.0。
+# 返回路径：map_envelopes(input_envelope, lambda envelope, _index: with_iq(envelope, envelope['i'] * scale, envelope['q'] * scale))。
 def apply_envelope_gain(input_envelope, gain_db=0.0):
     """对单路或任意路数的复数包络施加统一的电压增益。
 
@@ -162,6 +207,11 @@ def apply_envelope_gain(input_envelope, gain_db=0.0):
     )
 
 
+# 对单路或任意路数的复数包络施加幅度缩放和相位旋转。
+# 参数 input_envelope：输入包络。
+# 参数 amplitude_scale：幅度缩放；默认 1.0。
+# 参数 phase_shift_deg：相位shiftdeg；默认 0.0。
+# 返回路径：map_envelopes(input_envelope, modulate_one)。
 def apply_envelope_amplitude_phase_modulation(
     input_envelope,
     amplitude_scale=1.0,
@@ -181,6 +231,10 @@ def apply_envelope_amplitude_phase_modulation(
     scale = max(0.0, float(amplitude_scale))
     phase = math.radians(float(phase_shift_deg))
 
+    # modulateone（modulate_one）。
+    # 参数 envelope：包络。
+    # 参数 _index：索引。
+    # 返回路径：with_iq(envelope, scale * output_i, scale * output_q)。
     def modulate_one(envelope, _index):
         output_i, output_q = rotate_iq(envelope["i"], envelope["q"], phase)
         return with_iq(envelope, scale * output_i, scale * output_q)
@@ -188,6 +242,12 @@ def apply_envelope_amplitude_phase_modulation(
     return map_envelopes(input_envelope, modulate_one)
 
 
+# 对单路或任意路数的复数包络逐路上变频。
+# 参数 input_envelope：输入包络。
+# 参数 lo_frequency_hz：lo频率Hz；默认 0.0。
+# 参数 lo_phase_deg：lo相位deg；默认 0.0。
+# 参数 conversion_gain：conversion增益；默认 1.0。
+# 返回路径：map_envelopes(input_envelope, convert_one)。
 def apply_envelope_upconversion(
     input_envelope,
     lo_frequency_hz=0.0,
@@ -210,6 +270,10 @@ def apply_envelope_upconversion(
     gain = max(0.0, float(conversion_gain))
     phase = math.radians(float(lo_phase_deg))
 
+    # 转换one（convert_one）。
+    # 参数 envelope：包络。
+    # 参数 _index：索引。
+    # 返回路径：output。
     def convert_one(envelope, _index):
         output_i, output_q = rotate_iq(envelope["i"], envelope["q"], phase)
         output = with_iq(envelope, gain * output_i, gain * output_q)
@@ -221,6 +285,12 @@ def apply_envelope_upconversion(
     return map_envelopes(input_envelope, convert_one)
 
 
+# 对单路或任意路数的复数包络逐路下变频。
+# 参数 input_envelope：输入包络。
+# 参数 lo_frequency_hz：lo频率Hz；默认 0.0。
+# 参数 lo_phase_deg：lo相位deg；默认 0.0。
+# 参数 conversion_gain：conversion增益；默认 1.0。
+# 返回路径：map_envelopes(input_envelope, convert_one)。
 def apply_envelope_downconversion(
     input_envelope,
     lo_frequency_hz=0.0,
@@ -244,6 +314,11 @@ def apply_envelope_downconversion(
     gain = max(0.0, float(conversion_gain))
     phase = math.radians(float(lo_phase_deg))
 
+    # 转换one（convert_one）。
+    # 参数 envelope：包络。
+    # 参数 _index：索引。
+    # 返回路径：output。
+    # 分支条件：frequency_difference >= 0.0；满足时执行对应分支。
     def convert_one(envelope, _index):
         frequency_difference = envelope["referenceFrequencyHz"] - lo_frequency
         if frequency_difference >= 0.0:
@@ -259,6 +334,13 @@ def apply_envelope_downconversion(
     return map_envelopes(input_envelope, convert_one)
 
 
+# 逐路低通滤波单路或任意路数的复数包络。
+# 参数 input_envelope：输入包络。
+# 参数 cutoff_frequency_hz：cutoff频率Hz；默认 100000.0。
+# 参数 dt：dt；默认 0.0。
+# 参数 state：状态；默认 None。
+# 返回字段：outputs（输出集合）、state（状态）。
+# 分支条件：not isinstance(envelopes, list)；满足时执行对应分支。
 def apply_envelope_low_pass_filter(
     input_envelope,
     cutoff_frequency_hz=100_000.0,
@@ -294,6 +376,10 @@ def apply_envelope_low_pass_filter(
         else 0.0
     )
 
+    # 滤波one（filter_one）。
+    # 参数 envelope：包络。
+    # 参数 lane_state：lane状态。
+    # 返回路径：(with_iq(envelope, output_i, output_q), {'output_i': output_i, 'output_q': output_q, 'referenceFrequencyHz': envelope['referenceFrequencyHz']})。
     def filter_one(envelope, lane_state):
         same_reference = (
             "referenceFrequencyHz" not in lane_state
@@ -330,6 +416,14 @@ def apply_envelope_low_pass_filter(
     }
 
 
+# 逐路带通滤波单路或任意路数的复数包络。
+# 参数 input_envelope：输入包络。
+# 参数 center_frequency_hz：center频率Hz；默认 1000000.0。
+# 参数 bandwidth_hz：bandwidthHz；默认 100000.0。
+# 参数 dt：dt；默认 0.0。
+# 参数 state：状态；默认 None。
+# 返回字段：outputs（输出集合）、state（状态）。
+# 分支条件：not isinstance(envelopes, list)；满足时执行对应分支。
 def apply_envelope_band_pass_filter(
     input_envelope,
     center_frequency_hz=1_000_000.0,
@@ -369,6 +463,10 @@ def apply_envelope_band_pass_filter(
         else 0.0
     )
 
+    # 滤波one（filter_one）。
+    # 参数 envelope：包络。
+    # 参数 lane_state：lane状态。
+    # 返回路径：(with_iq(envelope, output_i, output_q), {'output_i': output_i, 'output_q': output_q})。
     def filter_one(envelope, lane_state):
         in_band = (
             bandwidth > 0.0
@@ -406,6 +504,14 @@ def apply_envelope_band_pass_filter(
     }
 
 
+# 逐路带阻滤波单路或任意路数的复数包络。
+# 参数 input_envelope：输入包络。
+# 参数 center_frequency_hz：center频率Hz；默认 1000000.0。
+# 参数 bandwidth_hz：bandwidthHz；默认 100000.0。
+# 参数 dt：dt；默认 0.0。
+# 参数 state：状态；默认 None。
+# 返回字段：outputs（输出集合）、state（状态）。
+# 分支条件：not isinstance(envelopes, list)；满足时执行对应分支。
 def apply_envelope_band_stop_filter(
     input_envelope,
     center_frequency_hz=1_000_000.0,
@@ -446,6 +552,10 @@ def apply_envelope_band_stop_filter(
         else 0.0
     )
 
+    # 滤波one（filter_one）。
+    # 参数 envelope：包络。
+    # 参数 lane_state：lane状态。
+    # 返回路径：(with_iq(envelope, output_i, output_q), {'output_i': output_i, 'output_q': output_q})。
     def filter_one(envelope, lane_state):
         in_stop_band = (
             bandwidth > 0.0
@@ -483,6 +593,13 @@ def apply_envelope_band_stop_filter(
     }
 
 
+# 将一个复数包络等功率分配为指定路数。
+# 参数 input_envelope：输入包络。
+# 参数 output_count：输出数量。
+# 返回路径：[with_iq(envelope, envelope['i'] * amplitude_scale, envelope['q'] * amplitude_scale) for _ in range(count)]。
+# 分支条件：not count_number.is_integer()；满足时执行对应分支。
+# 分支条件：count < 1；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def power_divide(input_envelope, output_count):
     """将一个复数包络等功率分配为指定路数。
 
@@ -517,6 +634,12 @@ def power_divide(input_envelope, output_count):
     ]
 
 
+# 将任意正偶数路复数包络相干合成为一路。
+# 参数 input_envelopes：输入envelopes。
+# 返回路径：with_iq(reference, sum((envelope['i'] for envelope in envelopes)) * amplitude_scale, sum((envelope['q'] for envelope in envelopes)) * amplitude_scale)。
+# 分支条件：not is_envelope_collection(input_envelopes)；满足时执行对应分支。
+# 分支条件：route_count < 2 or route_count % 2 != 0；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def power_combine(input_envelopes):
     """将任意正偶数路复数包络相干合成为一路。
 
@@ -576,6 +699,9 @@ def power_combine(input_envelopes):
     )
 
 
+# 计算单路 I/Q 复数包络的幅值。
+# 参数 envelope：包络。
+# 返回路径：math.hypot(normalized['i'], normalized['q'])。
 def magnitude(envelope):
     """计算单路 I/Q 复数包络的幅值。
 
@@ -589,6 +715,10 @@ def magnitude(envelope):
     return math.hypot(normalized["i"], normalized["q"])
 
 
+# 限制单路或任意路数复数包络的最大幅值。
+# 参数 input_envelope：输入包络。
+# 参数 limit_amplitude：限制幅度。
+# 返回路径：map_envelopes(input_envelope, limit_one)。
 def limit_envelope_amplitude(input_envelope, limit_amplitude):
     """限制单路或任意路数复数包络的最大幅值。
 
@@ -603,6 +733,10 @@ def limit_envelope_amplitude(input_envelope, limit_amplitude):
     """
     limit = max(0.0, float(limit_amplitude))
 
+    # 限制one（limit_one）。
+    # 参数 envelope：包络。
+    # 参数 _index：索引。
+    # 返回路径：with_iq(envelope, envelope['i'] * scale, envelope['q'] * scale)。
     def limit_one(envelope, _index):
         input_magnitude = magnitude(envelope)
         scale = min(1.0, limit / input_magnitude) if input_magnitude > 0.0 else 1.0
@@ -615,6 +749,11 @@ def limit_envelope_amplitude(input_envelope, limit_amplitude):
     return map_envelopes(input_envelope, limit_one)
 
 
+# 将一个 I/Q 向量逆时针旋转。
+# 参数 i_value：i值。
+# 参数 q_value：q值。
+# 参数 phase_rad：相位rad。
+# 返回路径：(float(i_value) * cosine - float(q_value) * sine, float(i_value) * sine + float(q_value) * cosine)。
 def rotate_iq(i_value, q_value, phase_rad):
     """将一个 I/Q 向量逆时针旋转。
 
@@ -634,6 +773,11 @@ def rotate_iq(i_value, q_value, phase_rad):
     )
 
 
+# 将输入安全转换为有限浮点数。
+# 参数 value：值。
+# 参数 default：默认；默认 0.0。
+# 返回路径：default if default is None else float(default)。
+# 返回路径：numeric if math.isfinite(numeric) else default if default is None else float(default)。
 def as_float(value, default=0.0):
     """将输入安全转换为有限浮点数。
 
@@ -651,6 +795,12 @@ def as_float(value, default=0.0):
     return numeric if math.isfinite(numeric) else (default if default is None else float(default))
 
 
+# 将数值限制在闭区间内。
+# 参数 value：值。
+# 参数 minimum：minimum。
+# 参数 maximum：maximum。
+# 返回路径：min(upper, max(lower, as_float(value, lower)))。
+# 分支条件：lower > upper；满足时执行对应分支。
 def clamp(value, minimum, maximum):
     """将数值限制在闭区间内。
 
@@ -669,6 +819,9 @@ def clamp(value, minimum, maximum):
     return min(upper, max(lower, as_float(value, lower)))
 
 
+# 返回不大于输入值的最大 2 的整数次幂。
+# 参数 value：值。
+# 返回路径：size。
 def floor_power_of_two(value):
     """返回不大于输入值的最大 2 的整数次幂。
 
@@ -686,6 +839,12 @@ def floor_power_of_two(value):
     return size
 
 
+# 计算基 2 的离散傅里叶变换（FFT）。
+# 参数 values：值集合。
+# 返回路径：result。
+# 分支条件：count <= 0 or count & count - 1；满足时执行对应分支。
+# 分支条件：index < bit_reversed；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def fft_radix2(values):
     """计算基 2 的离散傅里叶变换（FFT）。
 
@@ -730,6 +889,12 @@ def fft_radix2(values):
     return result
 
 
+# 估计复数包络样本中最强的带符号基带频率。
+# 参数 samples：采样点集合。
+# 参数 sample_period：采样period。
+# 返回路径：0.0。
+# 返回路径：signed_bin / (count * step)。
+# 分支条件：count < 4 or step <= 0.0 or count & count - 1；满足时执行对应分支。
 def _estimate_envelope_baseband_frequency(samples, sample_period):
     """估计复数包络样本中最强的带符号基带频率。"""
     count = len(samples)
@@ -747,11 +912,23 @@ def _estimate_envelope_baseband_frequency(samples, sample_period):
     return signed_bin / (count * step)
 
 
+# 从复数包络中提取中心频率、重周、脉宽、幅度和脉冲个数。
+# 参数 input_envelope：输入包络。
+# 参数 fft_size：fft尺寸；默认 1024.0。
+# 参数 adc_full_scale：adcfull缩放；默认 0.3。
+# 参数 envelope_threshold_adc：包络阈值adc；默认 6.0。
+# 参数 envelope_smoothing：包络smoothing；默认 1.0。
+# 参数 time：时间；默认 0.0。
+# 参数 dt：dt；默认 0.0。
+# 参数 state：状态；默认 None。
+# 返回字段：outputs（输出集合）、state（状态）。
+# 分支条件：not isinstance(envelopes, list)；满足时执行对应分支。
+# 分支条件：len(samples) < size；满足时执行对应分支。
 def extract_complex_envelope_pulse_features(
     input_envelope,
     fft_size=1024.0,
-    adc_full_scale=1.0,
-    envelope_threshold_adc=12.0,
+    adc_full_scale=0.3,
+    envelope_threshold_adc=6.0,
     envelope_smoothing=1.0,
     time=0.0,
     dt=0.0,
@@ -894,6 +1071,11 @@ def extract_complex_envelope_pulse_features(
     }
 
 
+# 将双极性模拟采样值量化为无符号 ADC 码。
+# 参数 sample：采样。
+# 参数 full_scale_amplitude：full缩放幅度；默认 1.0。
+# 参数 maximum_code：maximum代码；默认 255。
+# 返回路径：int(round((normalized + 1.0) * code_max / 2.0))。
 def quantize_bipolar_sample(sample, full_scale_amplitude=1.0, maximum_code=255):
     """将双极性模拟采样值量化为无符号 ADC 码。
 
@@ -912,6 +1094,11 @@ def quantize_bipolar_sample(sample, full_scale_amplitude=1.0, maximum_code=255):
     return int(round((normalized + 1.0) * code_max / 2.0))
 
 
+# 将无符号 ADC 码恢复为双极性模拟幅度近似值。
+# 参数 code：代码。
+# 参数 full_scale_amplitude：full缩放幅度；默认 1.0。
+# 参数 maximum_code：maximum代码；默认 255。
+# 返回路径：(bounded_code / code_max * 2.0 - 1.0) * full_scale。
 def dequantize_bipolar_code(code, full_scale_amplitude=1.0, maximum_code=255):
     """将无符号 ADC 码恢复为双极性模拟幅度近似值。
 
@@ -929,6 +1116,15 @@ def dequantize_bipolar_code(code, full_scale_amplitude=1.0, maximum_code=255):
     return (bounded_code / code_max * 2.0 - 1.0) * full_scale
 
 
+# 利用单边 FFT 主峰估计实数信号的中心频率。
+# 参数 samples：采样点集合。
+# 参数 sample_period：采样period。
+# 参数 window：窗口；默认 'hann'。
+# 返回路径：0.0。
+# 返回路径：peak_bin / (count * step)。
+# 分支条件：count < 4 or step <= 0.0；满足时执行对应分支。
+# 分支条件：count & count - 1；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def estimate_fft_peak_frequency(samples, sample_period, window="hann"):
     """利用单边 FFT 主峰估计实数信号的中心频率。
 
@@ -964,6 +1160,15 @@ def estimate_fft_peak_frequency(samples, sample_period, window="hann"):
     return peak_bin / (count * step)
 
 
+# Estimate the strongest strictly positive-frequency component of I/Q samples.
+# 参数 samples：采样点集合。
+# 参数 sample_period：采样period。
+# 参数 window：窗口；默认 'hann'。
+# 返回路径：0.0。
+# 返回路径：peak_bin / (count * step)。
+# 分支条件：count < 4 or step <= 0.0；满足时执行对应分支。
+# 分支条件：count & count - 1；满足时执行对应分支。
+# 显式异常：ValueError；调用方需沿现有异常路径处理。
 def estimate_complex_fft_positive_peak_frequency(samples, sample_period, window="hann"):
     """Estimate the strongest strictly positive-frequency component of I/Q samples.
 
@@ -996,6 +1201,10 @@ def estimate_complex_fft_positive_peak_frequency(samples, sample_period, window=
     return peak_bin / (count * step)
 
 
+# 对单个射频时域采样值执行对称限幅。
+# 参数 sample：采样。
+# 参数 maximum_amplitude：maximum幅度。
+# 返回路径：clamp(sample, -limit, limit)。
 def limit_rf_amplitude(sample, maximum_amplitude):
     """对单个射频时域采样值执行对称限幅。
 
@@ -1010,6 +1219,13 @@ def limit_rf_amplitude(sample, maximum_amplitude):
     return clamp(sample, -limit, limit)
 
 
+# 按 dB 增益放大单个射频时域采样值。
+# 参数 sample：采样。
+# 参数 gain_db：增益db；默认 0.0。
+# 参数 maximum_amplitude：maximum幅度；默认 None。
+# 返回路径：output。
+# 返回路径：limit_rf_amplitude(output, maximum_amplitude)。
+# 分支条件：maximum_amplitude is None；满足时执行对应分支。
 def amplify_rf_signal(sample, gain_db=0.0, maximum_amplitude=None):
     """按 dB 增益放大单个射频时域采样值。
 
@@ -1028,6 +1244,11 @@ def amplify_rf_signal(sample, gain_db=0.0, maximum_amplitude=None):
     return limit_rf_amplitude(output, maximum_amplitude)
 
 
+# 射频激励级或驱动级放大。
+# 参数 sample：采样。
+# 参数 gain_db：增益db；默认 0.0。
+# 参数 maximum_output_amplitude：maximum输出幅度；默认 None。
+# 返回路径：amplify_rf_signal(sample, gain_db, maximum_output_amplitude)。
 def amplify_rf_excitation(sample, gain_db=0.0, maximum_output_amplitude=None):
     """射频激励级或驱动级放大。
 
@@ -1042,6 +1263,14 @@ def amplify_rf_excitation(sample, gain_db=0.0, maximum_output_amplitude=None):
     return amplify_rf_signal(sample, gain_db, maximum_output_amplitude)
 
 
+# 射频功率放大并按最大输出功率限幅。
+# 参数 sample：采样。
+# 参数 gain_db：增益db；默认 0.0。
+# 参数 maximum_output_power_watts：maximum输出功率watts；默认 None。
+# 参数 impedance_ohms：impedanceohms；默认 50.0。
+# 返回路径：output。
+# 返回路径：limit_rf_amplitude(output, maximum_peak_amplitude)。
+# 分支条件：maximum_output_power_watts is None；满足时执行对应分支。
 def amplify_rf_power(
     sample,
     gain_db=0.0,
@@ -1069,6 +1298,16 @@ def amplify_rf_power(
     return limit_rf_amplitude(output, maximum_peak_amplitude)
 
 
+# 2 元末级功放：小信号功率放大与栅极控制。
+# 参数 small_signal_inputs：small信号输入集合。
+# 参数 gate_controls：gatecontrols；默认 None。
+# 参数 gain_db：增益db；默认 0.0。
+# 参数 maximum_output_power_watts：maximum输出功率watts；默认 None。
+# 参数 impedance_ohms：impedanceohms；默认 50.0。
+# 参数 gate_threshold：gate阈值；默认 0.5。
+# 返回路径：tuple(outputs)。
+# 分支条件：isinstance(small_signal_inputs, (tuple, list))；满足时执行对应分支。
+# 分支条件：gate_controls is None；满足时执行对应分支。
 def amplify_rf_final_power_2(
     small_signal_inputs,
     gate_controls=None,
@@ -1119,6 +1358,14 @@ def amplify_rf_final_power_2(
     return tuple(outputs)
 
 
+# 中继放大器。
+# 参数 sample：采样。
+# 参数 gain_db：增益db；默认 0.0。
+# 参数 enabled：启用；默认 True。
+# 参数 maximum_output_amplitude：maximum输出幅度；默认 None。
+# 返回路径：0.0。
+# 返回路径：amplify_rf_signal(sample, gain_db, maximum_output_amplitude)。
+# 分支条件：not enabled；满足时执行对应分支。
 def amplify_rf_relay(sample, gain_db=0.0, enabled=True, maximum_output_amplitude=None):
     """中继放大器。
 
@@ -1136,6 +1383,10 @@ def amplify_rf_relay(sample, gain_db=0.0, enabled=True, maximum_output_amplitude
     return amplify_rf_signal(sample, gain_db, maximum_output_amplitude)
 
 
+# 波分复用：将多个通道与波长标识组合为复用谱线。
+# 参数 channel_samples：通道采样点集合。
+# 参数 wavelengths_nm：wavelengthsnm。
+# 返回路径：tuple(((as_float(wavelengths[index]), as_float(samples[index])) for index in range(count)))。
 def multiplex_wavelength_division(channel_samples, wavelengths_nm):
     """波分复用：将多个通道与波长标识组合为复用谱线。
 
@@ -1153,6 +1404,17 @@ def multiplex_wavelength_division(channel_samples, wavelengths_nm):
     return tuple((as_float(wavelengths[index]), as_float(samples[index])) for index in range(count))
 
 
+# 波控阵列：批量执行阵元通道幅相控制和波束扫描。
+# 参数 channel_inputs：通道输入集合。
+# 参数 previous_outputs_iq：前一输出集合iq；默认 None。
+# 参数 input_gain_db：输入增益db；默认 0.0。
+# 参数 amplitude_weights：幅度weights；默认 None。
+# 参数 phase_weights_deg：相位weightsdeg；默认 None。
+# 参数 scan_angle_deg：scanangledeg；默认 0.0。
+# 参数 element_spacing_wavelength：元素spacingwavelength；默认 0.5。
+# 参数 output_filter_cutoff_hz：输出滤波cutoffHz；默认 None。
+# 参数 dt：dt；默认 0.0。
+# 返回路径：tuple((control_rf_channel_amplitude_phase(input_iq=sample, previous_output_iq=previous[index] if index < len(previous) else (0.0, 0.0), input_gain_db=。
 def control_rf_beam_array(
     channel_inputs,
     previous_outputs_iq=None,
@@ -1199,6 +1461,19 @@ def control_rf_beam_array(
     )
 
 
+# 射频前端处理模块：使能、低噪声增益、矢量限幅和输出滤波。
+# 参数 input_iq：输入iq。
+# 参数 previous_output_iq：前一输出iq；默认 (0.0, 0.0)。
+# 参数 enabled：启用；默认 True。
+# 参数 lna_gain_db：lna增益db；默认 0.0。
+# 参数 maximum_output_amplitude：maximum输出幅度；默认 None。
+# 参数 output_filter_cutoff_hz：输出滤波cutoffHz；默认 None。
+# 参数 dt：dt；默认 0.0。
+# 返回路径：(0.0, 0.0)。
+# 返回路径：(output_i, output_q)。
+# 返回路径：(low_pass_rf_filter(output_i, previous_i, output_filter_cutoff_hz, dt), low_pass_rf_filter(output_q, previous_q, output_filter_cutoff_hz, dt))。
+# 分支条件：not enabled；满足时执行对应分支。
+# 分支条件：maximum_output_amplitude is not None；满足时执行对应分支。
 def process_rf_frontend(
     input_iq,
     previous_output_iq=(0.0, 0.0),
@@ -1244,6 +1519,11 @@ def process_rf_frontend(
     )
 
 
+# 合路功分：先相干合路，再等功率分配。
+# 参数 input_samples：输入采样点集合。
+# 参数 output_count：输出数量；默认 1。
+# 参数 insertion_loss_db：insertion丢失db；默认 0.0。
+# 返回路径：_split_rf_power(combined, output_count, insertion_loss_db)。
 def combine_split_rf_power(input_samples, output_count=1, insertion_loss_db=0.0):
     """合路功分：先相干合路，再等功率分配。
 
@@ -1260,6 +1540,14 @@ def combine_split_rf_power(input_samples, output_count=1, insertion_loss_db=0.0)
     return _split_rf_power(combined, output_count, insertion_loss_db)
 
 
+# 射频接收链路单采样点 A/D 转换。
+# 参数 sample：采样。
+# 参数 resolution_bits：resolutionbits；默认 12。
+# 参数 full_scale_amplitude：full缩放幅度；默认 1.0。
+# 参数 offset：偏移；默认 0.0。
+# 返回路径：0。
+# 返回路径：int(math.floor(normalized * maximum_code + 0.5))。
+# 分支条件：full_scale == 0.0；满足时执行对应分支。
 def adc_convert_rf(sample, resolution_bits=12, full_scale_amplitude=1.0, offset=0.0):
     """射频接收链路单采样点 A/D 转换。
 
@@ -1283,6 +1571,14 @@ def adc_convert_rf(sample, resolution_bits=12, full_scale_amplitude=1.0, offset=
     return int(math.floor(normalized * maximum_code + 0.5))
 
 
+# 射频激励链路单采样点 D/A 转换。
+# 参数 code：代码。
+# 参数 resolution_bits：resolutionbits；默认 12。
+# 参数 full_scale_amplitude：full缩放幅度；默认 1.0。
+# 参数 offset：偏移；默认 0.0。
+# 返回路径：as_float(offset)。
+# 返回路径：(normalized * 2.0 - 1.0) * full_scale + as_float(offset)。
+# 分支条件：full_scale == 0.0；满足时执行对应分支。
 def dac_convert_rf(code, resolution_bits=12, full_scale_amplitude=1.0, offset=0.0):
     """射频激励链路单采样点 D/A 转换。
 
@@ -1306,6 +1602,16 @@ def dac_convert_rf(code, resolution_bits=12, full_scale_amplitude=1.0, offset=0.
     return (normalized * 2.0 - 1.0) * full_scale + as_float(offset)
 
 
+# 将两路 ADC 码恢复为归一化数字基带 I/Q。
+# 参数 i_code：i代码。
+# 参数 q_code：q代码。
+# 参数 resolution_bits：resolutionbits；默认 12。
+# 参数 full_scale_amplitude：full缩放幅度；默认 1.0。
+# 参数 i_offset：i偏移；默认 0.0。
+# 参数 q_offset：q偏移；默认 0.0。
+# 返回路径：(0.0, 0.0)。
+# 返回路径：(clamp(restored_i / full_scale, -1.0, 1.0), clamp(restored_q / full_scale, -1.0, 1.0))。
+# 分支条件：full_scale == 0.0；满足时执行对应分支。
 def adc_codes_to_normalized_iq(
     i_code,
     q_code,
@@ -1335,6 +1641,14 @@ def adc_codes_to_normalized_iq(
     return clamp(restored_i / full_scale, -1.0, 1.0), clamp(restored_q / full_scale, -1.0, 1.0)
 
 
+# 将归一化数字基带 I/Q 量化为两路 DAC 输入码。
+# 参数 i_value：i值。
+# 参数 q_value：q值。
+# 参数 resolution_bits：resolutionbits；默认 12。
+# 参数 full_scale_amplitude：full缩放幅度；默认 1.0。
+# 返回路径：(0, 0)。
+# 返回路径：(adc_convert_rf(i_sample, resolution_bits, full_scale), adc_convert_rf(q_sample, resolution_bits, full_scale))。
+# 分支条件：full_scale == 0.0；满足时执行对应分支。
 def normalized_iq_to_dac_codes(i_value, q_value, resolution_bits=12, full_scale_amplitude=1.0):
     """将归一化数字基带 I/Q 量化为两路 DAC 输入码。
 
@@ -1358,6 +1672,13 @@ def normalized_iq_to_dac_codes(i_value, q_value, resolution_bits=12, full_scale_
     )
 
 
+# 将单路基带采样值转换为有限 I/Q 分量。
+# 参数 sample：采样。
+# 返回路径：(as_float(sample.real), as_float(sample.imag))。
+# 返回路径：(as_float(sample[0]), as_float(sample[1]))。
+# 返回路径：(as_float(sample), 0.0)。
+# 分支条件：isinstance(sample, complex)；满足时执行对应分支。
+# 分支条件：isinstance(sample, (tuple, list)) and len(sample) >= 2；满足时执行对应分支。
 def _as_iq_sample(sample):
     """将单路基带采样值转换为有限 I/Q 分量。
 
@@ -1374,6 +1695,11 @@ def _as_iq_sample(sample):
     return as_float(sample), 0.0
 
 
+# 读取指定通道权重。
+# 参数 weights：weights。
+# 参数 index：索引。
+# 参数 default：默认。
+# 返回路径：as_float(source[index], default) if index < len(source) else default。
 def _weight_at(weights, index, default):
     """读取指定通道权重。
 
@@ -1389,6 +1715,11 @@ def _weight_at(weights, index, default):
     return as_float(source[index], default) if index < len(source) else default
 
 
+# DBF 数字波束形成：对多路基带信号执行幅相加权和矢量合成。
+# 参数 samples：采样点集合。
+# 参数 amplitude_weights：幅度weights；默认 None。
+# 参数 phase_weights_deg：相位weightsdeg；默认 None。
+# 返回路径：(total_i, total_q)。
 def dbf_form_baseband_signal(samples, amplitude_weights=None, phase_weights_deg=None):
     """DBF 数字波束形成：对多路基带信号执行幅相加权和矢量合成。
 
@@ -1413,6 +1744,14 @@ def dbf_form_baseband_signal(samples, amplitude_weights=None, phase_weights_deg=
     return total_i, total_q
 
 
+# 一阶低通滤波。
+# 参数 sample：采样。
+# 参数 previous_output：前一输出。
+# 参数 cutoff_frequency_hz：cutoff频率Hz。
+# 参数 dt：dt。
+# 返回路径：previous。
+# 返回路径：previous + clamp(alpha, 0.0, 1.0) * (as_float(sample) - previous)。
+# 分支条件：cutoff <= 0.0 or step <= 0.0；满足时执行对应分支。
 def low_pass_rf_filter(sample, previous_output, cutoff_frequency_hz, dt):
     """一阶低通滤波。
 
@@ -1434,6 +1773,15 @@ def low_pass_rf_filter(sample, previous_output, cutoff_frequency_hz, dt):
     return previous + clamp(alpha, 0.0, 1.0) * (as_float(sample) - previous)
 
 
+# 一阶高通滤波。
+# 参数 sample：采样。
+# 参数 previous_input：前一输入。
+# 参数 previous_output：前一输出。
+# 参数 cutoff_frequency_hz：cutoff频率Hz。
+# 参数 dt：dt。
+# 返回路径：previous。
+# 返回路径：decay * (previous + current - previous_sample)。
+# 分支条件：cutoff < 0.0 or step <= 0.0；满足时执行对应分支。
 def high_pass_rf_filter(sample, previous_input, previous_output, cutoff_frequency_hz, dt):
     """一阶高通滤波。
 
@@ -1461,6 +1809,12 @@ def high_pass_rf_filter(sample, previous_input, previous_output, cutoff_frequenc
     return decay * (previous + current - previous_sample)
 
 
+# 返回已归一化且有效的带通频率范围，或 ``None``。
+# 参数 low_cutoff_frequency_hz：lowcutoff频率Hz。
+# 参数 high_cutoff_frequency_hz：highcutoff频率Hz。
+# 返回路径：None。
+# 返回路径：(low_cutoff, high_cutoff)。
+# 分支条件：low_cutoff < 0.0 or high_cutoff <= low_cutoff；满足时执行对应分支。
 def _valid_rf_band(low_cutoff_frequency_hz, high_cutoff_frequency_hz):
     """返回已归一化且有效的带通频率范围，或 ``None``。"""
     low_cutoff = as_float(low_cutoff_frequency_hz)
@@ -1470,6 +1824,17 @@ def _valid_rf_band(low_cutoff_frequency_hz, high_cutoff_frequency_hz):
     return low_cutoff, high_cutoff
 
 
+# 一阶带通滤波。
+# 参数 sample：采样。
+# 参数 previous_input：前一输入。
+# 参数 previous_high_pass_output：前一high通过输出。
+# 参数 previous_output：前一输出。
+# 参数 low_cutoff_frequency_hz：lowcutoff频率Hz。
+# 参数 high_cutoff_frequency_hz：highcutoff频率Hz。
+# 参数 dt：dt。
+# 返回路径：(previous_high_pass, previous)。
+# 返回路径：(high_pass_output, band_pass_output)。
+# 分支条件：band is None or as_float(dt) <= 0.0；满足时执行对应分支。
 def band_pass_rf_filter(
     sample,
     previous_input,
@@ -1513,6 +1878,18 @@ def band_pass_rf_filter(
     return high_pass_output, band_pass_output
 
 
+# 对单个射频采样执行有状态 FIR 带通滤波。
+# 参数 sample：采样。
+# 参数 center_frequency_hz：center频率Hz。
+# 参数 bandwidth_hz：bandwidthHz。
+# 参数 dt：dt。
+# 参数 state：状态；默认 None。
+# 参数 tap_count：tap数量；默认 129。
+# 返回路径：(0.0, {}, {'low_cutoff_hz': 0.0, 'high_cutoff_hz': 0.0, 'group_delay_samples': 0.0})。
+# 返回路径：band_pass_fir_filter(sample, center_frequency_hz, bandwidth_hz, dt, state={}, tap_count=taps_count)。
+# 返回路径：(filtered_sample, {'configuration': list(configuration), 'input_history': history[-(taps_count - 1):], 'taps': taps}, {'low_cutoff_hz': low_cutoff_hz,。
+# 分支条件：step <= 0.0；满足时执行对应分支。
+# 分支条件：high_cutoff_hz <= low_cutoff_hz；满足时执行对应分支。
 def band_pass_fir_filter(
     sample,
     center_frequency_hz,
@@ -1625,6 +2002,17 @@ def band_pass_fir_filter(
     }
 
 
+# 一阶带阻（陷波）滤波。
+# 参数 sample：采样。
+# 参数 previous_input：前一输入。
+# 参数 previous_high_pass_output：前一high通过输出。
+# 参数 previous_output：前一输出。
+# 参数 low_cutoff_frequency_hz：lowcutoff频率Hz。
+# 参数 high_cutoff_frequency_hz：highcutoff频率Hz。
+# 参数 dt：dt。
+# 返回路径：previous。
+# 返回路径：as_float(sample) - band_pass_output。
+# 分支条件：band is None or as_float(dt) <= 0.0；满足时执行对应分支。
 def band_stop_rf_filter(
     sample,
     previous_input,
@@ -1663,6 +2051,18 @@ def band_stop_rf_filter(
     return as_float(sample) - band_pass_output
 
 
+# 将单路实数射频信号下变频为 I/Q 信号。
+# 参数 rf_sample：射频采样。
+# 参数 lo_frequency_hz：lo频率Hz。
+# 参数 time：时间；默认 0.0。
+# 参数 lo_phase_deg：lo相位deg；默认 0.0。
+# 参数 conversion_gain：conversion增益；默认 1.0。
+# 参数 previous_output_iq：前一输出iq；默认 (0.0, 0.0)。
+# 参数 low_pass_cutoff_hz：low通过cutoffHz；默认 None。
+# 参数 dt：dt；默认 0.0。
+# 返回路径：(mixed_i, mixed_q)。
+# 返回路径：(low_pass_rf_filter(mixed_i, previous_i, low_pass_cutoff_hz, dt), low_pass_rf_filter(mixed_q, previous_q, low_pass_cutoff_hz, dt))。
+# 分支条件：low_pass_cutoff_hz is None；满足时执行对应分支。
 def downconvert_rf_signal(
     rf_sample,
     lo_frequency_hz,
@@ -1706,6 +2106,13 @@ def downconvert_rf_signal(
     )
 
 
+# 将基带 I/Q 信号上变频为单路实数射频信号。
+# 参数 input_iq：输入iq。
+# 参数 lo_frequency_hz：lo频率Hz。
+# 参数 time：时间；默认 0.0。
+# 参数 lo_phase_deg：lo相位deg；默认 0.0。
+# 参数 conversion_gain：conversion增益；默认 1.0。
+# 返回路径：as_float(conversion_gain, 1.0) * (input_i * math.cos(phase) - input_q * math.sin(phase))。
 def upconvert_rf_signal(
     input_iq,
     lo_frequency_hz,
@@ -1736,6 +2143,11 @@ def upconvert_rf_signal(
     )
 
 
+# 将单路射频时域样本等功率分配到多路输出。
+# 参数 sample：采样。
+# 参数 output_count：输出数量。
+# 参数 insertion_loss_db：insertion丢失db；默认 0.0。
+# 返回路径：[output] * count。
 def _split_rf_power(sample, output_count, insertion_loss_db = 0.0):
     """将单路射频时域样本等功率分配到多路输出。
 
@@ -1754,6 +2166,15 @@ def _split_rf_power(sample, output_count, insertion_loss_db = 0.0):
     return [output] * count
 
 
+# SP2T 单刀双掷开关。
+# 参数 input_sample：输入采样。
+# 参数 selected_throw：所选throw；默认 0。
+# 参数 off_value：off值；默认 0.0。
+# 返回路径：(signal, off)。
+# 返回路径：(off, signal)。
+# 返回路径：(off, off)。
+# 分支条件：selected == 0；满足时执行对应分支。
+# 分支条件：selected == 1；满足时执行对应分支。
 def sp2t_switch(input_sample, selected_throw=0, off_value=0.0):
     """SP2T 单刀双掷开关。
 
@@ -1778,6 +2199,11 @@ def sp2t_switch(input_sample, selected_throw=0, off_value=0.0):
     return off, off
 
 
+# 二分八功分：两路输入分别等功率分为四路。
+# 参数 input_a：输入a。
+# 参数 input_b：输入b。
+# 参数 insertion_loss_db：insertion丢失db；默认 0.0。
+# 返回路径：_split_rf_power(input_a, 4, insertion_loss_db) + _split_rf_power(input_b, 4, insertion_loss_db)。
 def split_rf_power_2_to_8(input_a, input_b, insertion_loss_db=0.0):
     """二分八功分：两路输入分别等功率分为四路。
 
@@ -1796,6 +2222,14 @@ def split_rf_power_2_to_8(input_a, input_b, insertion_loss_db=0.0):
     )
 
 
+# 激励信号选择。
+# 参数 excitation_inputs：excitation输入集合。
+# 参数 selected_index：所选索引；默认 0。
+# 参数 enabled：启用；默认 True。
+# 参数 default：默认；默认 0.0。
+# 返回路径：as_float(default)。
+# 返回路径：select_rf_switch(excitation_inputs, selected_index, default)。
+# 分支条件：not enabled；满足时执行对应分支。
 def select_excitation_signal(excitation_inputs, selected_index=0, enabled=True, default=0.0):
     """激励信号选择。
 
@@ -1813,6 +2247,14 @@ def select_excitation_signal(excitation_inputs, selected_index=0, enabled=True, 
     return select_rf_switch(excitation_inputs, selected_index, default)
 
 
+# 激励控制功分。
+# 参数 excitation_sample：excitation采样。
+# 参数 output_enables：输出enables；默认 None。
+# 参数 gain_db：增益db；默认 0.0。
+# 参数 insertion_loss_db：insertion丢失db；默认 0.0。
+# 返回路径：(0.0,) * len(enables)。
+# 返回路径：tuple((active_output if bool(enabled) else 0.0 for enabled in enables))。
+# 分支条件：active_count == 0；满足时执行对应分支。
 def control_excitation_power_split(
     excitation_sample,
     output_enables=None,
@@ -1841,6 +2283,20 @@ def control_excitation_power_split(
     return tuple(active_output if bool(enabled) else 0.0 for enabled in enables)
 
 
+# 通道幅相控制：输入放大、输出滤波和波束扫描。
+# 参数 input_iq：输入iq。
+# 参数 previous_output_iq：前一输出iq；默认 (0.0, 0.0)。
+# 参数 input_gain_db：输入增益db；默认 0.0。
+# 参数 amplitude_weight：幅度weight；默认 1.0。
+# 参数 phase_weight_deg：相位weightdeg；默认 0.0。
+# 参数 scan_angle_deg：scanangledeg；默认 0.0。
+# 参数 element_index：元素索引；默认 0。
+# 参数 element_spacing_wavelength：元素spacingwavelength；默认 0.5。
+# 参数 output_filter_cutoff_hz：输出滤波cutoffHz；默认 None。
+# 参数 dt：dt；默认 0.0。
+# 返回路径：(controlled_i, controlled_q)。
+# 返回路径：(low_pass_rf_filter(controlled_i, previous_i, output_filter_cutoff_hz, dt), low_pass_rf_filter(controlled_q, previous_q, output_filter_cutoff_hz, dt))。
+# 分支条件：output_filter_cutoff_hz is None；满足时执行对应分支。
 def control_rf_channel_amplitude_phase(
     input_iq,
     previous_output_iq=(0.0, 0.0),
@@ -1891,6 +2347,11 @@ def control_rf_channel_amplitude_phase(
     )
 
 
+# 对实数信号执行通用幅度和相位控制。
+# 参数 input_signal：输入信号。
+# 参数 amplitude_scale：幅度缩放；默认 1.0。
+# 参数 phase_shift_deg：相位shiftdeg；默认 0.0。
+# 返回路径：amplitude * math.cos(phase_rad)。
 def control_signal_amplitude_phase(input_signal, amplitude_scale=1.0, phase_shift_deg=0.0):
     """对实数信号执行通用幅度和相位控制。
 
@@ -1912,6 +2373,13 @@ def control_signal_amplitude_phase(input_signal, amplitude_scale=1.0, phase_shif
     return amplitude * math.cos(phase_rad)
 
 
+# 射频多选一开关选择。
+# 参数 inputs：输入集合。
+# 参数 selected_index：所选索引；默认 0。
+# 参数 default：默认；默认 0.0。
+# 返回路径：as_float(default)。
+# 返回路径：as_float(source[index], default)。
+# 分支条件：index < 0 or index >= len(source)；满足时执行对应分支。
 def select_rf_switch(inputs, selected_index=0, default=0.0):
     """射频多选一开关选择。
 
@@ -1934,6 +2402,14 @@ def select_rf_switch(inputs, selected_index=0, default=0.0):
 
 
 
+# 从参数字典中读取第一个有效数值。
+# 参数 parameters：参数。
+# 参数 keys：键集合。
+# 参数 fallback：回退值；默认 0.0。
+# 返回路径：value。
+# 返回路径：as_float(fallback)。
+# 分支条件：key in source；满足时执行对应分支。
+# 分支条件：value is not None；满足时执行对应分支。
 def first_numeric(parameters, keys, fallback=0.0):
     """从参数字典中读取第一个有效数值。
 
@@ -1954,6 +2430,16 @@ def first_numeric(parameters, keys, fallback=0.0):
     return as_float(fallback)
 
 
+# 计算一阶惯性环节在一个仿真步内的输出。
+# 参数 previous：前一。
+# 参数 target：目标。
+# 参数 time_constant：时间constant。
+# 参数 dt：dt。
+# 返回路径：previous_value。
+# 返回路径：target_value。
+# 返回路径：previous_value + alpha * (target_value - previous_value)。
+# 分支条件：step == 0.0；满足时执行对应分支。
+# 分支条件：tau == 0.0；满足时执行对应分支。
 def first_order_response(previous, target, time_constant, dt):
     """计算一阶惯性环节在一个仿真步内的输出。
 
@@ -1978,6 +2464,13 @@ def first_order_response(previous, target, time_constant, dt):
     return previous_value + alpha * (target_value - previous_value)
 
 
+# 按上升和下降速率限制信号变化。
+# 参数 previous：前一。
+# 参数 target：目标。
+# 参数 rise_rate：rise速率。
+# 参数 fall_rate：fall速率。
+# 参数 dt：dt。
+# 返回路径：previous_value + clamp(delta, -limit, limit)。
 def rate_limit(previous, target, rise_rate, fall_rate, dt):
     """按上升和下降速率限制信号变化。
 
@@ -1999,6 +2492,15 @@ def rate_limit(previous, target, rise_rate, fall_rate, dt):
     return previous_value + clamp(delta, -limit, limit)
 
 
+# 判断时间点是否位于周期门控的高电平窗口内。
+# 参数 time：时间。
+# 参数 period：period。
+# 参数 width：宽度。
+# 参数 start：启动；默认 0.0。
+# 返回路径：False。
+# 返回路径：math.fmod(elapsed, cycle) < high_width。
+# 分支条件：cycle <= 0.0；满足时执行对应分支。
+# 分支条件：elapsed < 0.0；满足时执行对应分支。
 def periodic_gate(time, period, width, start=0.0):
     """判断时间点是否位于周期门控的高电平窗口内。
 
@@ -2021,6 +2523,14 @@ def periodic_gate(time, period, width, start=0.0):
     return math.fmod(elapsed, cycle) < high_width
 
 
+# 生成指定时刻的矩形脉冲序列采样值。
+# 参数 time：时间。
+# 参数 amplitude：幅度。
+# 参数 period：period。
+# 参数 width：宽度。
+# 参数 start：启动；默认 0.0。
+# 参数 low_value：low值；默认 0.0。
+# 返回路径：as_float(amplitude) if periodic_gate(time, period, width, start) else as_float(low_value)。
 def pulse_train(time, amplitude, period, width, start=0.0, low_value=0.0):
     """生成指定时刻的矩形脉冲序列采样值。
 
@@ -2038,6 +2548,11 @@ def pulse_train(time, amplitude, period, width, start=0.0, low_value=0.0):
     return as_float(amplitude) if periodic_gate(time, period, width, start) else as_float(low_value)
 
 
+# 生成可复现的伪随机噪声。
+# 参数 seed：种子。
+# 参数 step_index：阶跃索引；默认 0。
+# 参数 time：时间；默认 0.0。
+# 返回路径：(raw - math.floor(raw)) * 2.0 - 1.0。
 def deterministic_noise(seed, step_index=0, time=0.0):
     """生成可复现的伪随机噪声。
 
@@ -2054,6 +2569,11 @@ def deterministic_noise(seed, step_index=0, time=0.0):
     return (raw - math.floor(raw)) * 2.0 - 1.0
 
 
+# Return a reproducible, zero-mean unit-variance Gaussian noise sample.
+# 参数 seed：种子。
+# 参数 step_index：阶跃索引；默认 0。
+# 参数 time：时间；默认 0.0。
+# 返回路径：math.sqrt(-2.0 * math.log(uniform_a)) * math.cos(2.0 * math.pi * uniform_b)。
 def deterministic_gaussian_noise(seed, step_index=0, time=0.0):
     """Return a reproducible, zero-mean unit-variance Gaussian noise sample.
 
@@ -2067,11 +2587,18 @@ def deterministic_gaussian_noise(seed, step_index=0, time=0.0):
     uniform_a = min(max(uniform_a, 1e-12), 1.0 - 1e-12)
     return math.sqrt(-2.0 * math.log(uniform_a)) * math.cos(2.0 * math.pi * uniform_b)
 
+# 射频多选N
+# 参数 inputs：输入集合。
+# 参数 number：数值；默认 0。
+# 参数 mode：模式；默认 1。
+# 返回路径：inputs[(mode - 1) * number:number * mode]。
 def select_rf_switch_n(inputs, number=0, mode=1):
     """射频多选N"""
     mode = max(1, int(mode))
     return inputs[(mode-1)*number:number*mode]
 
+# 模块配置 __all__：全部。
+# 初始化值：['apply_envelope_band_stop_filter', 'apply_envelope_low_pass_filter', 'as_float', 'adc_convert_rf', 'adc_codes_to_normalized_iq', 'amplify_rf_excitati。
 __all__ = [
     "apply_envelope_band_stop_filter",
     "apply_envelope_low_pass_filter",

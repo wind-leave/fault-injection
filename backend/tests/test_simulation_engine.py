@@ -19,6 +19,85 @@ from backend.tests.fixtures import valid_package
 
 
 class SimulationEngineTests(unittest.TestCase):
+    def test_complex_envelope_pulse_feature_vector_reaches_console_with_seven_elements(self):
+        package = {
+            "schemaVersion": 1, "packageId": "pulse-features-vector",
+            "simulationConfig": {"duration": 0.3, "stepSize": 0.1},
+            "nodes": [
+                {"id": "source", "type": "signal_source", "parameters": {
+                    "signalDomain": "rf", "rfModulation": "cw",
+                    "rfComplexEnvelopeVectorLength": 4, "centerFrequencyHz": 20e9, "amplitude": 1,
+                }, "outputs": [{"name": "envelopes", "dataType": "rf_complex_envelope",
+                                "collectionKind": "vector", "vectorLength": 4}]},
+                {"id": "extractor", "type": "simulation_block",
+                 "pythonBinding": {"moduleId": "rf_complex_envelope_pulse_feature_extractor"},
+                 "inputs": [{"name": "input_envelope_vector", "dataType": "rf_complex_envelope",
+                             "collectionKind": "vector", "vectorLength": 4}],
+                 "outputs": [{"id": "output-0", "name": "pulse_features", "dataType": "vector", "vectorLength": 7}]},
+                {"id": "console", "type": "display_console",
+                 "inputs": [{"name": "features", "dataType": "vector", "vectorLength": 7}]},
+            ],
+            "edges": [
+                {"id": "input-wire", "sourceNodeId": "source", "sourcePortIndex": 0, "targetNodeId": "extractor", "targetPortIndex": 0},
+                {"id": "output-wire", "sourceNodeId": "extractor", "sourcePortIndex": 0, "targetNodeId": "console", "targetPortIndex": 0},
+            ],
+            "reportedNodeIds": ["extractor", "console"], "measurementPoints": [], "faultInstances": [],
+        }
+        result = run_simulation(compile_graph(package, ModuleRegistry.from_builtin_manifest()))
+        for step in result["componentOutputs"]["steps"]:
+            for mode in ("actual", "reference"):
+                features = step[mode]["extractor"]["pulse_features"]
+                self.assertEqual(features, [20e9, 0, 0, 255, 1, 0, 0])
+                self.assertEqual(step[mode]["console"]["features"], features)
+
+    def test_component_11_sends_a_seven_element_vector_to_console_without_power(self):
+        registry = ModuleRegistry.from_builtin_manifest()
+        for value in (0.0, -2.5, 7.0):
+            with self.subTest(value=value):
+                package = valid_package()
+                package['nodes'][0]['parameters']['value'] = value
+                component = package['nodes'][1]
+                component['pythonBinding']['moduleId'] = '11'
+                component['powerInputs'] = []
+                component['outputs'] = [
+                    {'id': 'output-0', 'name': 'output_vector', 'dataType': 'vector', 'vectorLength': 7}
+                ]
+                package['nodes'][2]['type'] = 'display_console'
+                package['nodes'][2]['inputs'] = [
+                    {'name': 'console_input', 'dataType': 'vector', 'vectorLength': 7}
+                ]
+                package['measurementPoints'] = []
+                package['reportedNodeIds'] = ['sim-1', 'scope-1']
+                result = run_simulation(compile_graph(package, registry))
+                for step in result['componentOutputs']['steps']:
+                    for mode in ('actual', 'reference'):
+                        self.assertEqual(step[mode]['sim-1'], {'output_vector': [value] * 7})
+                        self.assertEqual(step[mode]['scope-1'], {'console_input': [value] * 7})
+
+    def test_faulty_edge_trace_records_both_sides_without_advancing_delay_twice(self):
+        package = valid_package()
+        package["nodes"][0]["parameters"] = {"waveType": "ramp", "slope": 10.0}
+        package["faultInstances"] = [{"faultId": "delay", "targetId": "edge-sim-scope",
+                                      "faultType": "link_delay", "parameters": {"delaySteps": 1}}]
+        graph = compile_graph(package, ModuleRegistry.from_builtin_manifest())
+        session = SimulationSession(graph)
+        with patch.object(session.fault_runtime, "apply_edge_value", wraps=session.fault_runtime.apply_edge_value) as apply:
+            result = session.step(3)
+        trace = [step["edgeValues"]["edge-sim-scope"] for step in result["componentOutputs"]["steps"]]
+        self.assertEqual([item["source"] for item in trace], [0, 1, 2])
+        self.assertEqual([item["target"] for item in trace], [0, 0, 1])
+        self.assertEqual(len([call for call in apply.call_args_list if call.args[0] == "edge-sim-scope"]), 3)
+
+    def test_faulty_power_edge_is_sampled_even_when_not_traversed_as_a_signal_input(self):
+        package = valid_package()
+        package["nodes"][1]["powerInputs"] = [{"id": "supply", "name": "supply", "voltage": "220VDC", "supplyType": "DC"}]
+        package["edges"][0].update(targetPortIndex=1, lineType="power")
+        package["faultInstances"] = [{"faultId": "power-attenuation", "targetId": "edge-source-sim",
+                                      "faultType": "signal_attenuation", "parameters": {"scale": 0.5}}]
+        result = run_simulation(compile_graph(package, ModuleRegistry.from_builtin_manifest()))
+        self.assertEqual(result["componentOutputs"]["steps"][0]["edgeValues"]["edge-source-sim"],
+                         {"source": 1.0, "target": 0.5})
+
     def assertFloatSeriesEqual(self, actual, expected):
         self.assertEqual(len(actual), len(expected))
         for actual_value, expected_value in zip(actual, expected):

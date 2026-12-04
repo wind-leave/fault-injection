@@ -1,3 +1,12 @@
+// 模块定位：src/services/pythonParserService.js。
+// 公开接口：parsePythonBindingSource、createParseError。
+/**
+ * 创建解析错误（createParseError）。
+ * @param message 消息。
+ * @param line 连线；省略时使用 null。
+ * 返回路径：error。
+ * 成员写入：error.code、error.line；调用时需考虑这些状态变更。
+ */
 function createParseError(message, line = null) {
   const error = new Error(`PYTHON_PARSE_ERROR: ${message}`);
   error.code = 'PYTHON_PARSE_ERROR';
@@ -5,10 +14,21 @@ function createParseError(message, line = null) {
   return error;
 }
 
+/**
+ * 规范化源（normalizeSource）。
+ * @param source 源。
+ * 返回路径：source.replace(/\r\n/g, '\n')。
+ */
 function normalizeSource(source) {
   return source.replace(/\r\n/g, '\n');
 }
 
+/**
+ * 解析模块元数据（parseModuleMetadata）。
+ * @param source 源。
+ * @param fileName 文件名称。
+ * 返回字段：moduleName（module名称）、description（说明）。
+ */
 function parseModuleMetadata(source, fileName) {
   const docstringMatch = source.match(/("""|''')([\s\S]*?)\1/);
   const docBlock = docstringMatch?.[2] ?? '';
@@ -17,6 +37,12 @@ function parseModuleMetadata(source, fileName) {
   return { moduleName, description };
 }
 
+/**
+ * 收集Top级别Functions（collectTopLevelFunctions）。
+ * @param source 源。
+ * 返回路径：functions .sort((left, right) => left.startIndex - right.startIndex) .map((item, index, list) => ({ ...item, endIndex: l。
+ * 分支条件：indent.length !== 0；满足时进入对应处理路径。
+ */
 function collectTopLevelFunctions(source) {
   const regex =
     /(^|\n)([ \t]*)(#\s*@entry\s*\n)?([ \t]*)def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*?)\)\s*(?:->\s*([^\n:]+))?:[ \t]*(?:#\s*(.*))?/g;
@@ -50,6 +76,17 @@ function collectTopLevelFunctions(source) {
     }));
 }
 
+/**
+ * 选取条目函数（pickEntryFunction）。
+ * @param functions functions。
+ * 返回路径：tagged。
+ * 返回路径：processFn。
+ * 分支条件：functions.length === 0；满足时进入对应处理路径。
+ * 分支条件：tagged；满足时进入对应处理路径。
+ * 后续分支条件：processFn；按函数中的先后顺序参与处理。
+ * 后续分支条件：functions.length === 1；按函数中的先后顺序参与处理。
+ * 显式抛错：createParseError；由上层调用链处理失败结果。
+ */
 function pickEntryFunction(functions) {
   if (functions.length === 0) {
     throw createParseError('未找到可识别的入口函数');
@@ -72,6 +109,16 @@ function pickEntryFunction(functions) {
   throw createParseError('找到多个顶层函数，但没有 @entry 或 process 入口');
 }
 
+/**
+ * splitTop级别Comma列表（splitTopLevelCommaList）。
+ * @param text 文本。
+ * 返回路径：parts。
+ * 分支条件：char === '(' || char === '[' || char === '{'；满足时进入对应处理路径。
+ * 分支条件：char === ')' || char === ']' || char === '}'；满足时进入对应处理路径。
+ * 后续分支条件：char === ',' && depth === 0；按函数中的先后顺序参与处理。
+ * 后续分支条件：current.trim()；按函数中的先后顺序参与处理。
+ * 后续分支条件：current.trim()；按函数中的先后顺序参与处理。
+ */
 function splitTopLevelCommaList(text) {
   const parts = [];
   let current = '';
@@ -99,6 +146,11 @@ function splitTopLevelCommaList(text) {
   return parts;
 }
 
+/**
+ * strip角色Prefix（stripRolePrefix）。
+ * @param comment 注释。
+ * 返回路径：String(comment ?? '') .trim() .replace(/^(输入|输出|中间变量|观测变量|可观测变量)\s*[:：]\s* /u, '') .trim()。
+ */
 function stripRolePrefix(comment) {
   return String(comment ?? '')
     .trim()
@@ -106,16 +158,32 @@ function stripRolePrefix(comment) {
     .trim();
 }
 
+/**
+ * clean显示名称（cleanDisplayName）。
+ * @param { name, comment } 按字段解构的输入。
+ * 返回路径：cleanedComment || name。
+ */
 function cleanDisplayName({ name, comment }) {
   const cleanedComment = stripRolePrefix(comment);
   return cleanedComment || name;
 }
 
+/**
+ * 解析角色注释列表（parseRoleCommentList）。
+ * @param comment 注释。
+ * 返回路径：cleaned ? splitTopLevelCommaList(cleaned) : []。
+ */
 function parseRoleCommentList(comment) {
   const cleaned = stripRolePrefix(comment);
   return cleaned ? splitTopLevelCommaList(cleaned) : [];
 }
 
+/**
+ * splitParam签名And注释（splitParamSignatureAndComment）。
+ * @param segment segment。
+ * 返回字段：signature（signature）、comment（comment）。
+ * 分支条件：hashIndex < 0；满足时进入对应处理路径。
+ */
 function splitParamSignatureAndComment(segment) {
   const hashIndex = segment.indexOf('#');
   if (hashIndex < 0) {
@@ -131,6 +199,14 @@ function splitParamSignatureAndComment(segment) {
   };
 }
 
+/**
+ * 解析参数（parseParams）。
+ * @param paramsSource 参数源。
+ * @param baseLine 基础连线。
+ * @param headerComment 头部注释；省略时使用 ''。
+ * 返回路径：rawParts.map((part, index) => { const { signature, comment: inlineComment } = typeof part === 'string' ? splitParamSigna。
+ * 分支条件：paramsSource.includes('#')；满足时进入对应处理路径。
+ */
 function parseParams(paramsSource, baseLine, headerComment = '') {
   const compactComments = parseRoleCommentList(headerComment);
   const namedParameterMarkers = new Set(
@@ -200,6 +276,14 @@ function parseParams(paramsSource, baseLine, headerComment = '') {
   });
 }
 
+/**
+ * 获取函数Body（getFunctionBody）。
+ * @param source 源。
+ * @param fn fn。
+ * 返回路径：''。
+ * 返回路径：fullSlice.slice(headerEndIndex + 1)。
+ * 分支条件：headerEndIndex === -1；满足时进入对应处理路径。
+ */
 function getFunctionBody(source, fn) {
   const fullSlice = source.slice(fn.startIndex, fn.endIndex);
   const headerEndIndex = fullSlice.indexOf('\n');
@@ -209,6 +293,20 @@ function getFunctionBody(source, fn) {
   return fullSlice.slice(headerEndIndex + 1);
 }
 
+/**
+ * 查找Balanced块（findBalancedBlock）。
+ * @param source 源。
+ * @param startIndex 启动索引。
+ * @param openChar 打开Char；省略时使用 '{'。
+ * @param closeChar 关闭Char；省略时使用 '}'。
+ * 返回路径：source.slice(startIndex, index + 1)。
+ * 返回路径：null。
+ * 分支条件：quote；满足时进入对应处理路径。
+ * 分支条件：escaped；满足时进入对应处理路径。
+ * 后续分支条件：char === '\\'；按函数中的先后顺序参与处理。
+ * 后续分支条件：char === quote；按函数中的先后顺序参与处理。
+ * 后续分支条件：char === '"' || char === "'"；按函数中的先后顺序参与处理。
+ */
 function findBalancedBlock(source, startIndex, openChar = '{', closeChar = '}') {
   let depth = 0;
   let quote = '';
@@ -242,6 +340,16 @@ function findBalancedBlock(source, startIndex, openChar = '{', closeChar = '}') 
   return null;
 }
 
+/**
+ * 提取Direct映射键集合（extractDirectMappingKeys）。
+ * @param mappingSource 映射源。
+ * 返回路径：keys。
+ * 分支条件：quote；满足时进入对应处理路径。
+ * 分支条件：escaped；满足时进入对应处理路径。
+ * 后续分支条件：char === '\\'；按函数中的先后顺序参与处理。
+ * 后续分支条件：char === quote；按函数中的先后顺序参与处理。
+ * 后续分支条件：char === '{'；按函数中的先后顺序参与处理。
+ */
 function extractDirectMappingKeys(mappingSource) {
   const keys = [];
   let depth = 0;
@@ -296,6 +404,14 @@ function extractDirectMappingKeys(mappingSource) {
   return keys;
 }
 
+/**
+ * 解析Named输出集合（parseNamedOutputs）。
+ * @param body body。
+ * 返回路径：[]。
+ * 返回路径：mapping ? extractDirectMappingKeys(mapping) : []。
+ * 分支条件：returnIndex < 0；满足时进入对应处理路径。
+ * 分支条件：!outputsMatch；满足时进入对应处理路径。
+ */
 function parseNamedOutputs(body) {
   const returnIndex = body.lastIndexOf('return');
   if (returnIndex < 0) {
@@ -311,6 +427,16 @@ function parseNamedOutputs(body) {
   return mapping ? extractDirectMappingKeys(mapping) : [];
 }
 
+/**
+ * 解析输出集合（parseOutputs）。
+ * @param body body。
+ * @param returnAnnotation 返回Annotation。
+ * 返回路径：namedOutputs.map((name) => ({ name, displayName: name, type: 'float', comment: '' }))。
+ * 返回路径：Array.from({ length: Math.max(1, outputCount) }, (_, index) => { const name = `output_${index}`; const comment = stripRo。
+ * 分支条件：namedOutputs.length；满足时进入对应处理路径。
+ * 分支条件：returnMatch?.[1]；满足时进入对应处理路径。
+ * 后续分支条件：/Tuple?\[/.test(returnAnnotation)；按函数中的先后顺序参与处理。
+ */
 function parseOutputs(body, returnAnnotation) {
   const namedOutputs = parseNamedOutputs(body);
   if (namedOutputs.length) {
@@ -346,6 +472,14 @@ function parseOutputs(body, returnAnnotation) {
   });
 }
 
+/**
+ * 解析Observable变量集合（parseObservableVars）。
+ * @param body body。
+ * 返回路径：vars。
+ * 分支条件：!lines[index].includes('@observable')；满足时进入对应处理路径。
+ * 分支条件：!line；满足时进入对应处理路径。
+ * 后续分支条件：match；按函数中的先后顺序参与处理。
+ */
 function parseObservableVars(body) {
   const lines = body.split('\n');
   const vars = [];
@@ -377,6 +511,11 @@ function parseObservableVars(body) {
   return vars;
 }
 
+/**
+ * 解析Python绑定源（parsePythonBindingSource）。
+ * @param { fileName, source } 按字段解构的输入。
+ * 返回字段：fileName（文件名称）、moduleName（module名称）、description（说明）、entryFunction（条目Function）、inputs（输入集合）、outputs（输出集合）、middleVars（middleVars）、rawSource（原始源）。
+ */
 export function parsePythonBindingSource({ fileName, source }) {
   const normalizedSource = normalizeSource(source);
   const { moduleName, description } = parseModuleMetadata(normalizedSource, fileName);

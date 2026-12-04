@@ -1,12 +1,18 @@
-// 显控台字段配置。
-// 直接修改 DISPLAY_CONSOLE_PRESETS 中对应显控台的 inputs / fields /
-// controls / sharedParameters 即可。
-// inputs 的键依次对应向量元素 1–7：centerFrequency、repetitionPeriod、pulseWidth、
+// 模块定位：src/constants/displayConsoleConfig.js。
+// 公开接口：DISPLAY_CONSOLE_INPUTS、DISPLAY_CONSOLE_VECTOR_PORT_ID、createDisplayConsoleVectorPort、DISPLAY_CONSOLE_COLUMNS、DISPLAY_CONSOLE_PRESETS、createDisplayConsoleConfig、applyDisplayConsoleConfiguration。
+// 显控台内置回退配置。日常部署修改 public/config/display-console.json。
+// 启动时先加载并校验外部 JSON，再导入组件注册表；加载失败时保留本文件的默认值。
+// JSON 可覆盖本文件四个 DISPLAY_CONSOLE_* 数据导出，函数按加载后的数据工作。
+// 默认 inputs 的键依次对应向量元素 1–7：centerFrequency、repetitionPeriod、pulseWidth、
 // amplitude、band、waveform、modulation。每路的 generateMeasurementPoint 独立控制自动测点：
 // true（或省略）= 连线后自动设置；false = 不自动设置。可在各显控台预设中分别修改。
 // 仅修改显示名称时也可使用字符串，例如 centerFrequency: '中心频率（MHz）'。
 // fields 中：label 修改表头，value 修改静态数据；前七个 source: 'input' 字段读取向量元素。
 
+/**
+ * 显示控制台输入集合（DISPLAY_CONSOLE_INPUTS）。
+ * 按声明顺序保存 7 个初始条目；消费者可据此保持配置顺序。
+ */
 export const DISPLAY_CONSOLE_INPUTS = [
   { key: 'centerFrequency', label: '中心频率（MHz）', type: 'float', displayScale: 1e-6, generateMeasurementPoint: true },
   { key: 'repetitionPeriod', label: '重复周期（μs）', type: 'float', displayScale: 1e6, generateMeasurementPoint: true },
@@ -17,14 +23,24 @@ export const DISPLAY_CONSOLE_INPUTS = [
   { key: 'modulation', label: '调制方式编码', type: 'float', generateMeasurementPoint: true }
 ];
 
-export const DISPLAY_CONSOLE_VECTOR_PORT_ID = 'console-input';
+/**
+ * 显示控制台向量端口标识（DISPLAY_CONSOLE_VECTOR_PORT_ID）。
+ * 初始值：'console-input'。
+ */
+export let DISPLAY_CONSOLE_VECTOR_PORT_ID = 'console-input';
 
+/**
+ * 创建显示控制台向量端口（createDisplayConsoleVectorPort）。
+ * @param inputs 输入集合；省略时使用 DISPLAY_CONSOLE_INPUTS。
+ * @param port 端口；省略时使用 {}。
+ * 返回字段：id（标识）、name（名称）、dataType（数据类型）、vectorLength（向量Length）、vectorElementNames（向量ElementNames）、elementNames（elementNames）。
+ */
 export function createDisplayConsoleVectorPort(inputs = DISPLAY_CONSOLE_INPUTS, port = {}) {
   const vectorElementNames = DISPLAY_CONSOLE_INPUTS.map((input, index) =>
     String(inputs[index]?.label || input.label));
   return {
     id: String(port.id || DISPLAY_CONSOLE_VECTOR_PORT_ID),
-    name: String(port.name || '七路参数输入'),
+    name: String(port.name || (DISPLAY_CONSOLE_INPUTS.length === 7 ? '七路参数输入' : `${DISPLAY_CONSOLE_INPUTS.length}路参数输入`)),
     dataType: 'vector',
     vectorLength: DISPLAY_CONSOLE_INPUTS.length,
     vectorElementNames,
@@ -32,6 +48,10 @@ export function createDisplayConsoleVectorPort(inputs = DISPLAY_CONSOLE_INPUTS, 
   };
 }
 
+/**
+ * 显示控制台列集合（DISPLAY_CONSOLE_COLUMNS）。
+ * 按声明顺序保存 16 个初始条目；消费者可据此保持配置顺序。
+ */
 export const DISPLAY_CONSOLE_COLUMNS = [
   { key: 'serialNumber', label: '序号', value: '1' },
   { key: 'centerFrequency', label: '中心频率（MHz）', source: 'input', inputIndex: 0 },
@@ -51,13 +71,19 @@ export const DISPLAY_CONSOLE_COLUMNS = [
   { key: 'remark', label: '备注', value: '--' }
 ];
 
-// 每个对象就是左侧一个显控台。可选的 ports 数组定义多个七元向量输入端口；
-// 每个端口对应显控台表格的一行，必须给出稳定且互不重复的 id，可用 name 和 inputs 覆盖该行名称及七路配置。
+// 每个对象就是左侧一个显控台。可选的 ports 数组定义多个向量输入端口；
+// 每个端口对应表格一行，向量长度由 DISPLAY_CONSOLE_INPUTS 决定。
+// 必须给出稳定且互不重复的 id，可用 name 和 inputs 覆盖该行名称及元素配置。
 // 例如 ports: [{ id: 'console-input', name: '通道 A' }, { id: 'console-input-2', name: '通道 B' }]。
 // 未配置 ports 时保持原有的单端口行为。
 // 复制一个对象并改成 display_console_3，即可新增显控台 3。
 // 各显控台的字段分别写在这里，互不影响。
+/**
+ * 显示控制台PRESETS（DISPLAY_CONSOLE_PRESETS）。
+ * 字段索引：display_console_1、display_console_2、display_console_3、display_console_4、display_console_5、display_console_6、display_console_7。
+ */
 export const DISPLAY_CONSOLE_PRESETS = {
+  // 显示控制台1（display_console_1）：使用嵌套对象保存该项配置。
   display_console_1: {
     name: '显控台 1',
     inputs: {
@@ -119,6 +145,7 @@ export const DISPLAY_CONSOLE_PRESETS = {
       }
     ]
   },
+  // 显示控制台2（display_console_2）：使用嵌套对象保存该项配置。
   display_console_2: {
     name: '显控台 2',
     inputs: {
@@ -162,6 +189,7 @@ export const DISPLAY_CONSOLE_PRESETS = {
       }
     ]
   },
+  // 显示控制台3（display_console_3）：使用嵌套对象保存该项配置。
   display_console_3: {
     name: '显控台 3',
     inputs: {
@@ -191,6 +219,7 @@ export const DISPLAY_CONSOLE_PRESETS = {
       }
     ]
   },
+  // 显示控制台4（display_console_4）：使用嵌套对象保存该项配置。
   display_console_4: {
     name: '显控台 4',
     inputs: {
@@ -221,6 +250,7 @@ export const DISPLAY_CONSOLE_PRESETS = {
       }
     ]
   },
+  // 显示控制台5（display_console_5）：使用嵌套对象保存该项配置。
   display_console_5: {
     name: '显控台 5',
     inputs: {
@@ -243,6 +273,7 @@ export const DISPLAY_CONSOLE_PRESETS = {
       }
     ]
   },
+  // 显示控制台6（display_console_6）：使用嵌套对象保存该项配置。
   display_console_6: {
     name: '显控台 6',
     inputs: {
@@ -265,6 +296,7 @@ export const DISPLAY_CONSOLE_PRESETS = {
       }
     ]
   },
+  // 显示控制台7（display_console_7）：使用嵌套对象保存该项配置。
   display_console_7: {
     name: '显控台 7',
     inputs: {
@@ -289,9 +321,20 @@ export const DISPLAY_CONSOLE_PRESETS = {
   }
 };
 
+/**
+ * 创建显示控制台配置（createDisplayConsoleConfig）。
+ * @param preset preset；省略时使用 {}。
+ * 返回字段：inputs（输入集合）、ports（端口集合）、columns（列集合）、controls（controls）、sharedParameters（共享参数）。
+ */
 export function createDisplayConsoleConfig(preset = {}) {
   const inputSettings = preset.inputs ?? {};
   const fields = preset.fields ?? {};
+  /**
+   * 解析输入集合（resolveInputs）。
+   * @param settings settings；省略时使用 {}。
+   * @param defaults 默认值集合；省略时使用 DISPLAY_CONSOLE_INPUTS。
+   * 返回路径：DISPLAY_CONSOLE_INPUTS.map((input, index) => { const setting = settings[input.key]; const overrides = setting && typeof 。
+   */
   const resolveInputs = (settings = {}, defaults = DISPLAY_CONSOLE_INPUTS) => DISPLAY_CONSOLE_INPUTS.map((input, index) => {
     const setting = settings[input.key];
     const overrides = setting && typeof setting === 'object' ? setting : {};
@@ -309,7 +352,7 @@ export function createDisplayConsoleConfig(preset = {}) {
     inputs,
     ports: configuredPorts.map((port, index) => ({
       id: String(port?.id || (index === 0 ? DISPLAY_CONSOLE_VECTOR_PORT_ID : `${DISPLAY_CONSOLE_VECTOR_PORT_ID}-${index + 1}`)),
-      name: String(port?.name || (index === 0 ? '七路参数输入' : `七路参数输入 ${index + 1}`)),
+      name: String(port?.name || `${DISPLAY_CONSOLE_INPUTS.length === 7 ? '七路参数输入' : `${DISPLAY_CONSOLE_INPUTS.length}路参数输入`}${index === 0 ? '' : ` ${index + 1}`}`),
       inputs: resolveInputs(port?.inputs, inputs)
     })),
     columns: DISPLAY_CONSOLE_COLUMNS.map((column) => ({
@@ -331,4 +374,20 @@ export function createDisplayConsoleConfig(preset = {}) {
       }))
       : []
   };
+}
+
+// Called only after the complete runtime document has been validated. Preserve
+// array/object identities for all existing importers and the legacy runtime.
+/**
+ * 应用显示控制台配置（applyDisplayConsoleConfiguration）。
+ * @param configuration 配置。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
+export function applyDisplayConsoleConfiguration(configuration) {
+  const next = JSON.parse(JSON.stringify(configuration));
+  DISPLAY_CONSOLE_INPUTS.splice(0, DISPLAY_CONSOLE_INPUTS.length, ...next.DISPLAY_CONSOLE_INPUTS);
+  DISPLAY_CONSOLE_COLUMNS.splice(0, DISPLAY_CONSOLE_COLUMNS.length, ...next.DISPLAY_CONSOLE_COLUMNS);
+  DISPLAY_CONSOLE_VECTOR_PORT_ID = next.DISPLAY_CONSOLE_VECTOR_PORT_ID;
+  for (const key of Object.keys(DISPLAY_CONSOLE_PRESETS)) delete DISPLAY_CONSOLE_PRESETS[key];
+  Object.assign(DISPLAY_CONSOLE_PRESETS, next.DISPLAY_CONSOLE_PRESETS);
 }

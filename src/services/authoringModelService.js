@@ -1,21 +1,53 @@
+// 模块定位：src/services/authoringModelService.js。
+// 公开接口：AUTHORING_SCHEMA_VERSION、createEmptyAuthoringPackage、normalizeAuthoringPackage、upsertById。
+/**
+ * 编制结构定义版本（AUTHORING_SCHEMA_VERSION）。
+ * 初始值：'3.0'。
+ */
 export const AUTHORING_SCHEMA_VERSION = '3.0';
 
+/**
+ * 复制（clone）。
+ * @param value 值。
+ * 返回路径：JSON.parse(JSON.stringify(value ?? null))。
+ */
 function clone(value) {
   return JSON.parse(JSON.stringify(value ?? null));
 }
 
+/**
+ * 数组或空（arrayOrEmpty）。
+ * @param value 值。
+ * 返回路径：Array.isArray(value) ? clone(value) : []。
+ */
 function arrayOrEmpty(value) {
   return Array.isArray(value) ? clone(value) : [];
 }
 
+/**
+ * 对象或空（objectOrEmpty）。
+ * @param value 值。
+ * 返回路径：value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {}。
+ */
 function objectOrEmpty(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {};
 }
 
+/**
+ * 文本（text）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 ''。
+ * 返回路径：typeof value === 'string' && value.trim() ? value.trim() : fallback。
+ */
 function text(value, fallback = '') {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
+/**
+ * 创建空编制包（createEmptyAuthoringPackage）。
+ * @param { modelId = 'untitled-model', modelName = '未命名模型' } 按字段解构的输入；省略时使用 {}。
+ * 返回字段：schemaVersion（结构定义版本）、packageType（包类型）、modelInfo（模型Info）、componentTemplates（组件模板集合）、systemModel（系统模型）、faultTypeCatalog（故障类型目录）、faultCapabilityMap（故障Capability映射）、faultInstances（故障Instances）、diagnosticModel（诊断模型）、pythonModules（PythonModules）。
+ */
 export function createEmptyAuthoringPackage({ modelId = 'untitled-model', modelName = '未命名模型' } = {}) {
   return {
     schemaVersion: AUTHORING_SCHEMA_VERSION,
@@ -41,6 +73,11 @@ export function createEmptyAuthoringPackage({ modelId = 'untitled-model', modelN
   };
 }
 
+/**
+ * 规范化编制包（normalizeAuthoringPackage）。
+ * @param pkg 包；省略时使用 {}。
+ * 返回字段：schemaVersion（结构定义版本）、packageType（包类型）、modelInfo（模型Info）、componentTemplates（组件模板集合）、systemModel（系统模型）、faultTypeCatalog（故障类型目录）、faultCapabilityMap（故障Capability映射）、faultInstances（故障Instances）、diagnosticModel（诊断模型）、pythonModules（PythonModules）。
+ */
 export function normalizeAuthoringPackage(pkg = {}) {
   const source = objectOrEmpty(pkg);
   const base = createEmptyAuthoringPackage({
@@ -81,6 +118,17 @@ export function normalizeAuthoringPackage(pkg = {}) {
 };
 }
 
+/**
+ * upsert按标识（upsertById）。
+ * @param list 列表。
+ * @param record 记录。
+ * @param idKey 标识键；省略时使用 'id'。
+ * 返回路径：[...items, nextRecord]。
+ * 返回路径：items.map((item, itemIndex) => (itemIndex === index ? nextRecord : item))。
+ * 分支条件：!recordId；满足时进入对应处理路径。
+ * 分支条件：index === -1；满足时进入对应处理路径。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
 export function upsertById(list, record, idKey = 'id') {
   const items = arrayOrEmpty(list);
   const nextRecord = clone(record);

@@ -1,3 +1,6 @@
+// 模块定位：src/services/propertyPanelSchema.js。
+// 公开接口：getComponentPropertySchema、renderPropertyFieldsFromSchema、renderPropertyOverviewFieldsFromSchema、readPropertyValuesFromSchema。
+// 依赖入口：./signalSourceDomainService.js。
 import {
   RF_VECTOR_LENGTH_LIMITS,
   formatRfVectorValues,
@@ -7,8 +10,16 @@ import {
   normalizeSignalSourceProps
 } from './signalSourceDomainService.js';
 
+/**
+ * 端口FORMATS（PORT_FORMATS）。
+ * 按声明顺序保存 5 个初始条目；消费者可据此保持配置顺序。
+ */
 const PORT_FORMATS = ['标量', '向量', '矩阵', '布尔', '事件'];
 
+/**
+ * WAVE类型选项（WAVE_TYPE_OPTIONS）。
+ * 按声明顺序保存 6 个初始条目；消费者可据此保持配置顺序。
+ */
 const WAVE_TYPE_OPTIONS = [
   { value: 'sine', label: '正弦' },
   { value: 'step', label: '阶跃' },
@@ -18,6 +29,10 @@ const WAVE_TYPE_OPTIONS = [
   { value: 'noise', label: '噪声' }
 ];
 
+/**
+ * WAVE类型别名集合（WAVE_TYPE_ALIASES）。
+ * 字段索引：正弦、阶跃、常值、斜坡、脉冲、噪声。
+ */
 const WAVE_TYPE_ALIASES = {
   正弦: 'sine',
   阶跃: 'step',
@@ -27,6 +42,10 @@ const WAVE_TYPE_ALIASES = {
   噪声: 'noise'
 };
 
+/**
+ * DIGITAL模式选项（DIGITAL_MODE_OPTIONS）。
+ * 按声明顺序保存 4 个初始条目；消费者可据此保持配置顺序。
+ */
 const DIGITAL_MODE_OPTIONS = [
   { value: 'boolean', label: '布尔取值' },
   { value: 'level', label: '双值电平' },
@@ -34,6 +53,10 @@ const DIGITAL_MODE_OPTIONS = [
   { value: 'generic', label: '通用信号' }
 ];
 
+/**
+ * 命令类型选项（COMMAND_TYPE_OPTIONS）。
+ * 按声明顺序保存 4 个初始条目；消费者可据此保持配置顺序。
+ */
 const COMMAND_TYPE_OPTIONS = [
   { value: 'control', label: '控制指令' },
   { value: 'bus-message', label: '总线报文' },
@@ -41,6 +64,10 @@ const COMMAND_TYPE_OPTIONS = [
   { value: 'mode', label: '模式指令' }
 ];
 
+/**
+ * 射频MODULATION选项（RF_MODULATION_OPTIONS）。
+ * 按声明顺序保存 6 个初始条目；消费者可据此保持配置顺序。
+ */
 const RF_MODULATION_OPTIONS = [
   { value: 'cw', label: '连续波（CW）' },
   { value: 'am', label: '幅度调制（AM）' },
@@ -50,6 +77,10 @@ const RF_MODULATION_OPTIONS = [
   { value: 'digital', label: '数字调制' }
 ];
 
+/**
+ * 万用表模式选项（MULTIMETER_MODE_OPTIONS）。
+ * 按声明顺序保存 6 个初始条目；消费者可据此保持配置顺序。
+ */
 const MULTIMETER_MODE_OPTIONS = [
   { value: '直流电压', label: '直流电压' },
   { value: '交流电压', label: '交流电压' },
@@ -59,14 +90,27 @@ const MULTIMETER_MODE_OPTIONS = [
   { value: '通断', label: '通断' }
 ];
 
+/**
+ * 选择选项OVERRIDES（SELECT_OPTION_OVERRIDES）。
+ * 字段索引：waveType、digitalMode、commandType、measurementMode。
+ */
 const SELECT_OPTION_OVERRIDES = {
+  // wave类型（waveType）：由 WAVE_TYPE_OPTIONS 提供。
   waveType: WAVE_TYPE_OPTIONS,
+  // digital模式（digitalMode）：由 DIGITAL_MODE_OPTIONS 提供。
   digitalMode: DIGITAL_MODE_OPTIONS,
+  // 命令类型（commandType）：由 COMMAND_TYPE_OPTIONS 提供。
   commandType: COMMAND_TYPE_OPTIONS,
+  // 测量模式（measurementMode）：由 MULTIMETER_MODE_OPTIONS 提供。
   measurementMode: MULTIMETER_MODE_OPTIONS
 };
 
+/**
+ * 属性SCHEMAS（PROPERTY_SCHEMAS）。
+ * 字段索引：signal_source、flow_block、gain_block、sum_block、mux_block、instrument_scope、instrument_spectrum、instrument_logger、instrument_multimeter。
+ */
 const PROPERTY_SCHEMAS = {
+  // 信号源（signal_source）：使用嵌套对象保存该项配置。
   signal_source: {
     type: 'signal_source',
     groups: [
@@ -186,6 +230,7 @@ const PROPERTY_SCHEMAS = {
       }
     ]
   },
+  // 流程块（flow_block）：使用嵌套对象保存该项配置。
   flow_block: {
     type: 'flow_block',
     groups: [
@@ -201,6 +246,7 @@ const PROPERTY_SCHEMAS = {
       }
     ]
   },
+  // 增益块（gain_block）：使用嵌套对象保存该项配置。
   gain_block: {
     type: 'gain_block',
     groups: [
@@ -242,6 +288,7 @@ const PROPERTY_SCHEMAS = {
       }
     ]
   },
+  // instrument示波器（instrument_scope）：使用嵌套对象保存该项配置。
   instrument_scope: {
     type: 'instrument_scope',
     groups: [
@@ -259,6 +306,7 @@ const PROPERTY_SCHEMAS = {
       }
     ]
   },
+  // instrument频谱（instrument_spectrum）：使用嵌套对象保存该项配置。
   instrument_spectrum: {
     type: 'instrument_spectrum',
     groups: [
@@ -302,10 +350,20 @@ const PROPERTY_SCHEMAS = {
   }
 };
 
+/**
+ * deep复制（deepClone）。
+ * @param value 值。
+ * 返回路径：JSON.parse(JSON.stringify(value))。
+ */
 function deepClone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+/**
+ * 转义HTML（escapeHtml）。
+ * @param value 值；省略时使用 ''。
+ * 返回路径：String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"', '&quot;') .re。
+ */
 function escapeHtml(value = '') {
   return String(value)
     .replaceAll('&', '&amp;')
@@ -315,11 +373,23 @@ function escapeHtml(value = '') {
     .replaceAll("'", '&#39;');
 }
 
+/**
+ * 规范化文本值（normalizeTextValue）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 ''。
+ * 返回路径：text || fallback。
+ */
 function normalizeTextValue(value, fallback = '') {
   const text = String(value ?? '').trim();
   return text || fallback;
 }
 
+/**
+ * 规范化Integer（normalizeInteger）。
+ * @param value 值。
+ * @param field 字段。
+ * 返回路径：Number.isFinite(Number(field.max)) ? Math.min(Number(field.max), withMin) : withMin。
+ */
 function normalizeInteger(value, field) {
   const fallback = Number.isFinite(Number(field.fallback)) ? Number(field.fallback) : 0;
   const parsed = Number.parseInt(value, 10);
@@ -328,6 +398,12 @@ function normalizeInteger(value, field) {
   return Number.isFinite(Number(field.max)) ? Math.min(Number(field.max), withMin) : withMin;
 }
 
+/**
+ * 规范化Signs（normalizeSigns）。
+ * @param value 值。
+ * @param inputCount 输入数量；省略时使用 2。
+ * 返回路径：Array.from({ length: inputCount }, (_, index) => ( source[index] === '-' ? '-' : '+' ))。
+ */
 function normalizeSigns(value, inputCount = 2) {
   const source = Array.isArray(value)
     ? value
@@ -340,6 +416,11 @@ function normalizeSigns(value, inputCount = 2) {
   ));
 }
 
+/**
+ * 规范化万用表测量模式（normalizeMultimeterMeasurementMode）。
+ * @param value 值。
+ * 返回路径：aliases[raw] || raw || '直流电压'。
+ */
 function normalizeMultimeterMeasurementMode(value) {
   const raw = String(value ?? '').trim();
   const aliases = {
@@ -353,6 +434,18 @@ function normalizeMultimeterMeasurementMode(value) {
   return aliases[raw] || raw || '直流电压';
 }
 
+/**
+ * 获取字段值（getFieldValue）。
+ * @param node 节点。
+ * @param field 字段。
+ * 返回路径：node?.id ?? ''。
+ * 返回路径：normalizeSigns(raw ?? field.fallback, node?.props?.[field.inputCountKey] ?? 2).join(' ')。
+ * 分支条件：field.key === 'componentId'；满足时进入对应处理路径。
+ * 分支条件：field.valueType === 'signs'；满足时进入对应处理路径。
+ * 后续分支条件：field.key === 'waveType'；按函数中的先后顺序参与处理。
+ * 后续分支条件：field.key === 'measurementMode'；按函数中的先后顺序参与处理。
+ * 后续分支条件：field.key === 'centerFrequency'；按函数中的先后顺序参与处理。
+ */
 function getFieldValue(node, field) {
   if (field.key === 'componentId') {
     return node?.id ?? '';
@@ -378,6 +471,15 @@ function getFieldValue(node, field) {
   return raw ?? field.fallback ?? '';
 }
 
+/**
+ * 构建选择选项（buildSelectOptions）。
+ * @param options 选项。
+ * @param selected 所选。
+ * @param helper helper。
+ * 返回路径：helper(options, selected)。
+ * 返回路径：options.map((option) => { const optionValue = typeof option === 'object' ? String(option.value) : String(option); const 。
+ * 分支条件：typeof helper === 'function'；满足时进入对应处理路径。
+ */
 function buildSelectOptions(options, selected, helper) {
   if (typeof helper === 'function') {
     return helper(options, selected);
@@ -391,6 +493,11 @@ function buildSelectOptions(options, selected, helper) {
   }).join('');
 }
 
+/**
+ * splitDigitalGear值集合（splitDigitalGearValues）。
+ * @param value 值。
+ * 返回路径：String(value ?? '') .split(/[,，;；|]/) .map((item) => item.trim()) .filter(Boolean)。
+ */
 function splitDigitalGearValues(value) {
   return String(value ?? '')
     .split(/[,，;；|]/)
@@ -398,6 +505,13 @@ function splitDigitalGearValues(value) {
     .filter(Boolean);
 }
 
+/**
+ * 获取DigitalGear值集合（getDigitalGearValues）。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回路径：values.length ? values : ['0', '1']。
+ * 返回路径：[ String(props.lowLevel ?? '0'), String(props.highLevel ?? '1') ]。
+ * 分支条件：props.digitalMode === 'enum'；满足时进入对应处理路径。
+ */
 function getDigitalGearValues(props = {}) {
   if (props.digitalMode === 'enum') {
     const values = splitDigitalGearValues(props.enumValues);
@@ -409,11 +523,22 @@ function getDigitalGearValues(props = {}) {
   ];
 }
 
+/**
+ * 数值或回退值（numberOrFallback）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 0。
+ * 返回路径：Number.isFinite(numeric) ? numeric : fallback。
+ */
 function numberOrFallback(value, fallback = 0) {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : fallback;
 }
 
+/**
+ * 获取DigitalGenericBounds（getDigitalGenericBounds）。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回字段：min（最小值）、max（最大值）。
+ */
 function getDigitalGenericBounds(props = {}) {
   const rawMin = numberOrFallback(props.minValue, 0);
   const rawMax = numberOrFallback(props.maxValue, 100);
@@ -423,16 +548,37 @@ function getDigitalGenericBounds(props = {}) {
   };
 }
 
+/**
+ * 限制数值（clampNumber）。
+ * @param value 值。
+ * @param min 最小值。
+ * @param max 最大值。
+ * 返回路径：Math.min(max, Math.max(min, numeric))。
+ */
 function clampNumber(value, min, max) {
   const numeric = numberOrFallback(value, min);
   return Math.min(max, Math.max(min, numeric));
 }
 
+/**
+ * 获取DigitalGear索引（getDigitalGearIndex）。
+ * @param value 值。
+ * @param gears gears。
+ * 返回路径：index >= 0 ? index : 0。
+ */
 function getDigitalGearIndex(value, gears) {
   const index = gears.findIndex((gear) => String(gear) === String(value));
   return index >= 0 ? index : 0;
 }
 
+/**
+ * 渲染Digital当前值字段（renderDigitalCurrentValueField）。
+ * @param node 节点。
+ * @param field 字段。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：` <div class="digital-current-control" data-digital-current-control> <div class="digital-current-control__row"> <input i。
+ * 分支条件：props.digitalMode === 'generic'；满足时进入对应处理路径。
+ */
 function renderDigitalCurrentValueField(node, field, helpers = {}) {
   const escape = helpers.escapeHtml || escapeHtml;
   const props = node?.props ?? {};
@@ -462,6 +608,16 @@ function renderDigitalCurrentValueField(node, field, helpers = {}) {
     </div>`;
 }
 
+/**
+ * 渲染DigitalGear配置字段（renderDigitalGearConfigField）。
+ * @param node 节点。
+ * @param field 字段。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：` <div class="digital-gear-config digital-gear-config--generic" data-digital-gear-config> <input id="prop-enumValues" ty。
+ * 返回路径：` <div class="digital-gear-config" data-digital-gear-config> <input id="prop-enumValues" type="hidden" value="${escape(g。
+ * 分支条件：props.digitalMode === 'generic'；满足时进入对应处理路径。
+ * 分支条件：props.digitalMode === 'enum'；满足时进入对应处理路径。
+ */
 function renderDigitalGearConfigField(node, field, helpers = {}) {
   const escape = helpers.escapeHtml || escapeHtml;
   const props = node?.props ?? {};
@@ -516,6 +672,15 @@ function renderDigitalGearConfigField(node, field, helpers = {}) {
     </div>`;
 }
 
+/**
+ * 渲染射频向量值集合字段（renderRfVectorValuesField）。
+ * @param node 节点。
+ * @param field 字段。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：` <div class="rf-vector-config" data-rf-vector-config="item"> <div class="props-help">每项为相对射频波形的幅度系数。</div> <div class="。
+ * 返回路径：` <div class="rf-vector-config" data-rf-vector-config="batch"> <div class="props-help">按顺序输入 ${length} 项幅度系数，使用逗号分隔。</di。
+ * 分支条件：props.rfVectorConfigMode === 'item'；满足时进入对应处理路径。
+ */
 function renderRfVectorValuesField(node, field, helpers = {}) {
   const escape = helpers.escapeHtml || escapeHtml;
   const props = normalizeSignalSourceProps(node?.props ?? {});
@@ -544,6 +709,19 @@ function renderRfVectorValuesField(node, field, helpers = {}) {
     </div>`;
 }
 
+/**
+ * 渲染字段（renderField）。
+ * @param node 节点。
+ * @param field 字段。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：renderDigitalCurrentValueField(node, field, helpers)。
+ * 返回路径：renderDigitalGearConfigField(node, field, helpers)。
+ * 分支条件：field.type === 'digitalCurrentValue'；满足时进入对应处理路径。
+ * 分支条件：field.type === 'digitalGearConfig'；满足时进入对应处理路径。
+ * 后续分支条件：field.type === 'rfVectorValues'；按函数中的先后顺序参与处理。
+ * 后续分支条件：field.type === 'select'；按函数中的先后顺序参与处理。
+ * 后续分支条件：field.type === 'number'；按函数中的先后顺序参与处理。
+ */
 function renderField(node, field, helpers = {}) {
   const escape = helpers.escapeHtml || escapeHtml;
   const id = `prop-${field.key}`;
@@ -586,6 +764,13 @@ function renderField(node, field, helpers = {}) {
   return `<div class="props-field"><label>${escape(label)}</label><input id="${id}" value="${escape(value)}"></div>`;
 }
 
+/**
+ * 渲染字段集合In行集合（renderFieldsInRows）。
+ * @param node 节点。
+ * @param fields 字段集合。
+ * @param helpers 辅助函数集合。
+ * 返回路径：rows.join('')。
+ */
 function renderFieldsInRows(node, fields, helpers) {
   const waveType = WAVE_TYPE_ALIASES[node?.props?.waveType] || node?.props?.waveType || 'sine';
   const rfModulation = normalizeRfModulation(node?.props?.modulation);
@@ -624,6 +809,14 @@ function renderFieldsInRows(node, fields, helpers) {
   return rows.join('');
 }
 
+/**
+ * 获取可编辑字段集合面向结构定义（getEditableFieldsForSchema）。
+ * @param schema 结构定义。
+ * @param group 分组。
+ * 返回路径：fields。
+ * 返回路径：fields.filter((field) => field.key !== 'signalDomain')。
+ * 分支条件：schema?.type !== 'signal_source'；满足时进入对应处理路径。
+ */
 function getEditableFieldsForSchema(schema, group) {
   const fields = group.fields || [];
   if (schema?.type !== 'signal_source') {
@@ -632,16 +825,34 @@ function getEditableFieldsForSchema(schema, group) {
   return fields.filter((field) => field.key !== 'signalDomain');
 }
 
+/**
+ * 判断结构定义分组InPlacement（isSchemaGroupInPlacement）。
+ * @param group 分组。
+ * @param placement placement。
+ * 返回路径：(group.placement || 'parameters') === placement。
+ */
 function isSchemaGroupInPlacement(group, placement) {
   return (group.placement || 'parameters') === placement;
 }
 
+/**
+ * 获取组件属性结构定义（getComponentPropertySchema）。
+ * @param type 类型。
+ * @param templateId 模板标识；省略时使用 ''。
+ * 返回路径：null。
+ * 返回路径：result。
+ * 分支条件：!schema；满足时进入对应处理路径。
+ * 分支条件：type === 'signal_source' && templateId === 'XHFSQ'；满足时进入对应处理路径。
+ */
 export function getComponentPropertySchema(type, templateId = '') {
   const schema = PROPERTY_SCHEMAS[type];
   if (!schema) return null;
   const result = deepClone(schema);
   if (type === 'signal_source' && templateId === 'XHFSQ') {
-    const hiddenFields = new Set(['signalName', 'signalId', 'unit', 'description']);
+    const hiddenFields = new Set([
+      'signalName', 'signalId', 'unit', 'description',
+      'rfComplexEnvelopeMode', 'rfVectorLength'
+    ]);
     result.groups.forEach((group) => {
       group.fields = group.fields.filter((field) => !hiddenFields.has(field.key)).map((field) => {
         if (field.key === 'componentId') {
@@ -657,6 +868,15 @@ export function getComponentPropertySchema(type, templateId = '') {
   return result;
 }
 
+/**
+ * 属性节点面向渲染（propertyNodeForRender）。
+ * @param node 节点。
+ * @param schema 结构定义。
+ * 返回字段：props（props）。
+ * 返回路径：node。
+ * 分支条件：schema.type !== 'signal_source'；满足时进入对应处理路径。
+ * 分支条件：node?.templateId === 'XHFSQ'；满足时进入对应处理路径。
+ */
 function propertyNodeForRender(node, schema) {
   if (schema.type !== 'signal_source') return node;
   const props = normalizeSignalSourceProps(node?.props ?? {});
@@ -666,6 +886,15 @@ function propertyNodeForRender(node, schema) {
   return { ...node, props };
 }
 
+/**
+ * 渲染属性字段集合从结构定义（renderPropertyFieldsFromSchema）。
+ * @param node 节点。
+ * @param schema 结构定义。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：''。
+ * 返回路径：schema.groups .filter((group) => isSchemaGroupInPlacement(group, 'parameters')) .filter((group) => !group.domains || gro。
+ * 分支条件：!schema?.groups?.length；满足时进入对应处理路径。
+ */
 export function renderPropertyFieldsFromSchema(node, schema, helpers = {}) {
   if (!schema?.groups?.length) {
     return '';
@@ -685,6 +914,15 @@ export function renderPropertyFieldsFromSchema(node, schema, helpers = {}) {
       </div>`).join('');
 }
 
+/**
+ * 渲染属性Overview字段集合从结构定义（renderPropertyOverviewFieldsFromSchema）。
+ * @param node 节点。
+ * @param schema 结构定义。
+ * @param helpers 辅助函数集合；省略时使用 {}。
+ * 返回路径：''。
+ * 返回路径：schema.groups .filter((group) => isSchemaGroupInPlacement(group, 'overview')) .filter((group) => !group.domains || group。
+ * 分支条件：!schema?.groups?.length；满足时进入对应处理路径。
+ */
 export function renderPropertyOverviewFieldsFromSchema(node, schema, helpers = {}) {
   if (!schema?.groups?.length) {
     return '';
@@ -704,6 +942,14 @@ export function renderPropertyOverviewFieldsFromSchema(node, schema, helpers = {
       </div>`).join('');
 }
 
+/**
+ * 读取属性值集合从结构定义（readPropertyValuesFromSchema）。
+ * @param schema 结构定义。
+ * @param documentLike 文档同形。
+ * 返回路径：null。
+ * 返回路径：values。
+ * 分支条件：!schema?.groups?.length || !documentLike；满足时进入对应处理路径。
+ */
 export function readPropertyValuesFromSchema(schema, documentLike) {
   if (!schema?.groups?.length || !documentLike) {
     return null;

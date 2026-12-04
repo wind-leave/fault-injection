@@ -1,3 +1,6 @@
+// 模块定位：src/services/backendExecutablePackageService.js。
+// 公开接口：remapSubsystemBoundaryReferences、buildBackendExecutablePackage。
+// 依赖入口：./signalSourceDomainService.js、../constants/displayConsoleConfig.js。
 import {
   getRfVectorValues,
   getSignalSourceScalarFallback,
@@ -6,8 +9,12 @@ import {
   isRfVectorOutput,
   normalizeSignalSourceProps
 } from './signalSourceDomainService.js';
-import { DISPLAY_CONSOLE_INPUTS, DISPLAY_CONSOLE_PRESETS, createDisplayConsoleConfig, createDisplayConsoleVectorPort } from '../constants/displayConsoleConfig.js';
+import { DISPLAY_CONSOLE_INPUTS, DISPLAY_CONSOLE_PRESETS, DISPLAY_CONSOLE_VECTOR_PORT_ID, createDisplayConsoleConfig, createDisplayConsoleVectorPort } from '../constants/displayConsoleConfig.js';
 
+/**
+ * 支持的节点类型集合（SUPPORTED_NODE_TYPES）。
+ * 初始值：new Set([ 'signal_source', 'flow_block', 'simulation_block', 'gain_block', 'sum_block', 'mux_block', 'instrument_scope', 'instrument_spectrum', 'instr。
+ */
 const SUPPORTED_NODE_TYPES = new Set([
   'signal_source',
   'flow_block',
@@ -22,11 +29,24 @@ const SUPPORTED_NODE_TYPES = new Set([
   'display_console'
 ]);
 
+/**
+ * 清洗数值（sanitizeNumber）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 0。
+ * 返回路径：Number.isFinite(numeric) ? numeric : fallback。
+ */
 function sanitizeNumber(value, fallback = 0) {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : fallback;
 }
 
+/**
+ * 清洗数值向量（sanitizeNumericVector）。
+ * @param value 值。
+ * 返回路径：null。
+ * 返回路径：vector.every(Number.isFinite) ? vector : null。
+ * 分支条件：!Array.isArray(value) || !value.length；满足时进入对应处理路径。
+ */
 function sanitizeNumericVector(value) {
   if (!Array.isArray(value) || !value.length) {
     return null;
@@ -35,6 +55,11 @@ function sanitizeNumericVector(value) {
   return vector.every(Number.isFinite) ? vector : null;
 }
 
+/**
+ * 选取数值参数（pickNumericParameters）。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回路径：Object.fromEntries( Object.entries(props) .flatMap(([key, value]) => { if (key === 'outputPortId') return []; const vect。
+ */
 function pickNumericParameters(props = {}) {
   return Object.fromEntries(
     Object.entries(props)
@@ -49,6 +74,14 @@ function pickNumericParameters(props = {}) {
   );
 }
 
+/**
+ * 解析频率Hz（parseFrequencyHz）。
+ * @param value 值。
+ * @param unit 单位；省略时使用 ''。
+ * 返回路径：0。
+ * 返回路径：numeric * (multipliers[String(detectedUnit).toLowerCase()] ?? 1)。
+ * 分支条件：!Number.isFinite(numeric)；满足时进入对应处理路径。
+ */
 function parseFrequencyHz(value, unit = '') {
   const text = String(value ?? '').trim();
   const numeric = Number.parseFloat(text);
@@ -61,6 +94,14 @@ function parseFrequencyHz(value, unit = '') {
 }
 
 // 射频功率按标准 50 Ω 系统换算为正弦载波的峰值电压。
+/**
+ * 解析射频功率Peak电压（parseRfPowerPeakVoltage）。
+ * @param value 值。
+ * @param unit 单位；省略时使用 'dBm'。
+ * 返回路径：0。
+ * 返回路径：Math.sqrt(Math.max(0, watts) * 50 * 2)。
+ * 分支条件：!Number.isFinite(numeric)；满足时进入对应处理路径。
+ */
 function parseRfPowerPeakVoltage(value, unit = 'dBm') {
   const text = String(value ?? '').trim();
   const numeric = Number.parseFloat(text);
@@ -77,6 +118,19 @@ function parseRfPowerPeakVoltage(value, unit = 'dBm') {
   return Math.sqrt(Math.max(0, watts) * 50 * 2);
 }
 
+/**
+ * 解析持续时间Seconds（parseDurationSeconds）。
+ * @param value 值。
+ * @param unit 单位；省略时使用 ''。
+ * @param fallback 回退值；省略时使用 0。
+ * 返回路径：fallback。
+ * 返回路径：numeric * 1e-9。
+ * 分支条件：!Number.isFinite(numeric)；满足时进入对应处理路径。
+ * 分支条件：/ns\s*$/i.test(text)；满足时进入对应处理路径。
+ * 后续分支条件：/(?:us|µs)\s*$/i.test(text)；按函数中的先后顺序参与处理。
+ * 后续分支条件：/ms\s*$/i.test(text)；按函数中的先后顺序参与处理。
+ * 后续分支条件：normalizedUnit === 'ns'；按函数中的先后顺序参与处理。
+ */
 function parseDurationSeconds(value, unit = '', fallback = 0) {
   const text = String(value ?? '').trim();
   const numeric = Number.parseFloat(text);
@@ -93,6 +147,19 @@ function parseDurationSeconds(value, unit = '', fallback = 0) {
   return numeric;
 }
 
+/**
+ * 添加信号源执行参数（addSignalSourceExecutionParameters）。
+ * @param parameters 参数。
+ * @param rawProps 原始组件属性；省略时使用 {}。
+ * @param normalizedProps 规范化后的组件属性；省略时使用 {}。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：String(rawProps.signalDomain ?? '').trim()；满足时进入对应处理路径。
+ * 分支条件：String(rawProps.waveType ?? '').trim()；满足时进入对应处理路径。
+ * 后续分支条件：normalizedProps.signalDomain === 'rf'；按函数中的先后顺序参与处理。
+ * 后续分支条件：!complexEnvelope；按函数中的先后顺序参与处理。
+ * 后续分支条件：isRfVectorOutput(normalizedProps)；按函数中的先后顺序参与处理。
+ * 成员写入：parameters.signalDomain、parameters.waveType、parameters.rfModulation、parameters.centerFrequencyHz、parameters.amplitude、parameters.frequency、parameters.modulationRateHz、parameters.modulationDepthRatio、parameters.frequencyDeviationHz、parameters.phaseDeviationRad；调用时需考虑这些状态变更。
+ */
 function addSignalSourceExecutionParameters(parameters, rawProps = {}, normalizedProps = {}) {
   if (String(rawProps.signalDomain ?? '').trim()) {
     parameters.signalDomain = normalizedProps.signalDomain;
@@ -161,6 +228,12 @@ function addSignalSourceExecutionParameters(parameters, rawProps = {}, normalize
   }
 }
 
+/**
+ * 规范化Sum块Signs（normalizeSumBlockSigns）。
+ * @param signs signs。
+ * @param inputCount 输入数量。
+ * 返回路径：Array.from({ length: Math.max(0, Math.trunc(inputCount)) }, (_, index) => ( source[index] === '-' ? '-' : '+' ))。
+ */
 function normalizeSumBlockSigns(signs, inputCount) {
   const source = Array.isArray(signs)
     ? signs
@@ -170,12 +243,28 @@ function normalizeSumBlockSigns(signs, inputCount) {
   ));
 }
 
+/**
+ * 添加Sum块执行参数（addSumBlockExecutionParameters）。
+ * @param parameters 参数。
+ * @param rawProps 原始组件属性；省略时使用 {}。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：parameters.inputCount、parameters.signs；调用时需考虑这些状态变更。
+ */
 function addSumBlockExecutionParameters(parameters, rawProps = {}) {
   const inputCount = sanitizeNumber(rawProps.inputCount ?? parameters.inputCount, 2);
   parameters.inputCount = Math.max(2, Math.trunc(inputCount));
   parameters.signs = normalizeSumBlockSigns(rawProps.signs, parameters.inputCount);
 }
 
+/**
+ * 规范化端口数据类型（normalizePortDataType）。
+ * @param value 值。
+ * 返回路径：'scalar'。
+ * 返回路径：'vector'。
+ * 分支条件：['scalar', '标量', 'float', 'number'].includes(text)；满足时进入对应处理路径。
+ * 分支条件：['vector', '向量'].includes(text)；满足时进入对应处理路径。
+ * 后续分支条件：['rf_complex_envelope', 'rf-complex-envelope', 'rfcomplexenvelope', '复数包络', '射频复数包络'].includes(text)；按函数中的先后顺序参与处理。
+ */
 function normalizePortDataType(value) {
   const text = String(value ?? 'scalar').trim().toLowerCase();
   if (['scalar', '标量', 'float', 'number'].includes(text)) return 'scalar';
@@ -184,6 +273,18 @@ function normalizePortDataType(value) {
   return 'scalar';
 }
 
+/**
+ * 规范化射频复数包络值（normalizeRfComplexEnvelopeValue）。
+ * @param value 值。
+ * @param fallbackReferenceFrequencyHz 回退值Reference频率Hz；省略时使用 0。
+ * 返回路径：null。
+ * 返回路径：normalized。
+ * 分支条件：!value || typeof value !== 'object' || Array.isArray(value)；满足时进入对应处理路径。
+ * 分支条件：!Number.isFinite(i) || !Number.isFinite(q) || !Number.isFinite(referenceFrequencyHz) || referenceFrequencyHz < 0；满足时进入对应处理路径。
+ * 后续分支条件：Number.isFinite(impedanceOhm) && impedanceOhm > 0；按函数中的先后顺序参与处理。
+ * 后续分支条件：String(value.unit ?? '').trim()；按函数中的先后顺序参与处理。
+ * 成员写入：normalized.impedanceOhm、normalized.unit；调用时需考虑这些状态变更。
+ */
 function normalizeRfComplexEnvelopeValue(value, fallbackReferenceFrequencyHz = 0) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const i = Number(value.i ?? value.re);
@@ -199,12 +300,25 @@ function normalizeRfComplexEnvelopeValue(value, fallbackReferenceFrequencyHz = 0
   return normalized;
 }
 
+/**
+ * 规范化射频复数包络向量（normalizeRfComplexEnvelopeVector）。
+ * @param value 值。
+ * @param fallbackReferenceFrequencyHz 回退值Reference频率Hz；省略时使用 0。
+ * 返回路径：null。
+ * 返回路径：envelopes.every(Boolean) ? envelopes : null。
+ * 分支条件：!Array.isArray(value) || value.length === 0；满足时进入对应处理路径。
+ */
 function normalizeRfComplexEnvelopeVector(value, fallbackReferenceFrequencyHz = 0) {
   if (!Array.isArray(value) || value.length === 0) return null;
   const envelopes = value.map((item) => normalizeRfComplexEnvelopeValue(item, fallbackReferenceFrequencyHz));
   return envelopes.every(Boolean) ? envelopes : null;
 }
 
+/**
+ * 规范化端口集合（normalizePorts）。
+ * @param ports 端口集合；省略时使用 []。
+ * 返回路径：Array.isArray(ports) ? ports.map((port) => { const name = String(port?.varName ?? port?.name ?? port?.label ?? ''); cons。
+ */
 function normalizePorts(ports = []) {
   return Array.isArray(ports)
     ? ports.map((port) => {
@@ -247,6 +361,14 @@ function normalizePorts(ports = []) {
     : [];
 }
 
+/**
+ * 规范化节点端口集合（normalizeNodePorts）。
+ * @param node 节点；省略时使用 {}。
+ * @param direction 方向。
+ * 返回路径：configured。
+ * 返回路径：direct.map((port, index) => { const configuredPort = configured[index]; if (!configuredPort) return port; return { ...po。
+ * 分支条件：!direct.length；满足时进入对应处理路径。
+ */
 function normalizeNodePorts(node = {}, direction) {
   // Python-backed components keep their executable signal contract in
   // `node.ports`. Their `props.inputs` / `props.outputs` are also used by the
@@ -275,6 +397,12 @@ function normalizeNodePorts(node = {}, direction) {
   });
 }
 
+/**
+ * 默认示波器输入（defaultScopeInput）。
+ * @param index 索引。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回字段：name（名称）、id（标识）、dataType（数据类型）。
+ */
 function defaultScopeInput(index, props = {}) {
   const channel = `CH${index + 1}`;
   return {
@@ -284,6 +412,12 @@ function defaultScopeInput(index, props = {}) {
   };
 }
 
+/**
+ * 规范化示波器输入集合（normalizeScopeInputs）。
+ * @param node 节点；省略时使用 {}。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回路径：declared ?? [defaultScopeInput(0, props), defaultScopeInput(1, props)]。
+ */
 function normalizeScopeInputs(node = {}, props = {}) {
   const candidates = [node.inputs, node.props?.inputs, node.ports?.inputs];
   const declared = candidates
@@ -292,6 +426,12 @@ function normalizeScopeInputs(node = {}, props = {}) {
   return declared ?? [defaultScopeInput(0, props), defaultScopeInput(1, props)];
 }
 
+/**
+ * 规范化显示控制台输入集合（normalizeDisplayConsoleInputs）。
+ * @param node 节点；省略时使用 {}。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回路径：ports.map((port, portIndex) => { const portInputs = Array.isArray(port?.inputs) ? port.inputs : inputs; const configured。
+ */
 function normalizeDisplayConsoleInputs(node = {}, props = {}) {
   const preset = DISPLAY_CONSOLE_PRESETS[node.templateId || node.paletteKey];
   const config = preset ? createDisplayConsoleConfig(preset) : props.displayConfig;
@@ -304,12 +444,18 @@ function normalizeDisplayConsoleInputs(node = {}, props = {}) {
       label: portInputs[index]?.label || inputs[index]?.label || names[index]
     }));
     return createDisplayConsoleVectorPort(configured, {
-      id: port?.id || (portIndex === 0 ? 'console-input' : `console-input-${portIndex + 1}`),
-      name: port?.name || (portIndex === 0 ? '七路参数输入' : `七路参数输入 ${portIndex + 1}`)
+      id: port?.id || (portIndex === 0 ? DISPLAY_CONSOLE_VECTOR_PORT_ID : `${DISPLAY_CONSOLE_VECTOR_PORT_ID}-${portIndex + 1}`),
+      name: port?.name
     });
   });
 }
 
+/**
+ * align示波器输入集合WithConnected信号集合（alignScopeInputsWithConnectedSignals）。
+ * @param nodes 节点集合。
+ * @param edges 连线集合。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function alignScopeInputsWithConnectedSignals(nodes, edges) {
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
   edges.forEach((edge) => {
@@ -358,6 +504,55 @@ function alignScopeInputsWithConnectedSignals(nodes, edges) {
   });
 }
 
+/**
+ * align信号Generator输出集合With目标端口集合（alignSignalGeneratorOutputsWithTargetPorts）。
+ * @param nodes 节点集合。
+ * @param edges 连线集合。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：node.componentId !== 'XHFSQ'；满足时进入对应处理路径。
+ * 分支条件：shapes.some((item) => item !== length)；满足时进入对应处理路径。
+ * 后续分支条件：!output；按函数中的先后顺序参与处理。
+ * 后续分支条件：length > 0；按函数中的先后顺序参与处理。
+ * 成员写入：output.collectionKind、output.vectorLength、node.parameters.rfComplexEnvelopeVectorLength；调用时需考虑这些状态变更。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
+function alignSignalGeneratorOutputsWithTargetPorts(nodes, edges) {
+  const nodesById = new Map(nodes.map((node) => [node.id, node]));
+  for (const node of nodes) {
+    if (node.componentId !== 'XHFSQ') continue;
+    const shapes = edges
+      .filter((edge) => edge.sourceNodeId === node.id && edge.lineType !== 'power')
+      .map((edge) => {
+        const target = nodesById.get(edge.targetNodeId);
+        const port = target?.inputs?.[edge.targetPortIndex];
+        const length = Number(port?.vectorLength);
+        return port?.collectionKind === 'vector' && Number.isInteger(length) && length > 0
+          ? length : 0;
+      });
+    const length = shapes[0] ?? 0;
+    if (shapes.some((item) => item !== length)) {
+      throw new Error('信号发生器连接的输入端口需要相同的输出形态和向量长度');
+    }
+    const output = node.outputs[0];
+    if (!output) continue;
+    delete output.collectionKind;
+    delete output.vectorLength;
+    delete node.parameters.rfVectorLength;
+    delete node.parameters.rfComplexEnvelopeVectorLength;
+    delete node.parameters.value;
+    if (length > 0) {
+      output.collectionKind = 'vector';
+      output.vectorLength = length;
+      node.parameters.rfComplexEnvelopeVectorLength = length;
+    }
+  }
+}
+
+/**
+ * 规范化功率端口集合（normalizePowerPorts）。
+ * @param ports 端口集合；省略时使用 []。
+ * 返回路径：Array.isArray(ports) ? ports.map((port, index) => ({ id: String(port?.portId ?? port?.id ?? `power-${index}`), name: Str。
+ */
 function normalizePowerPorts(ports = []) {
   return Array.isArray(ports)
     ? ports.map((port, index) => ({
@@ -369,11 +564,24 @@ function normalizePowerPorts(ports = []) {
     : [];
 }
 
+/**
+ * 仿真块Requires功率（simulationBlockRequiresPower）。
+ * @param node 节点。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回路径：false。
+ * 返回路径：!new Set(['DZDK_A', 'DZDK_B', 'DZDK_C', 'DZDK_D']).has(String(node?.templateId ?? node?.pythonBinding?.moduleId ?? ''))。
+ * 分支条件：props.requiresPower === false；满足时进入对应处理路径。
+ */
 function simulationBlockRequiresPower(node, props = {}) {
   if (props.requiresPower === false) return false;
   return !new Set(['DZDK_A', 'DZDK_B', 'DZDK_C', 'DZDK_D']).has(String(node?.templateId ?? node?.pythonBinding?.moduleId ?? ''));
 }
 
+/**
+ * 选取Declared仿真参数（pickDeclaredSimulationParameters）。
+ * @param props 组件属性；省略时使用 {}。
+ * 返回路径：Object.fromEntries(definitions.flatMap((definition) => { const key = String(definition?.key ?? definition?.varName ?? de。
+ */
 function pickDeclaredSimulationParameters(props = {}) {
   const definitions = Array.isArray(props.parameters) ? props.parameters : [];
   const configured = props.parameterValues && typeof props.parameterValues === 'object'
@@ -387,6 +595,15 @@ function pickDeclaredSimulationParameters(props = {}) {
   }));
 }
 
+/**
+ * 规范化信号源输出集合（normalizeSignalSourceOutputs）。
+ * @param node 节点。
+ * @param props 组件属性。
+ * 返回路径：[{ name: primary.name || String(props.outputPortName || '输出'), id: primaryId, dataType: 'rf_complex_envelope', ...(isRfC。
+ * 返回路径：outputs.length ? (props.signalDomain === 'rf' ? outputs.map((output, index) => index === 0 ? { ...output, id: primaryId 。
+ * 分支条件：isRfComplexEnvelopeOutput(props)；满足时进入对应处理路径。
+ * 分支条件：!isRfVectorOutput(props)；满足时进入对应处理路径。
+ */
 function normalizeSignalSourceOutputs(node, props) {
   // Older canvases can carry an empty top-level `outputs` array while the
   // actual port declaration lives in props (or is implicit for a source).
@@ -433,6 +650,16 @@ function normalizeSignalSourceOutputs(node, props) {
   }];
 }
 
+/**
+ * 规范化节点（normalizeNode）。
+ * @param node 节点。
+ * 返回路径：normalized。
+ * 分支条件：node.type === 'signal_source'；满足时进入对应处理路径。
+ * 分支条件：node.type === 'sum_block'；满足时进入对应处理路径。
+ * 后续分支条件：node.templateId === 'XHFSQ'；按函数中的先后顺序参与处理。
+ * 后续分支条件：node.type === 'simulation_block'；按函数中的先后顺序参与处理。
+ * 成员写入：parameters.value、normalized.componentId、normalized.pythonBinding、normalized.powerInputs、normalized.powerOutputs；调用时需考虑这些状态变更。
+ */
 function normalizeNode(node) {
   const rawProps = node.templateId === 'XHFSQ'
     ? {
@@ -507,6 +734,11 @@ function normalizeNode(node) {
   return normalized;
 }
 
+/**
+ * 规范化连线（normalizeEdge）。
+ * @param edge 连线。
+ * 返回字段：id（标识）、label（标签）、labelCustomized（标签Customized）、sourceNodeId（源节点标识）、sourcePortIndex（源端口索引）、targetNodeId（目标节点标识）、targetPortIndex（目标端口索引）、lineType（line类型）。
+ */
 function normalizeEdge(edge) {
   return {
     id: String(edge.id),
@@ -520,16 +752,37 @@ function normalizeEdge(edge) {
   };
 }
 
+/**
+ * 首个Present（firstPresent）。
+ * @param ...values 按字段解构的输入。
+ * 返回路径：values.find((value) => value !== null && value !== undefined && value !== '') ?? ''。
+ */
 function firstPresent(...values) {
   return values.find((value) => value !== null && value !== undefined && value !== '') ?? '';
 }
 
+/**
+ * 规范化参数目标字段（normalizeParameterTargetField）。
+ * @param value 值。
+ * 返回路径：match ? `params.${match[1]}` : targetField。
+ */
 function normalizeParameterTargetField(value) {
   const targetField = String(value ?? '').trim();
   const match = targetField.match(/^(?:params|parameter|parameters)\.([A-Za-z_$][\w$]*)$/i);
   return match ? `params.${match[1]}` : targetField;
 }
 
+/**
+ * 规范化故障类型（normalizeFaultType）。
+ * @param fault 故障；省略时使用 {}。
+ * 返回路径：'parameter_degradation'。
+ * 返回路径：'parameter_freeze'。
+ * 分支条件：parameterFault；满足时进入对应处理路径。
+ * 分支条件：/degradation|degrade|scale/.test(key)；满足时进入对应处理路径。
+ * 后续分支条件：/freeze/.test(key)；按函数中的先后顺序参与处理。
+ * 后续分支条件：/random|noise/.test(key)；按函数中的先后顺序参与处理。
+ * 后续分支条件：/drift/.test(key) || fault.parameters?.rate !== undefined；按函数中的先后顺序参与处理。
+ */
 function normalizeFaultType(fault = {}) {
   const key = String(firstPresent(
     fault.faultType,
@@ -603,6 +856,17 @@ function normalizeFaultType(fault = {}) {
   return key || 'sensor_bias';
 }
 
+/**
+ * 规范化故障参数（normalizeFaultParameters）。
+ * @param fault 故障；省略时使用 {}。
+ * 返回路径：parameters。
+ * 分支条件：bias !== ''；满足时进入对应处理路径。
+ * 分支条件：targetValue !== ''；满足时进入对应处理路径。
+ * 后续分支条件：driftRate !== ''；按函数中的先后顺序参与处理。
+ * 后续分支条件：amplitude !== ''；按函数中的先后顺序参与处理。
+ * 后续分支条件：delaySteps !== ''；按函数中的先后顺序参与处理。
+ * 成员写入：parameters.bias、parameters.targetValue、parameters.rate、parameters.amplitude、parameters.delaySteps、parameters.efficiency、parameters.scale、parameters.attenuation_db、parameters.seed、parameters.std；调用时需考虑这些状态变更。
+ */
 function normalizeFaultParameters(fault = {}) {
   const parameters = { ...(fault.parameters ?? {}) };
   const bias = firstPresent(parameters.bias, parameters.offset, parameters.delta_p, fault.bias, fault.offset);
@@ -656,6 +920,13 @@ function normalizeFaultParameters(fault = {}) {
   return parameters;
 }
 
+/**
+ * 规范化故障参数键（normalizeFaultParameterKey）。
+ * @param fault 故障；省略时使用 {}。
+ * 返回路径：explicit。
+ * 返回路径：match ? match[1] : ''。
+ * 分支条件：explicit；满足时进入对应处理路径。
+ */
 function normalizeFaultParameterKey(fault = {}) {
   const explicit = String(fault.parameterKey ?? fault.targetParameter ?? '').trim();
   if (explicit) {
@@ -666,6 +937,12 @@ function normalizeFaultParameterKey(fault = {}) {
   return match ? match[1] : '';
 }
 
+/**
+ * 规范化故障实例（normalizeFaultInstance）。
+ * @param fault 故障；省略时使用 {}。
+ * @param index 索引；省略时使用 0。
+ * 返回字段：faultId（故障标识）、faultType（故障类型）、targetId（目标标识）、targetField（目标字段）、parameterKey（参数键）、enabled（启用）、startTime（启动时间）、duration（持续时间）、parameters（参数）。
+ */
 function normalizeFaultInstance(fault = {}, index = 0) {
   const parameters = normalizeFaultParameters(fault);
   const faultTypeId = String(firstPresent(fault.faultTypeId, fault.modelId, fault.faultModelId, fault.faultType));
@@ -687,20 +964,42 @@ function normalizeFaultInstance(fault = {}, index = 0) {
   };
 }
 
+/**
+ * 判断激活状态故障实例（isActiveFaultInstance）。
+ * @param fault 故障；省略时使用 {}。
+ * 返回路径：fault.active !== false && fault.enabled !== false。
+ */
 function isActiveFaultInstance(fault = {}) {
   return fault.active !== false && fault.enabled !== false;
 }
 
+/**
+ * 示波器通道名称（scopeChannelName）。
+ * @param portIndex 端口索引。
+ * 返回路径：`ch${index + 1}`。
+ */
 function scopeChannelName(portIndex) {
   const index = Math.max(0, Math.trunc(sanitizeNumber(portIndex, 0)));
   return `ch${index + 1}`;
 }
 
+/**
+ * 通道端口索引（channelPortIndex）。
+ * @param channel 通道。
+ * 返回路径：match ? Math.max(0, Number(match[1]) - 1) : 0。
+ */
 function channelPortIndex(channel) {
   const match = String(channel ?? '').trim().toLowerCase().match(/^ch(\d+)$/);
   return match ? Math.max(0, Number(match[1]) - 1) : 0;
 }
 
+/**
+ * 通道名称从点（channelNameFromPoint）。
+ * @param point 点；省略时使用 {}。
+ * 返回路径：`ch${Math.max(1, Number(idMatch[1]))}`。
+ * 返回路径：String(point.channel ?? 'ch1').trim().toLowerCase() || 'ch1'。
+ * 分支条件：idMatch；满足时进入对应处理路径。
+ */
 function channelNameFromPoint(point = {}) {
   const idMatch = String(point.id ?? '').trim().toLowerCase().match(/\.ch(\d+)$/);
   if (idMatch) {
@@ -709,11 +1008,26 @@ function channelNameFromPoint(point = {}) {
   return String(point.channel ?? 'ch1').trim().toLowerCase() || 'ch1';
 }
 
+/**
+ * 规范化测量向量索引（normalizeMeasurementVectorIndex）。
+ * @param value 值。
+ * 返回路径：Number.isFinite(selectedChannel) && selectedChannel > 0 ? selectedChannel - 1 : 0。
+ */
 function normalizeMeasurementVectorIndex(value) {
   const selectedChannel = Math.trunc(Number(value));
   return Number.isFinite(selectedChannel) && selectedChannel > 0 ? selectedChannel - 1 : 0;
 }
 
+/**
+ * 向量索引面向示波器通道（vectorIndexForScopeChannel）。
+ * @param scopeNode 示波器节点；省略时使用 {}。
+ * @param targetPortIndex 目标端口索引。
+ * @param edges 连线集合；省略时使用 []。
+ * @param nodesById 节点集合按标识；省略时使用 new Map()。
+ * 返回路径：null。
+ * 返回路径：normalizeMeasurementVectorIndex(scopeNode?.parameters?.[property])。
+ * 分支条件：sourcePort?.dataType !== 'vector'；满足时进入对应处理路径。
+ */
 function vectorIndexForScopeChannel(scopeNode = {}, targetPortIndex, edges = [], nodesById = new Map()) {
   const edge = edges.find((item) => (
     item.targetNodeId === scopeNode.id && Number(item.targetPortIndex) === Number(targetPortIndex)
@@ -727,6 +1041,12 @@ function vectorIndexForScopeChannel(scopeNode = {}, targetPortIndex, edges = [],
   return normalizeMeasurementVectorIndex(scopeNode?.parameters?.[property]);
 }
 
+/**
+ * 规范化测量点（normalizeMeasurementPoint）。
+ * @param point 点；省略时使用 {}。
+ * @param edges 连线集合；省略时使用 []。
+ * 返回字段：id（标识）、scopeNodeId（示波器节点标识）、channel（通道）、targetPortIndex（目标端口索引）。
+ */
 function normalizeMeasurementPoint(point = {}, edges = []) {
   const scopeNodeId = String(point.scopeNodeId);
   const channel = channelNameFromPoint(point);
@@ -744,6 +1064,13 @@ function normalizeMeasurementPoint(point = {}, edges = []) {
   };
 }
 
+/**
+ * 构建测量点集合（buildMeasurementPoints）。
+ * @param state 状态。
+ * @param nodes 节点集合。
+ * @param edges 连线集合。
+ * 返回路径：[...pointsById.values()]。
+ */
 function buildMeasurementPoints(state, nodes, edges) {
   const scopeNodeIds = new Set(nodes.filter((node) => node.type === 'instrument_scope').map((node) => node.id));
   const scopeNodes = new Map(nodes.filter((node) => node.type === 'instrument_scope').map((node) => [node.id, node]));
@@ -781,6 +1108,11 @@ function buildMeasurementPoints(state, nodes, edges) {
   return [...pointsById.values()];
 }
 
+/**
+ * configured诊断点集合（configuredDiagnosticPoints）。
+ * @param state 状态；省略时使用 {}。
+ * 返回路径：[ ...(Array.isArray(state.manualDiagnosticTestPoints) ? state.manualDiagnosticTestPoints : []), ...(Array.isArray(state.。
+ */
 function configuredDiagnosticPoints(state = {}) {
   return [
     ...(Array.isArray(state.manualDiagnosticTestPoints) ? state.manualDiagnosticTestPoints : []),
@@ -793,6 +1125,11 @@ function configuredDiagnosticPoints(state = {}) {
   ];
 }
 
+/**
+ * trace点连线标识（tracePointEdgeId）。
+ * @param point 点；省略时使用 {}。
+ * 返回路径：String( point.edgeId ?? point.edgeID ?? point.targetEdgeId ?? point.targetId ?? '' ).trim()。
+ */
 function tracePointEdgeId(point = {}) {
   return String(
     point.edgeId
@@ -803,6 +1140,14 @@ function tracePointEdgeId(point = {}) {
   ).trim();
 }
 
+/**
+ * 构建Reported节点标识集合（buildReportedNodeIds）。
+ * @param state 状态。
+ * @param nodes 节点集合。
+ * @param edges 连线集合。
+ * @param edgeIdMap 连线标识映射。
+ * 返回路径：[...selected]。
+ */
 function buildReportedNodeIds(state, nodes, edges, edgeIdMap) {
   // Component traces are intentionally restricted to consumers that are
   // visible outside the simulation engine.  Diagnostic test points can be
@@ -845,10 +1190,22 @@ function buildReportedNodeIds(state, nodes, edges, edgeIdMap) {
   return [...selected];
 }
 
+/**
+ * 端点键（endpointKey）。
+ * @param direction 方向。
+ * @param nodeId 节点标识。
+ * @param portIndex 端口索引；省略时使用 0。
+ * 返回路径：`${direction}:${String(nodeId)}:${Math.max(0, Math.trunc(Number(portIndex) || 0))}`。
+ */
 function endpointKey(direction, nodeId, portIndex = 0) {
   return `${direction}:${String(nodeId)}:${Math.max(0, Math.trunc(Number(portIndex) || 0))}`;
 }
 
+/**
+ * 解析端点键（parseEndpointKey）。
+ * @param key 键。
+ * 返回字段：direction（direction）、nodeId（节点标识）、portIndex（端口索引）。
+ */
 function parseEndpointKey(key) {
   const [direction, ...parts] = String(key).split(':');
   const portIndex = Number(parts.pop());
@@ -859,11 +1216,25 @@ function parseEndpointKey(key) {
   };
 }
 
+/**
+ * 子系统接口（subsystemInterface）。
+ * @param node 节点。
+ * @param role 角色。
+ * 返回路径：Array.isArray(items) ? items : []。
+ */
 function subsystemInterface(node, role) {
   const items = node?.props?.interface?.[role];
   return Array.isArray(items) ? items : [];
 }
 
+/**
+ * boundary节点面向接口（boundaryNodeForInterface）。
+ * @param canvas 画布。
+ * @param role 角色。
+ * @param item 项。
+ * @param index 索引。
+ * 返回路径：boundaries.find((node) => Number(node?.props?.order) === index) ?? boundaries.find((node) => String(node?.props?.interfa。
+ */
 function boundaryNodeForInterface(canvas, role, item, index) {
   const type = role === 'inputs' ? 'subsystem_in_port' : 'subsystem_out_port';
   const boundaries = (canvas?.nodes ?? []).filter((node) => node?.type === type);
@@ -871,6 +1242,14 @@ function boundaryNodeForInterface(canvas, role, item, index) {
     ?? boundaries.find((node) => String(node?.props?.interfacePortId ?? '') === String(item?.id ?? ''));
 }
 
+/**
+ * reachable画布记录集合（reachableCanvasRecords）。
+ * @param state 状态；省略时使用 {}。
+ * 返回路径：[{ id: state.rootCanvasId || 'canvas-root', nodes: state.modelNodes ?? state.nodes ?? [], edges: state.modelEdges ?? sta。
+ * 返回路径：[]。
+ * 分支条件：!canvases；满足时进入对应处理路径。
+ * 分支条件：!rootCanvasId；满足时进入对应处理路径。
+ */
 function reachableCanvasRecords(state = {}) {
   const canvases = state.canvases && typeof state.canvases === 'object' ? state.canvases : null;
   if (!canvases) {
@@ -889,6 +1268,12 @@ function reachableCanvasRecords(state = {}) {
 
   const records = [];
   const visited = new Set();
+  /**
+   * 遍历（visit）。
+   * @param canvasId 画布标识。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 分支条件：!canvasId || visited.has(canvasId) || !canvases[canvasId]；满足时进入对应处理路径。
+   */
   const visit = (canvasId) => {
     if (!canvasId || visited.has(canvasId) || !canvases[canvasId]) return;
     visited.add(canvasId);
@@ -902,6 +1287,13 @@ function reachableCanvasRecords(state = {}) {
   return records;
 }
 
+/**
+ * 子系统导出上下文（subsystemExportContext）。
+ * @param state 状态；省略时使用 {}。
+ * @param reservedIds reserved标识集合；省略时使用 new Set()。
+ * 返回路径：context。
+ * 分支条件：!state.includeSubsystemNodes || !state.canvases || typeof state.canvases !== 'object'；满足时进入对应处理路径。
+ */
 function subsystemExportContext(state = {}, reservedIds = new Set()) {
   const context = {
     nodes: [],
@@ -916,6 +1308,13 @@ function subsystemExportContext(state = {}, reservedIds = new Set()) {
       ? 'canvas-root'
       : Object.keys(state.canvases)[0];
   const visited = new Set();
+  /**
+   * reserve结果标识（reserveResultId）。
+   * @param node 节点。
+   * 返回路径：''。
+   * 返回路径：id。
+   * 分支条件：!baseId；满足时进入对应处理路径。
+   */
   const reserveResultId = (node) => {
     const internalId = String(node?.id ?? '').trim();
     const baseId = String(node?.props?.subsystemId ?? '').trim() || internalId;
@@ -938,6 +1337,13 @@ function subsystemExportContext(state = {}, reservedIds = new Set()) {
     });
     return id;
   };
+  /**
+   * 遍历（visit）。
+   * @param canvasId 画布标识。
+   * @param subsystemPath 子系统路径；省略时使用 []。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 分支条件：!canvasId || visited.has(canvasId) || !state.canvases[canvasId]；满足时进入对应处理路径。
+   */
   const visit = (canvasId, subsystemPath = []) => {
     if (!canvasId || visited.has(canvasId) || !state.canvases[canvasId]) return;
     visited.add(canvasId);
@@ -955,6 +1361,12 @@ function subsystemExportContext(state = {}, reservedIds = new Set()) {
   return context;
 }
 
+/**
+ * remap子系统Boundary连线（remapSubsystemBoundaryEdge）。
+ * @param edge 连线。
+ * @param context 上下文。
+ * 返回字段：sourceNodeId（源节点标识）、targetNodeId（目标节点标识）。
+ */
 function remapSubsystemBoundaryEdge(edge, context) {
   const sourcePath = context.nodeSubsystemPaths.get(String(edge?.sourceNodeId)) ?? [];
   const targetPath = context.nodeSubsystemPaths.get(String(edge?.targetNodeId)) ?? [];
@@ -977,6 +1389,14 @@ function remapSubsystemBoundaryEdge(edge, context) {
   };
 }
 
+/**
+ * remap子系统BoundaryReferences（remapSubsystemBoundaryReferences）。
+ * @param state 状态；省略时使用 {}。
+ * @param records 记录集合；省略时使用 []。
+ * 返回路径：records。
+ * 返回路径：records.map((record) => { const originalEdgeId = String(record?.edgeId ?? record?.edgeID ?? record?.targetEdgeId ?? reco。
+ * 分支条件：!state.includeSubsystemNodes || !Array.isArray(records)；满足时进入对应处理路径。
+ */
 export function remapSubsystemBoundaryReferences(state = {}, records = []) {
   if (!state.includeSubsystemNodes || !Array.isArray(records)) return records;
   const flattened = flattenSubsystemGraph(state);
@@ -1002,6 +1422,12 @@ export function remapSubsystemBoundaryReferences(state = {}, records = []) {
   });
 }
 
+/**
+ * flattened连线标识（flattenedEdgeId）。
+ * @param pathEdges 路径连线集合。
+ * @param usedIds used标识集合。
+ * 返回路径：id。
+ */
 function flattenedEdgeId(pathEdges, usedIds) {
   const preferred = pathEdges.find((edge) => !edge?.subsystemBoundaryMapping)?.id
     || pathEdges[0]?.id
@@ -1016,17 +1442,36 @@ function flattenedEdgeId(pathEdges, usedIds) {
   return id;
 }
 
+/**
+ * flattened连线标签（flattenedEdgeLabel）。
+ * @param pathEdges 路径连线集合。
+ * @param fallbackId 回退值标识。
+ * 返回路径：String(edge?.label ?? edge?.name ?? edge?.signalId ?? fallbackId)。
+ */
 function flattenedEdgeLabel(pathEdges, fallbackId) {
   const edge = pathEdges.find(item => item?.label || item?.name || item?.signalId);
   return String(edge?.label ?? edge?.name ?? edge?.signalId ?? fallbackId);
 }
 
+/**
+ * flattened连线类型（flattenedLineType）。
+ * @param pathEdges 路径连线集合。
+ * 返回路径：'power'。
+ * 返回路径：'can'。
+ * 分支条件：pathEdges.some((edge) => edge?.lineType === 'power')；满足时进入对应处理路径。
+ * 分支条件：pathEdges.some((edge) => edge?.lineType === 'can')；满足时进入对应处理路径。
+ */
 function flattenedLineType(pathEdges) {
   if (pathEdges.some((edge) => edge?.lineType === 'power')) return 'power';
   if (pathEdges.some((edge) => edge?.lineType === 'can')) return 'can';
   return 'normal';
 }
 
+/**
+ * 展平子系统图（flattenSubsystemGraph）。
+ * @param state 状态；省略时使用 {}。
+ * 返回字段：nodes（节点集合）、edges（连线集合）、edgeIdMap（连线标识映射）。
+ */
 function flattenSubsystemGraph(state = {}) {
   const canvases = reachableCanvasRecords(state);
   const allNodes = canvases.flatMap((canvas) => Array.isArray(canvas?.nodes) ? canvas.nodes : []);
@@ -1035,6 +1480,14 @@ function flattenSubsystemGraph(state = {}) {
   const executableNodes = allNodes.filter((node) => node?.id && SUPPORTED_NODE_TYPES.has(node.type));
   const executableNodeIds = new Set(executableNodes.map((node) => String(node.id)));
   const adjacency = new Map();
+  /**
+   * 添加Transition（addTransition）。
+   * @param from 从。
+   * @param to 转换为。
+   * @param pathEdges 路径连线集合；省略时使用 []。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 分支条件：!from || !to；满足时进入对应处理路径。
+   */
   const addTransition = (from, to, pathEdges = []) => {
     if (!from || !to) return;
     const transitions = adjacency.get(from) ?? [];
@@ -1084,6 +1537,17 @@ function flattenSubsystemGraph(state = {}) {
   const usedIds = new Set();
   const edgeIdMap = new Map();
   const connectionIdsBySignature = new Map();
+  /**
+   * 遍历（walk）。
+   * @param source 源。
+   * @param currentKey 当前键。
+   * @param pathEdges 路径连线集合。
+   * @param visited visited。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 分支条件：visited.has(currentKey)；满足时进入对应处理路径。
+   * 分支条件：endpoint.direction === 'in' && executableNodeIds.has(endpoint.nodeId)；满足时进入对应处理路径。
+   * 后续分支条件：connectionIdsBySignature.has(signature)；按函数中的先后顺序参与处理。
+   */
   const walk = (source, currentKey, pathEdges, visited) => {
     if (visited.has(currentKey)) return;
     const nextVisited = new Set(visited);
@@ -1137,6 +1601,14 @@ function flattenSubsystemGraph(state = {}) {
   return { nodes: executableNodes, edges: flattenedEdges, edgeIdMap };
 }
 
+/**
+ * 可执行故障实例集合（executableFaultInstances）。
+ * @param state 状态。
+ * @param nodeIds 节点标识集合。
+ * @param edgeIds 连线标识集合。
+ * @param edgeIdMap 连线标识映射。
+ * 返回路径：(Array.isArray(state.faultInstances) ? state.faultInstances : []) .filter(isActiveFaultInstance) .map((fault) => { const。
+ */
 function executableFaultInstances(state, nodeIds, edgeIds, edgeIdMap) {
   return (Array.isArray(state.faultInstances) ? state.faultInstances : [])
     .filter(isActiveFaultInstance)
@@ -1149,6 +1621,11 @@ function executableFaultInstances(state, nodeIds, edgeIds, edgeIdMap) {
     .map(normalizeFaultInstance);
 }
 
+/**
+ * 构建后端可执行包（buildBackendExecutablePackage）。
+ * @param state 状态；省略时使用 {}。
+ * 返回字段：schemaVersion（结构定义版本）、packageId（包标识）、simulationConfig（仿真配置）、nodes（节点集合）、edges（连线集合）、faultInstances（故障Instances）、measurementPoints（测量点集合）、reportedNodeIds（reported节点标识集合）。
+ */
 export function buildBackendExecutablePackage(state = {}) {
   const simulationConfig = state.simulationConfig ?? {};
   const flattened = flattenSubsystemGraph(state);
@@ -1178,6 +1655,9 @@ export function buildBackendExecutablePackage(state = {}) {
   const edges = presentationEdges.filter((edge) => (
     nodeIds.has(String(edge?.sourceNodeId)) && nodeIds.has(String(edge?.targetNodeId))
   ));
+  // Infer from executable endpoints: presentation edges can end at a
+  // subsystem shell, which has no executable input-port declaration.
+  alignSignalGeneratorOutputsWithTargetPorts(nodes, normalizedEdges);
   alignScopeInputsWithConnectedSignals(nodes, edges);
   const edgeIds = new Set(edges.map((edge) => edge.id));
   return {

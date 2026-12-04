@@ -1,9 +1,25 @@
+// 模块定位：src/services/canvasRenderService.js。
+// 公开接口：renderCanvasBreadcrumbs、createEdgeDomElements。
+/**
+ * SVGNS（SVG_NS）。
+ * 初始值：'http://www.w3.org/2000/svg'。
+ */
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/**
+ * 列表（list）。
+ * @param value 值。
+ * 返回路径：Array.isArray(value) ? value : []。
+ */
 function list(value) {
   return Array.isArray(value) ? value : [];
 }
 
+/**
+ * 转义HTML（escapeHtml）。
+ * @param value 值；省略时使用 ''。
+ * 返回路径：String(value) .replaceAll('&', '&amp;') .replaceAll('<', '&lt;') .replaceAll('>', '&gt;') .replaceAll('"', '&quot;') .re。
+ */
 function escapeHtml(value = '') {
   return String(value)
     .replaceAll('&', '&amp;')
@@ -13,10 +29,24 @@ function escapeHtml(value = '') {
     .replaceAll("'", '&#39;');
 }
 
+/**
+ * 创建Svg元素（createSvgElement）。
+ * @param documentLike 文档同形。
+ * @param tagName 标签名称。
+ * 返回路径：documentLike.createElementNS(SVG_NS, tagName)。
+ */
 function createSvgElement(documentLike, tagName) {
   return documentLike.createElementNS(SVG_NS, tagName);
 }
 
+/**
+ * 渲染画布Breadcrumbs（renderCanvasBreadcrumbs）。
+ * @param host host。
+ * @param options 选项；省略时使用 {}。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!host；满足时进入对应处理路径。
+ * 成员写入：host.innerHTML；调用时需考虑这些状态变更。
+ */
 export function renderCanvasBreadcrumbs(host, options = {}) {
   if (!host) {
     return;
@@ -51,6 +81,14 @@ export function renderCanvasBreadcrumbs(host, options = {}) {
   });
 }
 
+/**
+ * 创建连线DomElements（createEdgeDomElements）。
+ * @param documentLike 文档同形。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：hit（hit）、path（路径）、label（标签）。
+ * 外部交互：hit.addEventListener、path.addEventListener、label.addEventListener。
+ * 成员写入：hit.dataset.edgeId、path.dataset.edgeId、label.dataset.edgeId、label.textContent；调用时需考虑这些状态变更。
+ */
 export function createEdgeDomElements(documentLike, options = {}) {
   const edge = options.edge || {};
   const edgePath = options.edgePath || '';
@@ -61,6 +99,11 @@ export function createEdgeDomElements(documentLike, options = {}) {
   const targetPort = options.targetPort || { x: 0, y: 0 };
   const onSelect = typeof options.onSelect === 'function' ? options.onSelect : null;
 
+  /**
+   * 处理选择（handleSelect）。
+   * @param event 事件。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   */
   const handleSelect = (event) => {
     event.stopPropagation();
     onSelect?.(edge.id, event);

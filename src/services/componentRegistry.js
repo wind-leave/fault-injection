@@ -1,3 +1,6 @@
+// 模块定位：src/services/componentRegistry.js。
+// 公开接口：createPythonSimulationComponent、COMPONENT_GROUPS、SIMULATION_MENU_SECTIONS、ELECTRICAL_MENU_SECTIONS、COMPONENT_REGISTRY、buildComponentLibraryFromRegistry、getPaletteGroups、getPaletteMenuSections、getSimulationMenuSections、getElectricalMenuSections。
+// 依赖入口：./signalSourceDomainService.js、../constants/displayConsoleConfig.js。
 import { createSignalSourceProps } from './signalSourceDomainService.js';
 import {
   DISPLAY_CONSOLE_INPUTS,
@@ -5,10 +8,20 @@ import {
   createDisplayConsoleConfig
 } from '../constants/displayConsoleConfig.js';
 
+/**
+ * 复制（clone）。
+ * @param value 值。
+ * 返回路径：JSON.parse(JSON.stringify(value))。
+ */
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+/**
+ * 参数默认值集合（parameterDefaultValues）。
+ * @param parameters 参数；省略时使用 []。
+ * 返回路径：Object.fromEntries(parameters .map((parameter) => { const key = String(parameter?.key ?? '').trim(); const rawValue = pa。
+ */
 function parameterDefaultValues(parameters = []) {
   return Object.fromEntries(parameters
     .map((parameter) => {
@@ -24,6 +37,11 @@ function parameterDefaultValues(parameters = []) {
     .filter(([key, value]) => key && value !== undefined));
 }
 
+/**
+ * 默认物理参数故障槽位集合（defaultPhysicalParameterFaultSlots）。
+ * @param parameters 参数；省略时使用 []。
+ * 返回路径：parameters.flatMap((parameter) => { const key = String(parameter?.key ?? '').trim(); if (!key) return []; return [{ slot。
+ */
 function defaultPhysicalParameterFaultSlots(parameters = []) {
   return parameters.flatMap((parameter) => {
     const key = String(parameter?.key ?? '').trim();
@@ -41,6 +59,12 @@ function defaultPhysicalParameterFaultSlots(parameters = []) {
   });
 }
 
+/**
+ * 合并故障槽位集合（mergeFaultSlots）。
+ * @param defaultSlots 默认槽位集合；省略时使用 []。
+ * @param configuredSlots configured槽位集合；省略时使用 []。
+ * 返回路径：[...slotsByTarget.values()]。
+ */
 function mergeFaultSlots(defaultSlots = [], configuredSlots = []) {
   const slotsByTarget = new Map();
   [...defaultSlots, ...configuredSlots].forEach((slot) => {
@@ -53,16 +77,45 @@ function mergeFaultSlots(defaultSlots = [], configuredSlots = []) {
   return [...slotsByTarget.values()];
 }
 
+/**
+ * 仿真组件最小值宽度（SIMULATION_COMPONENT_MIN_WIDTH）。
+ * 初始值：196。
+ */
 const SIMULATION_COMPONENT_MIN_WIDTH = 196;
+/**
+ * 仿真组件最小值高度（SIMULATION_COMPONENT_MIN_HEIGHT）。
+ * 初始值：116。
+ */
 const SIMULATION_COMPONENT_MIN_HEIGHT = 116;
+/**
+ * 仿真组件最大值宽度（SIMULATION_COMPONENT_MAX_WIDTH）。
+ * 初始值：320。
+ */
 const SIMULATION_COMPONENT_MAX_WIDTH = 320;
+/**
+ * 仿真组件最大值高度（SIMULATION_COMPONENT_MAX_HEIGHT）。
+ * 初始值：2400。
+ */
 const SIMULATION_COMPONENT_MAX_HEIGHT = 2400;
 
+/**
+ * 正维度（positiveDimension）。
+ * @param value 值。
+ * 返回路径：Number.isFinite(dimension) && dimension > 0 ? Math.round(dimension) : null。
+ */
 function positiveDimension(value) {
   const dimension = Number(value);
   return Number.isFinite(dimension) && dimension > 0 ? Math.round(dimension) : null;
 }
 
+/**
+ * 解析仿真组件Dimensions（resolveSimulationComponentDimensions）。
+ * @param inputs 输入集合。
+ * @param outputs 输出集合。
+ * @param width 宽度。
+ * @param height 高度。
+ * 返回字段：width（宽度）、height（高度）。
+ */
 function resolveSimulationComponentDimensions(inputs, outputs, width, height) {
   const portCount = Math.max(inputs.length, outputs.length, 1);
   const automaticWidth = Math.min(
@@ -79,6 +132,10 @@ function resolveSimulationComponentDimensions(inputs, outputs, width, height) {
   };
 }
 
+/**
+ * 创建显示控制台模板集合（createDisplayConsoleTemplates）。
+ * 返回路径：Object.fromEntries(Object.entries(DISPLAY_CONSOLE_PRESETS).map(([templateId, preset]) => { const displayConfig = createD。
+ */
 function createDisplayConsoleTemplates() {
   return Object.fromEntries(Object.entries(DISPLAY_CONSOLE_PRESETS).map(([templateId, preset]) => {
     const displayConfig = createDisplayConsoleConfig(preset);
@@ -107,6 +164,10 @@ function createDisplayConsoleTemplates() {
   }));
 }
 
+/**
+ * 显示控制台模板集合（DISPLAY_CONSOLE_TEMPLATES）。
+ * 初始化来源：createDisplayConsoleTemplates；调用结果作为该变量的初始值。
+ */
 const DISPLAY_CONSOLE_TEMPLATES = createDisplayConsoleTemplates();
 
 /**
@@ -156,18 +217,49 @@ export function createPythonSimulationComponent({
     defaultPhysicalParameterFaultSlots(parameters),
     faultSlots
   );
+  /**
+   * 判断向量（isVector）。
+   * @param item 项。
+   * 返回路径：item.collectionKind === 'vector' || item.dataType === 'vector' || item.type === 'vector' || item.type === '向量'。
+   */
   const isVector = (item) => item.collectionKind === 'vector'
     || item.dataType === 'vector' || item.type === 'vector' || item.type === '向量';
+  /**
+   * 判断复数包络（isComplexEnvelope）。
+   * @param item 项。
+   * 返回路径：['rf_complex_envelope', 'rf-complex-envelope', 'rfcomplexenvelope', '复数包络', '射频复数包络'].includes(typeName)。
+   */
   const isComplexEnvelope = (item) => {
     const typeName = String(item?.dataType ?? item?.type ?? '').trim().toLowerCase();
     return ['rf_complex_envelope', 'rf-complex-envelope', 'rfcomplexenvelope', '复数包络', '射频复数包络'].includes(typeName);
   };
+  /**
+   * 信号类型（signalType）。
+   * @param item 项。
+   * 返回路径：item.type ?? (isVector(item) ? 'vector' : 'float')。
+   */
   const signalType = (item) => item.type ?? (isVector(item) ? 'vector' : 'float');
+  /**
+   * 显示类型（displayType）。
+   * @param item 项。
+   * 返回路径：item.displayType ?? (isVector(item) ? '向量' : '标量')。
+   */
   const displayType = (item) => item.displayType ?? (isVector(item) ? '向量' : '标量');
+  /**
+   * 侧位置（sidePosition）。
+   * @param item 项。
+   * 返回路径：Number.isInteger(numeric) && numeric > 0 ? numeric : undefined。
+   */
   const sidePosition = (item) => {
     const numeric = Number.parseInt(item?.sidePosition, 10);
     return Number.isInteger(numeric) && numeric > 0 ? numeric : undefined;
   };
+  /**
+   * 向量Contract（vectorContract）。
+   * @param item 项。
+   * 返回字段：vectorLength（向量Length）。
+   * 分支条件：!isVector(item) || !Number.isInteger(item.vectorLength) || item.vectorLength < 1；满足时进入对应处理路径。
+   */
   const vectorContract = (item) => {
     if (!isVector(item) || !Number.isInteger(item.vectorLength) || item.vectorLength < 1) {
       return {};
@@ -181,6 +273,12 @@ export function createPythonSimulationComponent({
       ...(vectorElementNames.length ? { vectorElementNames } : {})
     };
   };
+  /**
+   * 标量元素Contract（scalarElementContract）。
+   * @param item 项。
+   * 返回路径：elementName ? { elementNames: [elementName] } : {}。
+   * 分支条件：isVector(item)；满足时进入对应处理路径。
+   */
   const scalarElementContract = (item) => {
     if (isVector(item)) {
       return {};
@@ -190,6 +288,12 @@ export function createPythonSimulationComponent({
     ).trim();
     return elementName ? { elementNames: [elementName] } : {};
   };
+  /**
+   * 复数包络Contract（complexEnvelopeContract）。
+   * @param item 项。
+   * 返回字段：dataType（数据类型）。
+   * 分支条件：!isComplexEnvelope(item)；满足时进入对应处理路径。
+   */
   const complexEnvelopeContract = (item) => {
     if (!isComplexEnvelope(item)) {
       return {};
@@ -199,6 +303,15 @@ export function createPythonSimulationComponent({
       ...(item.collectionKind === 'vector' ? { collectionKind: 'vector' } : {})
     };
   };
+  /**
+   * 生成端口（makePort）。
+   * @param item 项。
+   * @param direction 方向。
+   * @param index 索引。
+   * 返回字段：id（标识）、portId（端口标识）、signalId（信号标识）、varName（var名称）、name（名称）、displayName（显示名称）、type（类型）、side（side）、direction（direction）。
+   * 分支条件：!portId；满足时进入对应处理路径。
+   * 显式抛错：Error；由上层调用链处理失败结果。
+   */
   const makePort = (item, direction, index) => {
     const portId = String(item.portId ?? '').trim();
     if (!portId) {
@@ -224,6 +337,13 @@ export function createPythonSimulationComponent({
       direction
     };
   };
+  /**
+   * 生成绑定端口（makeBindingPort）。
+   * @param port 端口。
+   * @param item 项。
+   * @param connected connected；省略时使用 false。
+   * 返回字段：portId（端口标识）、signalId（信号标识）、varName（var名称）、displayName（显示名称）、type（类型）、comment（comment）。
+   */
   const makeBindingPort = (port, item, connected = false) => ({
     portId: port.portId,
     signalId: port.signalId,
@@ -371,10 +491,14 @@ export function createPythonSimulationComponent({
   };
 }
 
+/**
+ * 组件GROUPS（COMPONENT_GROUPS）。
+ * 按声明顺序保存 8 个初始条目；消费者可据此保持配置顺序。
+ */
 export const COMPONENT_GROUPS = [
   { id: 'signals', label: '系统信号', icon: '信', tone: 'system', defaultOpen: true },
-  { id: 'electrical', label: '电气组件', icon: '电', tone: 'system', defaultOpen: true },
-  { id: 'simulation', label: '仿真组件', icon: '仿', tone: 'system', defaultOpen: true },
+  { id: 'electrical', label: '电气组件', icon: '电', tone: 'system', defaultOpen: true, componentsVisible: true, externalOnly: true },
+  { id: 'simulation', label: '仿真组件', icon: '仿', tone: 'system', defaultOpen: true, componentsVisible: true, externalOnly: true },
   { id: 'subsystem', label: '子系统', icon: '子', tone: 'system', defaultOpen: true },
   { id: 'faults', label: '故障组件', icon: '故', tone: 'fault', defaultOpen: true },
   { id: 'instruments', label: '测量仪器', icon: '测', tone: 'instrument', defaultOpen: true },
@@ -384,6 +508,10 @@ export const COMPONENT_GROUPS = [
 
 // 仿真组件在左侧工具箱中的二级菜单。新增模板时只需设置
 // `simulationMenu`，即可自动归入对应分类。
+/**
+ * 仿真菜单区域集合（SIMULATION_MENU_SECTIONS）。
+ * 按声明顺序保存 2 个初始条目；消费者可据此保持配置顺序。
+ */
 export const SIMULATION_MENU_SECTIONS = [
   { id: 'signal-processing', label: '信号处理模型', icon: '信', defaultOpen: true },
   { id: 'rf-signal', label: '射频信号模型', icon: 'RF', defaultOpen: true }
@@ -391,11 +519,22 @@ export const SIMULATION_MENU_SECTIONS = [
 
 // 电气组件使用与仿真组件相同的折叠二级菜单机制。新增电气模板时，
 // 设置 `paletteMenu` 即可归入对应类别。
+/**
+ * 电气菜单区域集合（ELECTRICAL_MENU_SECTIONS）。
+ * 按声明顺序保存 2 个初始条目；消费者可据此保持配置顺序。
+ */
 export const ELECTRICAL_MENU_SECTIONS = [
   { id: 'power-source', label: '电源模块', icon: '源', defaultOpen: true },
   { id: 'power-conversion', label: '电能变换', icon: '变', defaultOpen: true }
 ];
 
+/**
+ * 创建Blank子系统模板（createBlankSubsystemTemplate）。
+ * @param templateId 模板标识。
+ * @param name 名称。
+ * @param subsystemId 子系统标识。
+ * 返回字段：type（类型）、nodeType（节点类型）、templateId（模板标识）、group（分组）、label（标签）、badge（badge）、className（class名称）、width（宽度）、height（高度）、palette（组件面板）、defaults（defaults）。
+ */
 function createBlankSubsystemTemplate(templateId, name, subsystemId) {
   return {
     type: templateId,
@@ -412,7 +551,12 @@ function createBlankSubsystemTemplate(templateId, name, subsystemId) {
   };
 }
 
+/**
+ * 组件注册表（COMPONENT_REGISTRY）。
+ * 字段索引：signal_source、signal_source_digital、signal_source_command、signal_source_rf、electrical_ac_power_source、electrical_dc_power_source、electrical_dc_boost、electrical_ac_dc_matching、electrical_ground、middle_var_assign、flow_block、gain_block、sum_block、mux_block、simulation_block、vector2_passthrough。
+ */
 export const COMPONENT_REGISTRY = {
+  // 信号源（signal_source）：使用嵌套对象保存该项配置。
   signal_source: {
     type: 'signal_source',
     nodeType: 'signal_source',
@@ -428,6 +572,7 @@ export const COMPONENT_REGISTRY = {
     },
     defaults: createSignalSourceProps('analog')
   },
+  // 信号源digital（signal_source_digital）：使用嵌套对象保存该项配置。
   signal_source_digital: {
     type: 'signal_source_digital',
     nodeType: 'signal_source',
@@ -443,6 +588,7 @@ export const COMPONENT_REGISTRY = {
     },
     defaults: createSignalSourceProps('digital')
   },
+  // 信号源命令（signal_source_command）：使用嵌套对象保存该项配置。
   signal_source_command: {
     type: 'signal_source_command',
     nodeType: 'signal_source',
@@ -459,6 +605,7 @@ export const COMPONENT_REGISTRY = {
     },
     defaults: createSignalSourceProps('command')
   },
+  // 信号源射频（signal_source_rf）：使用嵌套对象保存该项配置。
   signal_source_rf: {
     type: 'signal_source_rf',
     nodeType: 'signal_source',
@@ -474,6 +621,7 @@ export const COMPONENT_REGISTRY = {
     },
     defaults: createSignalSourceProps('rf')
   },
+  // 电气交流功率源（electrical_ac_power_source）：由 createPythonSimulationComponent({ type: 'electrical_ac_power_source', group: 'electrical', paletteMe 提供。
   electrical_ac_power_source: createPythonSimulationComponent({
     type: 'electrical_ac_power_source',
     group: 'electrical',
@@ -497,6 +645,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '按设定有效值、频率和相位输出正弦交流电压。',
     executionMode: 'backend'
   }),
+  // 电气直流功率源（electrical_dc_power_source）：由 createPythonSimulationComponent({ type: 'electrical_dc_power_source', group: 'electrical', paletteMe 提供。
   electrical_dc_power_source: createPythonSimulationComponent({
     type: 'electrical_dc_power_source',
     group: 'electrical',
@@ -518,6 +667,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '按设定输出稳定的直流电压。',
     executionMode: 'backend'
   }),
+  // 电气直流boost（electrical_dc_boost）：由 createPythonSimulationComponent({ type: 'electrical_dc_boost', group: 'electrical', paletteMenu: 'po 提供。
   electrical_dc_boost: createPythonSimulationComponent({
     type: 'electrical_dc_boost',
     group: 'electrical',
@@ -542,6 +692,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '输出直流电压等于输入直流电压乘以升压倍率和转换效率。',
     executionMode: 'backend'
   }),
+  // 电气交流直流matching（electrical_ac_dc_matching）：由 createPythonSimulationComponent({ type: 'electrical_ac_dc_matching', group: 'electrical', paletteMen 提供。
   electrical_ac_dc_matching: createPythonSimulationComponent({
     type: 'electrical_ac_dc_matching',
     group: 'electrical',
@@ -565,6 +716,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '对输入交流电进行全波整流，并按匹配系数输出直流电压。',
     executionMode: 'backend'
   }),
+  // 电气ground（electrical_ground）：由 createPythonSimulationComponent({ type: 'electrical_ground', group: 'electrical', label: '地面组件', mod 提供。
   electrical_ground: createPythonSimulationComponent({
     type: 'electrical_ground',
     group: 'electrical',
@@ -605,6 +757,7 @@ export const COMPONENT_REGISTRY = {
       constantValue: '0'
     }
   },
+  // 流程块（flow_block）：使用嵌套对象保存该项配置。
   flow_block: {
     type: 'flow_block',
     group: 'legacy-hidden',
@@ -626,6 +779,7 @@ export const COMPONENT_REGISTRY = {
       outputFormat: '标量'
     }
   },
+  // 增益块（gain_block）：使用嵌套对象保存该项配置。
   gain_block: {
     type: 'gain_block',
     group: 'legacy-hidden',
@@ -682,6 +836,7 @@ export const COMPONENT_REGISTRY = {
       outputFormat: '向量'
     }
   },
+  // 仿真块（simulation_block）：使用嵌套对象保存该项配置。
   simulation_block: {
     type: 'simulation_block',
     group: 'simulation',
@@ -735,6 +890,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '将输入二维向量逐元素传递至输出端口。',
     executionMode: 'backend'
   }),
+  // 标量转换为四维向量（scalar_to_vector4）：由 createPythonSimulationComponent({ type: 'scalar_to_vector4', simulationMenu: 'signal-processing', la 提供。
   scalar_to_vector4: createPythonSimulationComponent({
     type: 'scalar_to_vector4',
     simulationMenu: 'signal-processing',
@@ -763,6 +919,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '将标量输入值复制到四维输出向量的四个分量。',
     executionMode: 'backend'
   }),
+  // 射频复数包络标量源（rf_complex_envelope_scalar_source）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_scalar_source', simulationMenu: 'rf-sig 提供。
   rf_complex_envelope_scalar_source: createPythonSimulationComponent({
     type: 'rf_complex_envelope_scalar_source',
     simulationMenu: 'rf-signal',
@@ -791,6 +948,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '按脉宽和重周生成矩形脉冲；功率以 dBm 配置并按 50 Ω 换算为峰值电压。脉冲内 I 为峰值电压、Q 为 0，脉冲外 I/Q 均为 0；输出是单个复数包络对象。',
     executionMode: 'backend'
   }),
+  // 射频复数包络转换为四维向量（rf_complex_envelope_to_vector4）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_to_vector4', simulationMenu: 'rf-signal 提供。
   rf_complex_envelope_to_vector4: createPythonSimulationComponent({
     type: 'rf_complex_envelope_to_vector4',
     simulationMenu: 'rf-signal',
@@ -822,6 +980,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '将单路 I/Q 复数包络规范化后复制为四个彼此独立的输出分量。',
     executionMode: 'backend'
   }),
+  // 射频复数包络四维向量功率分配器（rf_complex_envelope_vector4_power_divider）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_vector4_power_divider', simulationMenu: 提供。
   rf_complex_envelope_vector4_power_divider: createPythonSimulationComponent({
     type: 'rf_complex_envelope_vector4_power_divider',
     simulationMenu: 'rf-signal',
@@ -853,89 +1012,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '将单路复数包络复制到固定四路输出，并对每个输出的 I/Q 分量应用 1/2 的幅度系数，实现四路等功率分配。',
     executionMode: 'backend'
   }),
-  DZDK_A: createPythonSimulationComponent({
-    type: 'DZDK_A',
-    moduleId: 'DZDK_A',
-    fileName: 'dzdk_a_filter.py',
-    simulationMenu: 'signal-processing',
-    label: '滤波组件',
-    moduleType: '信号处理模型',
-    title: '一阶低通滤波组件',
-    palette: { icon: 'LPF', iconClass: 'simulation' },
-    description: '对标量输入执行一阶低通滤波',
-    inputs: [{ portId: 'socket01', name: '输入信号', varName: 'socket01' }],
-    outputs: [{ portId: 'socket02', name: '滤波输出', varName: 'socket02' }],
-    parameters: [{ key: 'cutoff_frequency_hz', name: '截止频率', default: 1000, min: 0, unit: 'Hz' }],
-    requiresPower: false,
-    ffunctionNote: '使用截止频率控制的一阶低通滤波器；截止频率为 0 时直接输出输入信号。',
-    executionMode: 'backend'
-  }),
-  DZDK_B: createPythonSimulationComponent({
-    type: 'DZDK_B',
-    moduleId: 'DZDK_B',
-    fileName: 'dzdk_b_limiter.py',
-    simulationMenu: 'signal-processing',
-    label: '限幅组件',
-    moduleType: '信号处理模型',
-    title: '对标量信号执行上下限约束',
-    palette: { icon: 'LIM', iconClass: 'simulation' },
-    description: '将输入信号限制在设定的上下限内',
-    inputs: [{ portId: 'socket01', name: '输入信号', varName: 'socket01' }],
-    outputs: [{ portId: 'socket02', name: '限幅输出', varName: 'socket02' }],
-    parameters: [
-      { key: 'lower_limit', name: '下限', default: -1 },
-      { key: 'upper_limit', name: '上限', default: 1 }
-    ],
-    requiresPower: false,
-    ffunctionNote: '输入低于下限时输出下限，高于上限时输出上限；上下限配置颠倒时自动按数值大小修正。',
-    executionMode: 'backend'
-  }),
-  DZDK_C: createPythonSimulationComponent({
-    type: 'DZDK_C',
-    moduleId: 'DZDK_C',
-    fileName: 'dzdk_c_downconverter.py',
-    simulationMenu: 'rf-signal',
-    label: '下变频组件',
-    moduleType: '射频处理模型',
-    title: '将射频输入下变频为 I/Q 两路中频输出',
-    palette: { icon: '↓RF', iconClass: 'simulation' },
-    description: '单路射频下变频仿真组件',
-    inputs: [{ portId: 'socket01', name: '射频输入', varName: 'socket01', unit: 'V' }],
-    outputs: [
-      { portId: 'socket02', name: '中频 I 输出', varName: 'socket02', unit: 'V' },
-      { portId: 'socket03', name: '中频 Q 输出', varName: 'socket03', unit: 'V' }
-    ],
-    parameters: [
-      { key: 'lo_frequency_hz', name: '本振频率', default: 990000000, min: 0, unit: 'Hz' },
-      { key: 'lo_phase_deg', name: '本振相位', default: 0, min: -360, max: 360, unit: '°' },
-      { key: 'conversion_gain', name: '变频增益', default: 1, min: 0 },
-      { key: 'low_pass_cutoff_hz', name: '低通截止频率', default: 20000000, min: 0, unit: 'Hz' }
-    ],
-    requiresPower: false,
-    ffunctionNote: '射频输入与本振正交混频并低通滤波，分别从 socket02、socket03 输出 I/Q 中频信号。',
-    executionMode: 'backend'
-  }),
-  DZDK_D: createPythonSimulationComponent({
-    type: 'DZDK_D',
-    moduleId: 'DZDK_D',
-    fileName: 'dzdk_d_feature_extractor.py',
-    simulationMenu: 'signal-processing',
-    label: '特征提取组件',
-    moduleType: '信号处理模型',
-    title: '提取滑动窗口的均值、RMS 和峰值特征',
-    palette: { icon: 'FFT', iconClass: 'simulation' },
-    description: '标量信号滑动窗口特征提取组件',
-    inputs: [{ portId: 'socket01', name: '输入信号', varName: 'socket01' }],
-    outputs: [
-      { portId: 'socket02', name: '均值特征', varName: 'socket02' },
-      { portId: 'socket03', name: 'RMS 特征', varName: 'socket03' },
-      { portId: 'socket04', name: '峰值特征', varName: 'socket04' }
-    ],
-    parameters: [{ key: 'window_size', name: '特征窗口长度', default: 32, min: 1, max: 4096, step: 1 }],
-    requiresPower: false,
-    ffunctionNote: '对最近窗口内的输入信号计算均值、均方根和绝对峰值。',
-    executionMode: 'backend'
-  }),
+  // 射频频带通过滤波（rf_band_pass_filter）：由 createPythonSimulationComponent({ type: 'rf_band_pass_filter', simulationMenu: 'rf-signal', label: ' 提供。
   rf_band_pass_filter: createPythonSimulationComponent({
     type: 'rf_band_pass_filter',
     simulationMenu: 'rf-signal',
@@ -954,6 +1031,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '使用中心频率和带宽确定通带下、上截止频率；采用 129 抽头 FIR，约有 64 个仿真步的群时延，重置或改参后需约 129 个步长稳定。',
     executionMode: 'backend'
   }),
+  // 射频复数包络选择器（rf_complex_envelope_selector）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_selector', simulationMenu: 'rf-signal', 提供。
   rf_complex_envelope_selector: createPythonSimulationComponent({
     type: 'rf_complex_envelope_selector',
     simulationMenu: 'rf-signal',
@@ -972,6 +1050,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '选择输入 1 或输入 2；输出完整保留所选信号的 I、Q 和参考频率。',
     executionMode: 'backend'
   }),
+  // 射频复数包络四维向量dual输出接收机（rf_complex_envelope_vector4_dual_output_receiver）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_vector4_dual_output_receiver', simulati 提供。
   rf_complex_envelope_vector4_dual_output_receiver: createPythonSimulationComponent({
     type: 'rf_complex_envelope_vector4_dual_output_receiver',
     simulationMenu: 'rf-signal',
@@ -1013,6 +1092,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '严格接收长度为 4 的复数包络向量；两个输出均完整保留每一路的 I、Q、参考频率、阻抗和单位，且使用相互独立的数据副本。',
     executionMode: 'backend'
   }),
+  // 射频复数包络增益（rf_complex_envelope_gain）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_gain', simulationMenu: 'rf-signal', lab 提供。
   rf_complex_envelope_gain: createPythonSimulationComponent({
     type: 'rf_complex_envelope_gain',
     simulationMenu: 'rf-signal',
@@ -1028,6 +1108,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: 'I、Q 同时乘以 10^(增益/20)；负 dB 即衰减。',
     executionMode: 'backend'
   }),
+  // 射频复数包络限幅器（rf_complex_envelope_limiter）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_limiter', simulationMenu: 'rf-signal',  提供。
   rf_complex_envelope_limiter: createPythonSimulationComponent({
     type: 'rf_complex_envelope_limiter',
     simulationMenu: 'rf-signal',
@@ -1043,6 +1124,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '限制 sqrt(I²+Q²)，不会分别裁剪 I、Q，因此保持瞬时相位。',
     executionMode: 'backend'
   }),
+  // 射频复数包络频带通过滤波（rf_complex_envelope_band_pass_filter）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_band_pass_filter', simulationMenu: 'rf- 提供。
   rf_complex_envelope_band_pass_filter: createPythonSimulationComponent({
     type: 'rf_complex_envelope_band_pass_filter',
     simulationMenu: 'rf-signal',
@@ -1061,6 +1143,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '参考频率落在中心频率 ± 带宽/2 内时通过；带宽同时作为包络平滑的等效通带。',
     executionMode: 'backend'
   }),
+  // 射频复数包络幅度相位调制器（rf_complex_envelope_amplitude_phase_modulator）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_amplitude_phase_modulator', simulationM 提供。
   rf_complex_envelope_amplitude_phase_modulator: createPythonSimulationComponent({
     type: 'rf_complex_envelope_amplitude_phase_modulator',
     simulationMenu: 'rf-signal',
@@ -1079,6 +1162,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '输出包络为幅度系数 × 输入包络，并在 I/Q 平面旋转设定相位。',
     executionMode: 'backend'
   }),
+  // 射频复数包络下变频器（rf_complex_envelope_downconverter）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_downconverter', simulationMenu: 'rf-sig 提供。
   rf_complex_envelope_downconverter: createPythonSimulationComponent({
     type: 'rf_complex_envelope_downconverter',
     simulationMenu: 'rf-signal',
@@ -1098,6 +1182,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '输出参考频率为 |输入参考频率 − 本振频率|。输入频率低于本振时会自动完成 I/Q 共轭，正确表示频谱反转。',
     executionMode: 'backend'
   }),
+  // 射频复数包络上变频器（rf_complex_envelope_upconverter）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_upconverter', simulationMenu: 'rf-signa 提供。
   rf_complex_envelope_upconverter: createPythonSimulationComponent({
     type: 'rf_complex_envelope_upconverter',
     simulationMenu: 'rf-signal',
@@ -1117,6 +1202,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '输出参考频率为输入参考频率 + 本振频率；本振相位在 I/Q 平面中同步旋转。',
     executionMode: 'backend'
   }),
+  // 射频幅度相位调制器（rf_amplitude_phase_modulator）：由 createPythonSimulationComponent({ type: 'rf_amplitude_phase_modulator', simulationMenu: 'rf-signal', 提供。
   rf_amplitude_phase_modulator: createPythonSimulationComponent({
     type: 'rf_amplitude_phase_modulator',
     simulationMenu: 'rf-signal',
@@ -1142,6 +1228,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '在 I/Q 平面上作真实相位旋转；截止频率为 0 时不启用输出滤波。',
     executionMode: 'backend'
   }),
+  // 射频four通道源（rf_four_channel_source）：由 createPythonSimulationComponent({ type: 'rf_four_channel_source', simulationMenu: 'rf-signal', label 提供。
   rf_four_channel_source: createPythonSimulationComponent({
     type: 'rf_four_channel_source',
     simulationMenu: 'rf-signal',
@@ -1174,6 +1261,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '内置四通道射频脉冲源：每个仿真步按中心频率、脉宽和重周计算四路同步载波，脉冲窗口外输出为 0。',
     executionMode: 'backend'
   }),
+  // 射频four输出源（rf_four_output_source）：由 createPythonSimulationComponent({ type: 'rf_four_output_source', simulationMenu: 'rf-signal', label: 提供。
   rf_four_output_source: createPythonSimulationComponent({
     type: 'rf_four_output_source',
     simulationMenu: 'rf-signal',
@@ -1202,6 +1290,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '四个接口输出共用载波频率、脉宽、重周和初始相位；各接口可分别设置幅度，脉冲窗口外输出为 0。',
     executionMode: 'backend'
   }),
+  // 射频four端口updownconverter（rf_four_port_up_down_converter）：由 createPythonSimulationComponent({ type: 'rf_four_port_up_down_converter', simulationMenu: 'rf-signal 提供。
   rf_four_port_up_down_converter: createPythonSimulationComponent({
     type: 'rf_four_port_up_down_converter',
     simulationMenu: 'rf-signal',
@@ -1261,6 +1350,7 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '下变频射频输入向量的两个元素分别下变频并组成 I 路基带输出向量；上变频基带输入向量的两个元素分别上变频，Q 路固定为 0。',
     executionMode: 'backend'
   }),
+  // 射频脉冲特征提取器（rf_pulse_feature_extractor）：由 createPythonSimulationComponent({ type: 'rf_pulse_feature_extractor', simulationMenu: 'rf-signal', l 提供。
   rf_pulse_feature_extractor: createPythonSimulationComponent({
     type: 'rf_pulse_feature_extractor',
     simulationMenu: 'rf-signal',
@@ -1289,22 +1379,21 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '中频 I、Q 两路输入分别进行 A/D 8 位量化并组成复数信号；滑动复数 FFT 仅搜索正频率主峰给出差频中心频率。该分量下移至直流并经复数低通后取模，包络门限检测上升沿以累计脉冲个数、计算重复周期和脉宽；脉冲幅度输出为 0–255 的整数。',
     executionMode: 'backend'
   }),
+  // 射频复数包络脉冲特征提取器（rf_complex_envelope_pulse_feature_extractor）：由 createPythonSimulationComponent({ type: 'rf_complex_envelope_pulse_feature_extractor', simulationMen 提供。
   rf_complex_envelope_pulse_feature_extractor: createPythonSimulationComponent({
     type: 'rf_complex_envelope_pulse_feature_extractor',
     simulationMenu: 'rf-signal',
     label: '复数包络脉冲特征提取',
     moduleType: '射频复数包络模型',
-    title: '直接从复数包络提取绝对中心频率、重周、脉宽和幅度',
+    title: '从四路复数包络提取脉冲特征，输出长度为 7 的向量',
     palette: { icon: 'FFT', iconClass: 'simulation' },
     description: '以固定四路复数包络向量输入的 I/Q 模值检测脉冲；按第 1 至第 4 路顺序选取首个非零复包络，并利用其参考频率输出绝对射频中心频率。',
     inputs: [{ portId: 'input-0', name: '四路复数包络输入', varName: 'input_envelope_vector', dataType: 'rf_complex_envelope', collectionKind: 'vector', vectorLength: 4, unit: 'V' }],
-    outputs: [
-      { portId: 'output-0', name: '中心频率', varName: 'center_frequency_hz', unit: 'Hz', allowsVector: true },
-      { portId: 'output-1', name: '重复周期', varName: 'pulse_period_seconds', unit: 's', allowsVector: true },
-      { portId: 'output-2', name: '脉宽', varName: 'pulse_width_seconds', unit: 's', allowsVector: true },
-      { portId: 'output-3', name: '脉冲幅度', varName: 'pulse_amplitude_adc', unit: 'ADC(0-255)', allowsVector: true },
-      { portId: 'output-4', name: '脉冲个数', varName: 'pulse_count', unit: '个', allowsVector: true }
-    ],
+    outputs: [{
+      portId: 'output-0', name: '脉冲特征向量', varName: 'pulse_features',
+      type: 'vector', vectorLength: 7,
+      vectorElementNames: ['中心频率', '重复周期', '脉宽', '脉冲幅度', '脉冲个数', '预留 1', '预留 2']
+    }],
     parameters: [
       { key: 'fft_size', name: 'FFT 点数', default: 1024, min: 4, max: 4096 },
       { key: 'adc_full_scale', name: 'A/D 满量程', default: 1, min: 1e-9, unit: 'V' },
@@ -1312,9 +1401,10 @@ export const COMPONENT_REGISTRY = {
       { key: 'envelope_smoothing', name: '包络平滑系数', default: 1, min: 0, max: 1 }
     ],
     requiresPower: false,
-    ffunctionNote: '按 1→4 路顺序选取首个 I、Q 不同时为 0 的复包络；再对其 sqrt(I²+Q²) 检测脉冲上升沿。中心频率为 referenceFrequencyHz 加上带符号基带 FFT 峰值。默认平滑系数为 1，以保留脉冲边沿时间。',
+    ffunctionNote: '按 1→4 路顺序选取首个 I、Q 不同时为 0 的复包络；再对其 sqrt(I²+Q²) 检测脉冲上升沿。中心频率为 referenceFrequencyHz 加上带符号基带 FFT 峰值。默认平滑系数为 1，以保留脉冲边沿时间。单路输出向量依次为中心频率（Hz）、重复周期（s）、脉宽（s）、幅度（ADC）、脉冲个数、预留 1（0）、预留 2（0）。',
     executionMode: 'backend'
   }),
+  // 射频下变频器（rf_downconverter）：由 createPythonSimulationComponent({ type: 'rf_downconverter', simulationMenu: 'rf-signal', label: '射频下 提供。
   rf_downconverter: createPythonSimulationComponent({
     type: 'rf_downconverter',
     simulationMenu: 'rf-signal',
@@ -1365,50 +1455,33 @@ export const COMPONENT_REGISTRY = {
   }),
   11: createPythonSimulationComponent({
     type: '11',
+    fileName: 'signal_fanout7.py',
     simulationMenu: 'rf-signal',
     label: '11',
-    moduleType: '测试',
-    title: '无输入，按仿真时间输出四路同步脉冲射频数据',
+    moduleType: '信号分发模型',
+    title: '将单路输入复制为长度为七的输出向量，无需电源',
     palette: { icon: 'T', iconClass: 'simulation' },
-    description: '测试',
+    description: '一路标量输入、一路七维向量输出的信号分发组件',
     inputs: [
       {
         portId: 'input-0',
-        name: '射频数据（四组）',
-        varName: 'a',
-        type: 'vector',
-        vectorLength: 4
-      },
-      {
-        portId: 'input-1',
-        name: '射频数据（四组）',
-        varName: 'b',
-        type: 'vector',
-        vectorLength: 4
+        name: '信号输入',
+        varName: 'input'
       }
     ],
-    outputs: [
-      {
-        portId: 'output-0',
-        name: '射频数据（四组）',
-        varName: 'A',
-        type: 'vector',
-        vectorLength: 4,
-        vectorElementNames: ['横滚', '俯仰', '偏航', '偏航']
-      },
-      {
-        portId: 'output-1',
-        name: '射频数据（四组）',
-        varName: 'B',
-        type: 'vector',
-        vectorLength: 4
-      }
-    ],
-    parameters: [
-    ],
-    ffunctionNote: '测试组件',
+    outputs: [{
+      portId: 'output-0',
+      name: '七维向量输出',
+      varName: 'output_vector',
+      type: 'vector',
+      vectorLength: 7,
+      vectorElementNames: Array.from({ length: 7 }, (_, index) => `元素 ${index + 1}`)
+    }],
+    requiresPower: false,
+    ffunctionNote: '一个输出端口，输出长度为 7 的向量，七个元素均等于输入标量，无需电源输入。',
     executionMode: 'backend'
   }),
+  // 射频限制amplifydownconvertsplit8（rf_limit_amplify_downconvert_split8）：由 createPythonSimulationComponent({ type: 'rf_limit_amplify_downconvert_split8', simulationMenu: 'rf-s 提供。
   rf_limit_amplify_downconvert_split8: createPythonSimulationComponent({
     type: 'rf_limit_amplify_downconvert_split8',
     simulationMenu: 'rf-signal',
@@ -1445,10 +1518,11 @@ export const COMPONENT_REGISTRY = {
     ffunctionNote: '处理顺序：四路输入分别执行限幅 → 放大 → 下变频与低通滤波（I 路）→ 1 分 2；默认限幅为 1 V、本振为 5 Hz，最终输出八个独立标量。',
     executionMode: 'backend'
   }),
+  // 子系统块（subsystem_block）：使用嵌套对象保存该项配置。
   subsystem_block: {
     type: 'subsystem_block',
     group: 'subsystem',
-    label: '子系统块',
+    label: '机架A',
     badge: '子系统',
     className: 'b-subsystem',
     width: 180,
@@ -1458,15 +1532,19 @@ export const COMPONENT_REGISTRY = {
       iconClass: 'subsystem'
     },
     defaults: {
-      name: '子系统块',
-      subsystemId: 'subsystem-block-1',
+      name: '机架A',
+      subsystemId: 'DZDK_A',
       description: '',
       targetCanvasId: ''
     }
   },
-  subsystem_block_2: createBlankSubsystemTemplate('subsystem_block_2', '子系统块 2', 'subsystem-block-2'),
-  subsystem_block_3: createBlankSubsystemTemplate('subsystem_block_3', '子系统块 3', 'subsystem-block-3'),
-  subsystem_block_4: createBlankSubsystemTemplate('subsystem_block_4', '子系统块 4', 'subsystem-block-4'),
+  // 子系统块2（subsystem_block_2）：由 createBlankSubsystemTemplate('subsystem_block_2', '机架B', 'DZDK_B') 提供。
+  subsystem_block_2: createBlankSubsystemTemplate('subsystem_block_2', '机架B', 'DZDK_B'),
+  // 子系统块3（subsystem_block_3）：由 createBlankSubsystemTemplate('subsystem_block_3', '机架C', 'DZDK_C') 提供。
+  subsystem_block_3: createBlankSubsystemTemplate('subsystem_block_3', '机架C', 'DZDK_C'),
+  // 子系统块4（subsystem_block_4）：由 createBlankSubsystemTemplate('subsystem_block_4', '机架D', 'DZDK_D') 提供。
+  subsystem_block_4: createBlankSubsystemTemplate('subsystem_block_4', '机架D', 'DZDK_D'),
+  // 子系统in端口（subsystem_in_port）：使用嵌套对象保存该项配置。
   subsystem_in_port: {
     type: 'subsystem_in_port',
     group: 'subsystem',
@@ -1482,6 +1560,7 @@ export const COMPONENT_REGISTRY = {
       name: '子系统输入口'
     }
   },
+  // 子系统out端口（subsystem_out_port）：使用嵌套对象保存该项配置。
   subsystem_out_port: {
     type: 'subsystem_out_port',
     group: 'subsystem',
@@ -1497,6 +1576,7 @@ export const COMPONENT_REGISTRY = {
       name: '子系统输出口'
     }
   },
+  // 物理故障injector（physical_fault_injector）：使用嵌套对象保存该项配置。
   physical_fault_injector: {
     type: 'physical_fault_injector',
     group: 'faults',
@@ -1516,6 +1596,7 @@ export const COMPONENT_REGISTRY = {
       layerKey: 'physical'
     }
   },
+  // 电气故障injector（electrical_fault_injector）：使用嵌套对象保存该项配置。
   electrical_fault_injector: {
     type: 'electrical_fault_injector',
     group: 'faults',
@@ -1535,6 +1616,7 @@ export const COMPONENT_REGISTRY = {
       layerKey: 'electrical'
     }
   },
+  // 协议故障injector（protocol_fault_injector）：使用嵌套对象保存该项配置。
   protocol_fault_injector: {
     type: 'protocol_fault_injector',
     group: 'faults',
@@ -1554,6 +1636,7 @@ export const COMPONENT_REGISTRY = {
       layerKey: 'protocol'
     }
   },
+  // instrument示波器（instrument_scope）：使用嵌套对象保存该项配置。
   instrument_scope: {
     type: 'instrument_scope',
     group: 'instruments',
@@ -1603,6 +1686,7 @@ export const COMPONENT_REGISTRY = {
       pulsePeriodUnit: 'ms'
     })
   },
+  // instrument频谱（instrument_spectrum）：使用嵌套对象保存该项配置。
   instrument_spectrum: {
     type: 'instrument_spectrum',
     group: 'instruments',
@@ -1682,6 +1766,7 @@ export const COMPONENT_REGISTRY = {
       inputPortName: '观测输入'
     }
   },
+  // 显示控制台（display_console）：使用嵌套对象保存该项配置。
   display_console: {
     type: 'display_console',
     group: 'display-control',
@@ -1700,48 +1785,6 @@ export const COMPONENT_REGISTRY = {
       consoleType: '射频参数显控',
       inputPortNames: DISPLAY_CONSOLE_INPUTS.map((item) => item.label),
       displayConfig: createDisplayConsoleConfig()
-    }
-  },
-  display_console_1: {
-    type: 'display_console_1',
-    nodeType: 'display_console',
-    templateId: 'display_console_1',
-    group: 'display-control',
-    label: '显控台 1',
-    badge: '显控',
-    className: 'b-display-console',
-    width: 196,
-    height: 118,
-    palette: {
-      icon: '显1',
-      iconClass: 'display-control'
-    },
-    defaults: {
-      name: DISPLAY_CONSOLE_PRESETS.display_console_1.name,
-      consoleType: '射频参数显控',
-      displayConfig: createDisplayConsoleConfig(DISPLAY_CONSOLE_PRESETS.display_console_1),
-      inputPortNames: createDisplayConsoleConfig(DISPLAY_CONSOLE_PRESETS.display_console_1).inputs.map((item) => item.label)
-    }
-  },
-  display_console_2: {
-    type: 'display_console_2',
-    nodeType: 'display_console',
-    templateId: 'display_console_2',
-    group: 'display-control',
-    label: '显控台 2',
-    badge: '显控',
-    className: 'b-display-console',
-    width: 196,
-    height: 118,
-    palette: {
-      icon: '显2',
-      iconClass: 'display-control'
-    },
-    defaults: {
-      name: DISPLAY_CONSOLE_PRESETS.display_console_2.name,
-      consoleType: '射频参数显控',
-      displayConfig: createDisplayConsoleConfig(DISPLAY_CONSOLE_PRESETS.display_console_2),
-      inputPortNames: createDisplayConsoleConfig(DISPLAY_CONSOLE_PRESETS.display_console_2).inputs.map((item) => item.label)
     }
   },
   link_normal: {
@@ -1765,6 +1808,7 @@ export const COMPONENT_REGISTRY = {
       targetPort: '目标端口'
     }
   },
+  // link检查是否允许（link_can）：使用嵌套对象保存该项配置。
   link_can: {
     type: 'link_can',
     group: 'can-lines',
@@ -1800,11 +1844,19 @@ Object.assign(COMPONENT_REGISTRY.link_can, {
     targetPort: 'CAN 接收端'
   }
 });
+/**
+ * THREE相位交流输出集合（THREE_PHASE_AC_OUTPUTS）。
+ * 按声明顺序保存 3 个初始条目；消费者可据此保持配置顺序。
+ */
 const THREE_PHASE_AC_OUTPUTS = [
   { id: 'output-0', portId: 'output-0', signalId: 'electrical_ac_power_source.ac_phase_a', varName: 'ac_phase_a', name: 'A 相交流输出', displayName: 'A 相交流输出', type: 'float', unit: 'VAC', direction: 'output' },
   { id: 'output-1', portId: 'output-1', signalId: 'electrical_ac_power_source.ac_phase_b', varName: 'ac_phase_b', name: 'B 相交流输出', displayName: 'B 相交流输出', type: 'float', unit: 'VAC', direction: 'output' },
   { id: 'output-2', portId: 'output-2', signalId: 'electrical_ac_power_source.ac_phase_c', varName: 'ac_phase_c', name: 'C 相交流输出', displayName: 'C 相交流输出', type: 'float', unit: 'VAC', direction: 'output' }
 ];
+/**
+ * three相位交流源（threePhaseAcSource）。
+ * 初始值：COMPONENT_REGISTRY.electrical_ac_power_source。
+ */
 const threePhaseAcSource = COMPONENT_REGISTRY.electrical_ac_power_source;
 if (threePhaseAcSource) {
   threePhaseAcSource.defaults.outputs = THREE_PHASE_AC_OUTPUTS.map((port) => ({
@@ -1838,6 +1890,11 @@ delete COMPONENT_REGISTRY.electrical_ground;
 delete COMPONENT_REGISTRY.airspeed_sensor;
 delete COMPONENT_REGISTRY.barometer_sensor;
 
+/**
+ * 构建组件库从注册表（buildComponentLibraryFromRegistry）。
+ * @param registry 注册表；省略时使用 COMPONENT_REGISTRY。
+ * 返回路径：Object.fromEntries( Object.entries(registry).map(([type, item]) => [ type, { label: item.label, badge: item.badge, class。
+ */
 export function buildComponentLibraryFromRegistry(registry = COMPONENT_REGISTRY) {
   return Object.fromEntries(
     Object.entries(registry).map(([type, item]) => [
@@ -1859,6 +1916,12 @@ export function buildComponentLibraryFromRegistry(registry = COMPONENT_REGISTRY)
   );
 }
 
+/**
+ * 获取组件面板Groups（getPaletteGroups）。
+ * @param groups groups；省略时使用 COMPONENT_GROUPS。
+ * @param registry 注册表；省略时使用 COMPONENT_REGISTRY。
+ * 返回路径：groups.map((group) => ({ ...clone(group), components: entries .filter(([, item]) => item.group === group.id && item.pale。
+ */
 export function getPaletteGroups(groups = COMPONENT_GROUPS, registry = COMPONENT_REGISTRY) {
   const entries = Object.entries(registry);
 
@@ -1873,6 +1936,12 @@ export function getPaletteGroups(groups = COMPONENT_GROUPS, registry = COMPONENT
   }));
 }
 
+/**
+ * 获取组件面板菜单区域集合（getPaletteMenuSections）。
+ * @param components 组件集合；省略时使用 []。
+ * @param sections 区域集合；省略时使用 []。
+ * 返回路径：resolvedSections .filter((section) => categorized.has(section.id)) .map((section) => ({ ...clone(section), components: c。
+ */
 export function getPaletteMenuSections(components = [], sections = []) {
   const sectionById = new Map(sections.map((section) => [section.id, section]));
   const categorized = new Map();
@@ -1911,6 +1980,12 @@ export function getPaletteMenuSections(components = [], sections = []) {
     }));
 }
 
+/**
+ * 获取仿真菜单区域集合（getSimulationMenuSections）。
+ * @param components 组件集合；省略时使用 []。
+ * @param sections 区域集合；省略时使用 SIMULATION_MENU_SECTIONS。
+ * 返回路径：getPaletteMenuSections(components, sections)。
+ */
 export function getSimulationMenuSections(
   components = [],
   sections = SIMULATION_MENU_SECTIONS
@@ -1918,6 +1993,12 @@ export function getSimulationMenuSections(
   return getPaletteMenuSections(components, sections);
 }
 
+/**
+ * 获取电气菜单区域集合（getElectricalMenuSections）。
+ * @param components 组件集合；省略时使用 []。
+ * @param sections 区域集合；省略时使用 ELECTRICAL_MENU_SECTIONS。
+ * 返回路径：getPaletteMenuSections(components, sections)。
+ */
 export function getElectricalMenuSections(
   components = [],
   sections = ELECTRICAL_MENU_SECTIONS

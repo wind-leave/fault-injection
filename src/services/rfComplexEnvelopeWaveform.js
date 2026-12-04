@@ -1,3 +1,5 @@
+// 模块定位：src/services/rfComplexEnvelopeWaveform.js。
+// 公开接口：reconstructRealRfSample。
 /**
  * Convert one complex-envelope sample to the corresponding real RF voltage.
  *

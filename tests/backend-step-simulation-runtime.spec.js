@@ -70,6 +70,20 @@ function createRuntimeTarget() {
 }
 
 describe('backend step simulation runtime', () => {
+  it('preserves independent edge samples when receiving backend chunks', () => {
+    const target = createRuntimeTarget();
+    const trace = { wire: { source: [10, 20], target: [5, 10] } };
+    appendBackendSimulationChunk(target, {
+      status: 'success', curves: { time: [0], channels: {} },
+      componentOutputs: { steps: [{ time: 0, actual: {}, edgeValues: trace }] },
+      metrics: { sampleCount: 1, stepIndex: 1 }
+    });
+    expect(target.__GZ_SIM__.componentOutputs.steps[0].edgeValues).toEqual(trace);
+    trace.wire.target[0] = 99;
+    expect(target.__GZ_SIM__.componentOutputs.steps[0].edgeValues.wire.target[0]).toBe(5);
+  });
+
+
   it('appends only actual backend channels into scope samples', () => {
     const target = createRuntimeTarget();
 

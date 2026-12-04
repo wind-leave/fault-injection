@@ -1,7 +1,21 @@
+// 模块定位：src/services/dMatrixFaultLocalization.js。
+// 公开接口：diagnoseDMatrixFaultCombinations。
+/**
+ * 点标识（pointId）。
+ * @param point 点。
+ * 返回路径：String(point?.pointId || point?.id || '')。
+ */
 function pointId(point) {
   return String(point?.pointId || point?.id || '');
 }
 
+/**
+ * cellDetectable（cellDetectable）。
+ * @param row 行。
+ * @param point 点。
+ * @param index 索引。
+ * 返回路径：Boolean(cell?.detectable)。
+ */
 function cellDetectable(row, point, index) {
   const cells = Array.isArray(row?.cells) ? row.cells : [];
   const id = pointId(point);
@@ -13,6 +27,12 @@ function cellDetectable(row, point, index) {
   return Boolean(cell?.detectable);
 }
 
+/**
+ * candidate从行集合（candidateFromRows）。
+ * @param rows 行集合。
+ * 返回字段：faultIds（故障标识集合）、faultCount（故障数量）、mode（模式）、faultId（故障标识）、faultDisplayName（故障显示名称）、faultDisplayDetail（故障显示Detail）、targetLabel（目标标签）、layer（layer）。
+ * 分支条件：rows.length === 1；满足时进入对应处理路径。
+ */
 function candidateFromRows(rows) {
   if (rows.length === 1) {
     const row = rows[0];
@@ -32,6 +52,13 @@ function candidateFromRows(rows) {
   };
 }
 
+/**
+ * diagnoseD矩阵故障Combinations（diagnoseDMatrixFaultCombinations）。
+ * @param model 模型。
+ * @param pointStates 点状态集合。
+ * 返回字段：complete（complete）、incompletePointIds（incomplete点标识集合）、candidates（candidates）、allNormal（全部Normal）。
+ * 分支条件：incompletePointIds.length；满足时进入对应处理路径。
+ */
 export function diagnoseDMatrixFaultCombinations(model, pointStates) {
   const points = Array.isArray(model?.points) ? model.points : [];
   // Enabled rows identify the injected target; every matrix row remains a
@@ -55,6 +82,16 @@ export function diagnoseDMatrixFaultCombinations(model, pointStates) {
   const chosen = [];
   const coverage = Array(points.length).fill(false);
 
+  /**
+   * 遍历（visit）。
+   * @param start 启动。
+   * @param remaining remaining。
+   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+   * 分支条件：uncovered.length；满足时进入对应处理路径。
+   * 分支条件：uncovered.length > remaining * maxNewCoverage || uncovered.some((index) => !available.some(({ signature }) => signature[index]))；满足时进入对应处理路径。
+   * 后续分支条件：remaining === 0；按函数中的先后顺序参与处理。
+   * 后续分支条件：uncovered.length === 0；按函数中的先后顺序参与处理。
+   */
   function visit(start, remaining) {
     const uncovered = abnormalIndices.filter((index) => !coverage[index]);
     if (uncovered.length) {

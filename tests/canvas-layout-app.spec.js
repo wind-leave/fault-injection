@@ -235,6 +235,33 @@ describe('canvas layout cleanup', () => {
     wrapper.unmount();
   });
 
+  it('resets simulation times and units when creating a blank workspace after an import', async () => {
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushRuntime();
+    const savedModel = window.__GZ_FLIGHT_MODEL_PACKAGE__.exportCurrent();
+    savedModel.workbenchSnapshot.simulationConfig = {
+      duration: 0.25, stepSize: 1e-11, durationUnit: 'ms', stepSizeUnit: 'ps'
+    };
+    savedModel.workbenchSnapshot.simulationRequestSteps = 300;
+    expect(window.__GZ_FLIGHT_MODEL_PACKAGE__.importObject(savedModel).ok).toBe(true);
+    expect(document.getElementById('sim-dur').value).toBe('250');
+    expect(document.getElementById('sim-step').value).toBe('10');
+    Object.assign(window.__GZ_SIM__, { duration: 0.25, stepSize: 1e-11 });
+
+    window.doCreateBlankWorkspace();
+
+    expect(document.getElementById('sim-dur').value).toBe('10');
+    expect(document.getElementById('sim-dur-unit').value).toBe('s');
+    expect(document.getElementById('sim-step').value).toBe('0.1');
+    expect(document.getElementById('sim-step-unit').value).toBe('s');
+    const expected = { duration: 10, stepSize: 0.1, durationUnit: 's', stepSizeUnit: 's' };
+    expect(window.__GZ_STATE__.simulationConfig).toEqual(expected);
+    expect(window.__GZ_SIM__).toMatchObject({ duration: 10, stepSize: 0.1, inited: false, time: 0 });
+    expect(window.__GZ_FLIGHT_MODEL_PACKAGE__.exportCurrent().workbenchSnapshot.simulationConfig).toEqual(expected);
+    expect(document.getElementById('sim-request-steps').value).toBe('300');
+    wrapper.unmount();
+  });
+
   it('syncs simulation duration inputs into backend simulation config', async () => {
     const wrapper = mount(App, { attachTo: document.body });
     await flushRuntime();
@@ -255,7 +282,9 @@ describe('canvas layout cleanup', () => {
     stepInput.dispatchEvent(new Event('input', { bubbles: true }));
     stepUnit.dispatchEvent(new Event('change', { bubbles: true }));
 
-    expect(window.__GZ_STATE__.simulationConfig).toEqual({ duration: 0.25, stepSize: 0.0001 });
+    expect(window.__GZ_STATE__.simulationConfig).toEqual({
+      duration: 0.25, stepSize: 0.0001, durationUnit: 'ms', stepSizeUnit: 'us'
+    });
 
     const pkg = window.__GZ_BACKEND_SIMULATION__.buildExecutablePackage(window.__GZ_STATE__);
     expect(pkg.simulationConfig).toEqual({ duration: 0.25, stepSize: 0.0001 });
@@ -302,6 +331,66 @@ describe('canvas layout cleanup', () => {
     expect(window.__GZ_SIM__.requestSteps).toBe(300);
     expect(requestStepsInput.value).toBe('300');
 
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['ms', '250', 'us', '100', 0.25, 0.0001],
+    ['us', '3.5', 'ns', '0.1', 3.5e-6, 1e-10],
+    ['ns', '200', 'ps', '10', 2e-7, 1e-11],
+    ['ps', '100', 'ps', '0.01', 1e-10, 1e-14],
+    ['s', '10', 'ms', '0.1', 10, 0.0001]
+  ])('restores duration %s %s and step %s %s with their saved units', async (durationUnit, durationValue, stepSizeUnit, stepValue, duration, stepSize) => {
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushRuntime();
+
+    const setInput = (id, value) => {
+      const input = document.getElementById(id);
+      input.value = value;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    setInput('sim-dur-unit', durationUnit);
+    setInput('sim-dur', durationValue);
+    setInput('sim-step-unit', stepSizeUnit);
+    setInput('sim-step', stepValue);
+
+    const exported = JSON.parse(JSON.stringify(window.__GZ_FLIGHT_MODEL_PACKAGE__.exportCurrent()));
+    const expected = { duration, stepSize, durationUnit, stepSizeUnit };
+    expect(exported.workbenchSnapshot.simulationConfig).toEqual(expected);
+
+    setInput('sim-dur-unit', 's');
+    setInput('sim-dur', '20');
+    setInput('sim-step-unit', 's');
+    setInput('sim-step', '1');
+    expect(window.__GZ_FLIGHT_MODEL_PACKAGE__.importObject(exported).ok).toBe(true);
+    expect(document.getElementById('sim-dur-unit').value).toBe(durationUnit);
+    expect(document.getElementById('sim-dur').value).toBe(durationValue);
+    expect(document.getElementById('sim-step-unit').value).toBe(stepSizeUnit);
+    expect(document.getElementById('sim-step').value).toBe(stepValue);
+
+    // Editing another field must not reinterpret restored seconds as display values.
+    setInput('sim-request-steps', '300');
+    expect(window.__GZ_STATE__.simulationConfig).toEqual(expected);
+    expect(window.__GZ_FLIGHT_MODEL_PACKAGE__.exportCurrent().workbenchSnapshot.simulationConfig).toEqual(expected);
+    const executable = window.__GZ_BACKEND_SIMULATION__.buildExecutablePackage(window.__GZ_STATE__);
+    expect(executable.simulationConfig).toEqual({ duration, stepSize });
+    wrapper.unmount();
+  });
+
+  it.each([undefined, 'invalid'])('uses seconds when imported display units are %s', async (unit) => {
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushRuntime();
+    const exported = window.__GZ_FLIGHT_MODEL_PACKAGE__.exportCurrent();
+    exported.workbenchSnapshot.simulationConfig = { duration: 0.25, stepSize: 0.0001 };
+    if (unit) Object.assign(exported.workbenchSnapshot.simulationConfig, { durationUnit: unit, stepSizeUnit: unit });
+    document.getElementById('sim-dur-unit').value = 'ms';
+    document.getElementById('sim-step-unit').value = 'ps';
+
+    expect(window.__GZ_FLIGHT_MODEL_PACKAGE__.importObject(exported).ok).toBe(true);
+    expect(document.getElementById('sim-dur-unit').value).toBe('s');
+    expect(document.getElementById('sim-dur').value).toBe('0.25');
+    expect(document.getElementById('sim-step-unit').value).toBe('s');
+    expect(document.getElementById('sim-step').value).toBe('0.0001');
     wrapper.unmount();
   });
 
@@ -410,6 +499,10 @@ describe('canvas layout cleanup', () => {
     const picker = vi.fn().mockImplementation(() => new Promise((resolve) => { resolvePicker = resolve; }));
     vi.stubGlobal('showSaveFilePicker', picker);
     const exportCurrent = vi.spyOn(window.__GZ_FLIGHT_MODEL_PACKAGE__, 'exportCurrent');
+    document.getElementById('sim-dur-unit').value = 'ms';
+    document.getElementById('sim-dur-unit').dispatchEvent(new Event('change', { bubbles: true }));
+    document.getElementById('sim-step-unit').value = 'ps';
+    document.getElementById('sim-step-unit').dispatchEvent(new Event('change', { bubbles: true }));
 
     const saving = window.doSaveSys();
     expect(picker).toHaveBeenCalledOnce();
@@ -421,9 +514,12 @@ describe('canvas layout cleanup', () => {
       id: 'gz-system-model',
       suggestedName: expect.stringMatching(/\.json$/)
     }));
-    expect(JSON.parse(write.mock.calls[0][0]).packageType).toBe('flight-control-model');
+    const savedPackage = JSON.parse(write.mock.calls[0][0]);
+    expect(savedPackage.packageType).toBe('flight-control-model');
+    expect(savedPackage.workbenchSnapshot.simulationConfig).toMatchObject({ durationUnit: 'ms', stepSizeUnit: 'ps' });
     expect(close).toHaveBeenCalledOnce();
-    expect(window.localStorage.getItem('gz-workbench-system-model')).not.toBeNull();
+    const savedSnapshot = JSON.parse(window.localStorage.getItem('gz-workbench-system-model'));
+    expect(savedSnapshot.simulationConfig).toEqual(savedPackage.workbenchSnapshot.simulationConfig);
     wrapper.unmount();
   });
 
@@ -966,7 +1062,7 @@ describe('canvas layout cleanup', () => {
     wrapper.unmount();
   });
 
-  it('lets dragged nodes reach the visible top of the canvas stage', async () => {
+  it('lets dragged nodes continue past the original top and left edges', async () => {
     const wrapper = mount(App, { attachTo: document.body });
     await flushRuntime();
 
@@ -980,11 +1076,18 @@ describe('canvas layout cleanup', () => {
     expect(node.y).toBeGreaterThan(24);
 
     dispatchPointer(nodeEl, 'pointerdown', { pointerId: 41, clientX: 420, clientY: 260 });
-    dispatchPointer(viewport, 'pointermove', { pointerId: 41, clientX: 420, clientY: -260 });
-    dispatchPointer(viewport, 'pointerup', { pointerId: 41, clientX: 420, clientY: -260 });
+    dispatchPointer(viewport, 'pointermove', { pointerId: 41, clientX: -180, clientY: -260 });
+    dispatchPointer(viewport, 'pointerup', { pointerId: 41, clientX: -180, clientY: -260 });
     await flushRuntime();
 
-    expect(node.y).toBe(24);
+    expect(node.x).toBeLessThan(0);
+    expect(node.y).toBeLessThan(0);
+    const stage = document.getElementById('canvas-stage');
+    const [minX, minY] = document.getElementById('edge-layer').getAttribute('viewBox').split(' ').map(Number);
+    expect(minX).toBeLessThan(node.x);
+    expect(minY).toBeLessThan(node.y);
+    expect(stage.style.getPropertyValue('--canvas-content-shift-x')).toBe(`${-minX}px`);
+    expect(stage.style.getPropertyValue('--canvas-content-shift-y')).toBe(`${-minY}px`);
 
     wrapper.unmount();
   });
@@ -1043,9 +1146,10 @@ describe('canvas layout cleanup', () => {
     const stage = document.getElementById('canvas-stage');
     expect(stage.style.transform).toBe('none');
     expect(Number(stage.style.zoom)).toBeCloseTo(window.__GZ_STATE__.canvasScale);
-    expect(Number.parseFloat(stage.style.left) * window.__GZ_STATE__.canvasScale)
+    const [minX, minY] = document.getElementById('edge-layer').getAttribute('viewBox').split(' ').map(Number);
+    expect((Number.parseFloat(stage.style.left) - minX) * window.__GZ_STATE__.canvasScale)
       .toBeCloseTo(window.__GZ_STATE__.canvasOffsetX);
-    expect(Number.parseFloat(stage.style.top) * window.__GZ_STATE__.canvasScale)
+    expect((Number.parseFloat(stage.style.top) - minY) * window.__GZ_STATE__.canvasScale)
       .toBeCloseTo(window.__GZ_STATE__.canvasOffsetY);
     wrapper.unmount();
   });
@@ -1098,6 +1202,55 @@ describe('canvas layout cleanup', () => {
     expect(Number.parseInt(stage.style.width, 10)).toBeGreaterThan(2400);
     expect(Number.parseInt(stage.style.height, 10)).toBeGreaterThan(1500);
     expect(document.getElementById('edge-layer')?.getAttribute('viewBox')).toBe(`0 0 ${stage.style.width.replace('px', '')} ${stage.style.height.replace('px', '')}`);
+
+    wrapper.unmount();
+  });
+
+  it('keeps extending the workspace while panning left and up', async () => {
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushRuntime();
+    window.doCreateBlankWorkspace();
+    const viewport = document.getElementById('canvas-viewport');
+    const stage = document.getElementById('canvas-stage');
+    Object.defineProperties(viewport, {
+      clientWidth: { configurable: true, value: 900 },
+      clientHeight: { configurable: true, value: 640 }
+    });
+
+    dispatchPointer(viewport, 'pointerdown', { pointerId: 44, clientX: 200, clientY: 200 });
+    dispatchPointer(viewport, 'pointermove', { pointerId: 44, clientX: 2100, clientY: 1700 });
+    dispatchPointer(viewport, 'pointerup', { pointerId: 44, clientX: 2100, clientY: 1700 });
+    await flushRuntime();
+
+    const [minX, minY, width, height] = document.getElementById('edge-layer').getAttribute('viewBox').split(' ').map(Number);
+    expect(minX).toBeLessThan(0);
+    expect(minY).toBeLessThan(0);
+    expect(width).toBeGreaterThan(2400);
+    expect(height).toBeGreaterThan(1500);
+    expect(window.__GZ_STATE__.canvasOffsetX).toBeGreaterThan(900);
+    expect(window.__GZ_STATE__.canvasOffsetY).toBeGreaterThan(640);
+    expect(stage.style.width).toBe(`${width}px`);
+    expect(stage.style.height).toBe(`${height}px`);
+
+    wrapper.unmount();
+  });
+
+  it('restores nodes placed in negative canvas coordinates', async () => {
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushRuntime();
+    window.doCreateBlankWorkspace();
+    const node = window.createNode('flow_block', -700, -500);
+    const original = { x: node.x, y: node.y };
+    expect(original.x).toBeLessThan(0);
+    expect(original.y).toBeLessThan(0);
+
+    window.dispatchEvent(new Event('pagehide'));
+    openDefaultBlankWorkspace();
+    expect(restoreStoredWorkbench()).toBe(true);
+    expect(window.__GZ_STATE__.modelNodes.find((item) => item.id === node.id)).toMatchObject(original);
+    const [minX, minY] = document.getElementById('edge-layer').getAttribute('viewBox').split(' ').map(Number);
+    expect(minX).toBeLessThan(original.x);
+    expect(minY).toBeLessThan(original.y);
 
     wrapper.unmount();
   });
@@ -1836,6 +1989,57 @@ describe('canvas layout cleanup', () => {
     wrapper.unmount();
   });
 
+  it('shows the current canvas name for a protocol fault with a saved edge ID as its binding', async () => {
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushRuntime();
+    window.doCreateBlankWorkspace();
+    const source = window.createNode('signal_source', 220, 220);
+    const target = window.createNode('simulation_block', 460, 220);
+    source.props.name = 'CAN 发送端';
+    target.props.name = 'CAN 接收端';
+    const state = window.__GZ_STATE__;
+    const edgeId = 'edge-173';
+    state.modelEdges.push({
+      id: edgeId,
+      label: edgeId,
+      lineType: 'can',
+      sourceNodeId: source.id,
+      targetNodeId: target.id,
+      sourcePortIndex: 0,
+      targetPortIndex: 0,
+      sourcePort: { displayName: '输出' },
+      targetPort: { displayName: '输入' },
+      injectedFault: { id: 'can-loss', name: 'CAN 丢包故障', layer: 'protocol', bindingObject: edgeId }
+    });
+    state.manualDiagnosticTestPoints = [{
+      pointId: 'tp-can-loss', name: 'CAN 接收测点', edgeId, detects: ['can-loss']
+    }];
+    state.installedDiagnosticTestPointIds = ['tp-can-loss'];
+    window.renderEdges();
+
+    async function expectProtocolFaultAt(name) {
+      window.openFaultLocalization();
+      await flushRuntime();
+      const view = document.querySelector('[data-fault-localization-view]');
+      view.querySelector('[data-fault-localization-state="tp-can-loss"][value="abnormal"]').click();
+      await flushRuntime();
+      view.querySelector('[data-run-fault-localization]').click();
+      await flushRuntime();
+      const candidate = view.querySelector('[data-fault-localization-candidate="can-loss"]');
+      expect(candidate.querySelector('strong').textContent).toBe('CAN 丢包故障');
+      expect(candidate.querySelector('small').textContent).toBe(name);
+      view.querySelector('[data-fault-localization-close]').click();
+      await flushRuntime();
+    }
+
+    await expectProtocolFaultAt('CAN 发送端·输出 → CAN 接收端·输入');
+    window.selectEdge(edgeId);
+    document.getElementById('prop-edge-label').value = '姿态速率 CAN 链路';
+    window.savePropertyPanelTarget();
+    await expectProtocolFaultAt('姿态速率 CAN 链路');
+    wrapper.unmount();
+  });
+
   it('saves phenomena per fault and measurement point and refreshes the live graph', async () => {
     const wrapper = mount(App, { attachTo: document.body });
     await flushRuntime();
@@ -2442,7 +2646,7 @@ describe('canvas layout cleanup', () => {
     wrapper.unmount();
   });
 
-  it('compacts constant display-console values when saving simulation results', async () => {
+  it.each([['s', 1], ['ms', 1e3], ['us', 1e6], ['ns', 1e9], ['ps', 1e12]])('compacts constant display-console values in %s when saving simulation results', async (timeUnit, multiplier) => {
     const wrapper = mount(App, { attachTo: document.body });
     await flushRuntime();
 
@@ -2467,15 +2671,20 @@ describe('canvas layout cleanup', () => {
       }))
     };
 
+    document.getElementById('sim-dur-unit').value = timeUnit;
+    document.getElementById('sim-dur-unit').dispatchEvent(new Event('change', { bubbles: true }));
     const savedResult = await window.buildSimulationResultSnapshot();
+    expect(savedResult.meta.timeUnit).toBe(timeUnit);
+    expect(savedResult.publicData.initialSimulationResult.simulationConfig.timeUnit).toBe(timeUnit);
+    expect(savedResult.privateData.executableModel.simulationConfig.timeUnit).toBe(timeUnit);
     const channel = savedResult.publicData.renderData.devices
       .find((device) => device.id === displayConsole.id)
       ?.channels?.centerFrequency;
     expect(channel?.series).toEqual([
       { t: 0, value: 100, constantRangeBoundary: 'start' },
-      { t: 0.02, value: 100, constantRangeBoundary: 'end' },
-      { t: 0.03, value: 200, constantRangeBoundary: 'start' },
-      { t: 0.05, value: 200, constantRangeBoundary: 'end' }
+      { t: Number((0.02 * multiplier).toPrecision(15)), value: 100, constantRangeBoundary: 'end' },
+      { t: Number((0.03 * multiplier).toPrecision(15)), value: 200, constantRangeBoundary: 'start' },
+      { t: Number((0.05 * multiplier).toPrecision(15)), value: 200, constantRangeBoundary: 'end' }
     ]);
 
     wrapper.unmount();

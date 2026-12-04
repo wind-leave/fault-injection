@@ -1,3 +1,9 @@
+// 模块定位：src/services/knowledgeGraphExportService.js。
+// 公开接口：buildKnowledgeGraphSvg、exportKnowledgeGraphSvg。
+/**
+ * 导出STYLES（EXPORT_STYLES）。
+ * 初始值：` .knowledge-graph-export-background { fill: #f7f9fb; } .knowledge-graph-relations path { fill: none; stroke: #8d9aaa; stroke-width: 1.5; vector-effec。
+ */
 const EXPORT_STYLES = `
   .knowledge-graph-export-background { fill: #f7f9fb; }
   .knowledge-graph-relations path { fill: none; stroke: #8d9aaa; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
@@ -23,14 +29,30 @@ const EXPORT_STYLES = `
   .knowledge-graph-node__label { fill: #172536; font-family: "Microsoft YaHei", sans-serif; font-size: 10px; font-weight: 600; }
 `;
 
+/**
+ * 安全文件时间戳（safeFileTimestamp）。
+ * @param date date；省略时使用 new Date()。
+ * 返回路径：date.toISOString().replace(/[:.]/g, '-')。
+ */
 function safeFileTimestamp(date = new Date()) {
   return date.toISOString().replace(/[:.]/g, '-');
 }
 
+/**
+ * 集合Attributes（setAttributes）。
+ * @param element 元素。
+ * @param attributes attributes。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function setAttributes(element, attributes) {
   Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, value));
 }
 
+/**
+ * inline导出Styles（inlineExportStyles）。
+ * @param svg svg。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function inlineExportStyles(svg) {
   svg.querySelectorAll('.knowledge-graph-relations path').forEach((path) => {
     let stroke = '#8d9aaa';
@@ -119,6 +141,15 @@ function inlineExportStyles(svg) {
   svg.querySelectorAll('#knowledge-graph-arrow path').forEach((path) => path.setAttribute('fill', '#66778a'));
 }
 
+/**
+ * 构建知识图Svg（buildKnowledgeGraphSvg）。
+ * @param svg svg。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：ok（ok）、reason（reason）、content（content）。
+ * 分支条件：!svg || typeof svg.cloneNode !== 'function'；满足时进入对应处理路径。
+ * 分支条件：defs；满足时进入对应处理路径。
+ * 成员写入：title.textContent、style.textContent；调用时需考虑这些状态变更。
+ */
 export function buildKnowledgeGraphSvg(svg, options = {}) {
   if (!svg || typeof svg.cloneNode !== 'function') {
     return { ok: false, reason: 'missing-svg', content: '' };
@@ -165,6 +196,16 @@ export function buildKnowledgeGraphSvg(svg, options = {}) {
   };
 }
 
+/**
+ * 导出知识图Svg（exportKnowledgeGraphSvg）。
+ * @param svg svg。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：ok（ok）、reason（reason）、fileName（文件名称）。
+ * 返回路径：result。
+ * 分支条件：!result.ok || options.download === false；满足时进入对应处理路径。
+ * 分支条件：typeof Blob === 'undefined' || typeof urlApi?.createObjectURL !== 'function'；满足时进入对应处理路径。
+ * 成员写入：link.href、link.download、link.style.display；调用时需考虑这些状态变更。
+ */
 export function exportKnowledgeGraphSvg(svg, options = {}) {
   const result = buildKnowledgeGraphSvg(svg, options);
   if (!result.ok || options.download === false) return result;

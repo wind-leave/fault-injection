@@ -1,3 +1,6 @@
+// 模块定位：src/constants/defaults.js。
+// 公开接口：createInitialWorkbenchState。
+// 依赖入口：./componentLibrary.js。
 import {
   edgeComponents,
   faultInjectionComponents,
@@ -5,6 +8,10 @@ import {
   systemModelingComponents
 } from './componentLibrary.js';
 
+/**
+ * 创建初始工作台状态（createInitialWorkbenchState）。
+ * 返回字段：title（标题）、tabs（tabs）、topActions（top动作集合）、palette（组件面板）。
+ */
 export function createInitialWorkbenchState() {
   return {
     title: '故障注入平台',

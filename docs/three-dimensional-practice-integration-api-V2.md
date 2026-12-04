@@ -47,7 +47,7 @@ Content-Type: application/json; charset=utf-8
 | `200` | 请求成功 |
 | `400` | 请求结构、动作、目标或仿真数据不合法 |
 | `404` | 接口或实践任务不存在 |
-| `410` | 实践任务已超过生命周期或空闲超时 |
+| `410` | 实践任务已达到最长任务时间 |
 | `500` | 后端内部错误 |
 
 ## 2. 完整业务流程
@@ -120,6 +120,7 @@ POST /api/practice/session/{practiceSessionId}/submit
 {
   "modelRevision": 0,
   "renderData": {
+    "timeUnit": "s",
     "devices": [
       {
         "id": "attitude-command",
@@ -158,7 +159,8 @@ POST /api/practice/session/{practiceSessionId}/submit
     "status": "completed",
     "simulationConfig": {
       "duration": 10,
-      "stepSize": 0.1
+      "stepSize": 0.1,
+      "timeUnit": "s"
     },
     "physicalMeasurements": [
       {
@@ -200,19 +202,83 @@ POST /api/practice/session/{practiceSessionId}/submit
 | `renderData.devices[].measurementPorts` | 当前组件上被设置测点的端口声明，按 `inputs` 和 `outputs` 分开保存；未设置测点的组件不含该字段 |
 | `measurementPorts.*[].portId` | 被设置测点的输入或输出端口 ID |
 | `measurementPorts.*[].elementNames` | 该端口被设置测点的元素名称；向量端口保存选中的向量元素名，标量端口保存组件“参数配置”中设置的端口元素名；同一端口存在多个测点时合并、去重并保持首次出现顺序 |
+| `renderData.timeUnit` | 显控台 `channels.*.series[].t` 的时间单位，与仿真时长所选单位一致 |
+| `initialSimulationResult.simulationConfig.timeUnit` | 测点 `samples[].time` 的时间单位；`s`、`ms`、`us`、`ns`、`ps`，其中 `us` 显示为 µs |
 | `renderData.connections` | 三维端用于构建连接关系的公开数据；不会保留连接到测量仪器的关系 |
 | `initialSimulationResult` | 当前含故障模型的静态初始仿真结果 |
-| `initialSimulationResult.physicalMeasurements` | 初始物理测点的完整逐时间步数据；测点含 `pointCode`、`pointId`、`pointName`、`channel`、`sourceDeviceId`、`sourcePort` 和 `samples`。向量端口的测点必须绑定一个具体元素，并附带元素名称字段 |
-| `initialSimulationResult.virtualMeasurements` | 初始虚拟测点的完整逐时间步数据；字段与物理测点相同 |
+| `initialSimulationResult.physicalMeasurements` | 初始物理测点的时序数据，每个测点一条记录；公共字段为 `pointCode`、`pointId`、`pointName`、`channel`、`hasWireFault`。无连线故障时沿用原端口字段和 `samples`；有连线故障时两端分别嵌套在 `source`、`target` 中 |
+| `initialSimulationResult.virtualMeasurements` | 初始虚拟测点的时序数据；字段与物理测点相同 |
+| `hasWireFault` | 所在公开连线是否仍有启用的故障实例；决定使用原结构还是单条记录内的 `source/target` 嵌套结构 |
+| `source` | 有连线故障时的源端信息：`sourceDeviceId`、`sourcePort`、`sourceElementName`、`samples` |
+| `target` | 有连线故障时的目标端信息：`targetDeviceId`、`targetPort`、`targetElementName`、`samples` |
+| `vectorIndex` | 故障连线上的向量测点所绑定的元素索引，保存在测点外层；两端的元素名称保存在各自的 `sourceElementName/targetElementName` 中 |
 | `sourceVectorElementName` | 同一元素在源组件输出端口中的语义名称 |
 | `targetVectorElementName` | 同一元素在目标组件输入端口中的语义名称；若输入端未单独命名，则与源端名称相同 |
 | `sourceElementName` | 源组件在参数配置中为该标量输出端口设置的元素名称 |
 | `targetElementName` | 目标组件在参数配置中为该标量输入端口设置的元素名称；未单独配置时可沿用源端名称 |
-| `*.samples[]` | 单个仿真时间步的公开数据，仅含 `time` 和故障模型的 `actual` 标量值；无效元素值写为 null；不含参考值、阈值或状态判定 |
+| `*.samples[]` | 公开的 `time` 和故障模型 `actual`；`actual` 可为标量或复数包络 `{ i, q, referenceFrequencyHz }`。连续不变区间只保留首尾样本，分别标记 `constantRangeBoundary: "start"` 和 `"end"`；单个样本区间标记 `"single"`。无效值写为 null；不含参考值、阈值或状态判定 |
+
+
+测点新增布尔字段 `hasWireFault`，初始化的 `publicData.initialSimulationResult` 与更换组件、更换连线、调整参数后返回的 `simulationResult` 使用同一规则：
+
+- `false`：所在连线没有启用的故障实例，保留原来的一条测点记录及其字段、采样格式。上游组件故障导致信号异常，不会把该连线标为故障。
+- `true`：每个测点仍只输出一条记录。公共信息保留在外层，两端信息分别放在 `source` 和 `target` 中；每端仅保存对应的组件 ID、端口、元素名称和 `samples`，外层不再重复保存这些端口字段或 `samples`。
+- 向量测点按绑定的 `vectorIndex` 读取一个元素，两端信息放在同一测点内；未指定索引时沿用原来的第一个元素，不因两端或向量长度增加同一测点的记录数量。
+- `source.samples` 来自连线故障处理前的实际输出，`target.samples` 来自连线故障处理后的实际输入，包含上游故障影响，不使用无故障参考线路替代源端。
+- 同一公开连线映射多个内部边时，任一内部边有启用故障，该公开连线上的测点均按嵌套格式输出，各测点的数值仍来自各自对应的内部边。
+- 此标志描述当前启用的故障配置，不是某个采样时刻的异常判定。故障尚未到开始时间或已过持续时间，仍可能为 `true`；更换清除连线上的全部故障后变为 `false`，恢复原结构。更换组件不会自动清除相邻连线的故障。
+
+例如，同一标量测点位于衰减连线上时，返回一条包含两端数据的记录：
+
+```json
+{
+  "pointCode": "V1",
+  "pointId": "tp-1",
+  "pointName": "连线测点",
+  "channel": "edge-1",
+  "hasWireFault": true,
+  "source": {
+    "sourceDeviceId": "sim-1",
+    "sourcePort": "socket03",
+    "sourceElementName": "输出",
+    "samples": [
+      {
+        "time": 0,
+        "actual": 10
+      },
+      {
+        "time": 0.1,
+        "actual": 12
+      }
+    ]
+  },
+  "target": {
+    "targetDeviceId": "sim-2",
+    "targetPort": "socket01",
+    "targetElementName": "输入",
+    "samples": [
+      {
+        "time": 0,
+        "actual": 5
+      },
+      {
+        "time": 0.1,
+        "actual": 6
+      }
+    ]
+  }
+}
+```
+
+客户端按测点标识定位记录；`hasWireFault=true` 时，再按被测组件、端口和元素选择 `source` 或 `target`，分别读取 `source.samples` 或 `target.samples`，不再按两个测点处理。两端 `samples[].time` 都已换算为 `simulationConfig.timeUnit` 指定的单位，恒值区间压缩规则相同。更换后应使用本次返回的测点记录替换旧记录，以正确处理嵌套格式与原格式之间的切换。旧包缺少该字段时可按 `false` 处理。旧仿真缓存缺少故障连线的两端采样时，需要重新仿真再导出，不能直接把源端值复制给目标端。测量请求格式及测点的诊断编码不变；本字段不替代 D 矩阵的正常/异常结果。
 
 子系统边界测点按公开拓扑归属：当测点位于子系统内部组件与外部组件之间的连线上时，边界侧端口声明保存在 `subsystem_block` 组件上，而不是内部实际采样组件上。内部组件仍用于计算和读取仿真值。
 
 标量端口的元素名称在组件“参数配置”的输入端口或输出端口卡片中设置，配置方式与向量端口元素名称一致，不在测点设置中填写。保存仿真结果时，设置了测点的标量端口会从组件端口定义读取名称，并分别合并到公开组件的 `measurementPorts.outputs[].elementNames` 和 `measurementPorts.inputs[].elementNames`。
+
+保存仿真结果时，仿真时长选择的单位写入 `meta.timeUnit`、`publicData.initialSimulationResult.simulationConfig.timeUnit`、`publicData.renderData.timeUnit` 和 `privateData.executableModel.simulationConfig.timeUnit`。测点的 `samples[].time` 以及显控台的 `channels.*.series[].t` 均已从秒换算到该单位，客户端直接按对应单位显示，不要再次换算。恒值区间的起止时间同样换算，信号值及其物理单位不变。
+
+`simulationConfig.duration`、`simulationConfig.stepSize` 和 `meta` 中的时长、步长数值仍以秒存储，供后端计算使用；`timeUnit` 仅指定结果时间轴的显示单位。例如仿真时长选择 `250 ms`、步长为 `100 us` 时，保存的 `duration=0.25`、`stepSize=0.0001`、`timeUnit="ms"`，测点的秒值 `0.0001` 导出为 `time: 0.1`，显控台相应导出为 `t: 0.1`。
 
 ### 3.4 `privateData`
 
@@ -223,7 +289,8 @@ POST /api/practice/session/{practiceSessionId}/submit
     "packageId": "evtol-small",
     "simulationConfig": {
       "duration": 10,
-      "stepSize": 0.1
+      "stepSize": 0.1,
+      "timeUnit": "s"
     },
     "nodes": [],
     "edges": [],
@@ -287,6 +354,7 @@ POST /api/practice/session/{practiceSessionId}/submit
 | `executableModel.edges` | 模型连接和线缆 |
 | `executableModel.faultInstances` | 初始故障实例 |
 | `executableModel.measurementPoints` | 后端仿真曲线测量通道定义 |
+| `executableModel.displayConsoleDevices` | 显控台设备与通道定义，与初始化的 `renderData.devices` 对应，供后端在更换后生成新的 `series` |
 | `connectionBindings` | 公开连线到私有可执行连线的映射；以四个端点字段作为唯一键，`backingEdgeIds` 保存该公开连线对应的全部私有边，不使用 `publicConnectionId` |
 | `targetFaultId` | 本次实践的真实目标故障，实践过程中属于后端私有答案；没有选择实践故障时为 `null` |
 | `targetFaultIds` | 本次实践的真实目标故障集合；单故障时为单元素数组，多故障时保存全部目标故障 |
@@ -309,21 +377,25 @@ POST /api/practice/session/{practiceSessionId}/submit
 | `privateData.displayConsoleControls` | `displayConsoleControls` |
 | `privateData.diagnosticConditions` | `diagnosticConditions` |
 
-三维端在 `targetFaultIds` 为非空数组或 `targetFaultId` 为非空字符串时创建实践任务；未选择实践故障的导出包仍可用于展示仿真结果，但不能直接创建后端实践会话。
+排故任务在 `targetFaultIds` 为非空数组或 `targetFaultId` 为非空字符串时创建实践会话；未选择实践故障的导出包仍可用于展示仿真结果，但不能直接创建排故实践会话。内外舱检查和通电自检任务无需故障任务包，按下节指定类型与学员、任务标识即可创建。
 
 ## 4. 创建实践任务
 
-实践任务分为五种类型，由创建请求中的 `practiceType` 指定：
+实践任务分为七种类型，由创建请求中的 `practiceType` 指定：
 
 | `practiceType` | 说明 | 执行协议 |
 | --- | --- | --- |
 | `troubleshooting` | 排故操作，默认类型 | 完全沿用原有仿真、D 矩阵、动作及综合评分流程 |
-| `inspection1` | 第一类检查操作 | 不提交步骤，最终提交后固定返回 100 分 |
-| `inspection2` | 第二类检查操作 | 仅按后端内部预置的动作序号路径评分 |
-| `inspection3` | 第三类检查操作 | 不提交步骤，最终提交后固定返回 100 分 |
-| `inspection4` | 第四类检查操作 | 仅按后端内部预置的动作序号路径评分 |
+| `inspection1` | 外舱检查训练（17 步） | 不提交步骤，最终提交后固定返回 100 分 |
+| `inspection2` | 外舱检查考试（17 步） | 仅按后端内部预置的动作序号路径评分 |
+| `inspection3` | 内舱检查训练（33 步） | 不提交步骤，最终提交后固定返回 100 分 |
+| `inspection4` | 内舱检查考试（33 步） | 仅按后端内部预置的动作序号路径评分 |
+| `powerOnSelfTestTraining` | 通电自检训练（12 步） | 与内外舱检查训练一致，不提交步骤，最终提交后固定返回 100 分 |
+| `powerOnSelfTestExam` | 通电自检考试（12 步） | 每步提交 `actionNumber` 和布尔值 `isCorrect`；先核对顺序，再计算操作正确性得分 |
 
 未提供 `practiceType` 时按 `troubleshooting` 处理，旧三维客户端不受影响。第二、第四类检查任务的最优动作序号路径由后端内部维护，创建请求不提交、会话响应也不返回该路径。第一、第三类检查任务不记录实践步骤，最终提交时固定返回 100 分。
+
+通电自检训练同样不记录步骤动作。通电自检考试的标准顺序由后端固定为 `1、2、…、12`，创建请求不提交、会话响应也不返回该路径。满分 100 分，12 步等分，每步满分为 `100/12` 分；具体规则见第 5.0.1 节。
 
 ### 4.1 接口
 
@@ -340,7 +412,8 @@ POST /api/practice/session
     "packageId": "evtol-small",
     "simulationConfig": {
       "duration": 10,
-      "stepSize": 0.1
+      "stepSize": 0.1,
+      "timeUnit": "s"
     },
     "nodes": [],
     "edges": [],
@@ -368,12 +441,14 @@ POST /api/practice/session
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `practiceType` | string | 否 | `troubleshooting`、`inspection1`、`inspection2`、`inspection3` 或 `inspection4`；缺省为 `troubleshooting` |
+| `practiceType` | string | 否 | `troubleshooting`、`inspection1`、`inspection2`、`inspection3`、`inspection4`、`powerOnSelfTestTraining` 或 `powerOnSelfTestExam`；缺省为 `troubleshooting` |
 | `simulationPackage` | object | 是 | `privateData.executableModel` |
+| `simulationPackage.simulationConfig.timeUnit` | string | 否 | 直接随可执行模型提交；后端初始化时读取并固定为该实践会话的结果时间单位，缺省或无效值按 `s`；兼容 `µs`、`μs` 并规范为 `us` |
+| `renderData` | object | 否 | 旧导出包缺少 `simulationPackage.displayConsoleDevices` 时，可传入 `publicData.renderData`，后端从 `devices` 中读取显控台定义 |
 | `connectionBindings` | array | 否 | `privateData.connectionBindings`；后端据此将一次公开连线更换应用到全部私有可执行边。省略或传空数组时从 `simulationPackage.connectionBindings` 读取；旧导出包若两处都没有映射，需要重新导出或显式传入映射 |
 | `dMatrix` | object | 是 | `privateData.dMatrix` |
-| `studentid` | string/number | 检查任务必填 | 学员标识；排故任务在最终 `evaluationReport` 中以 `studentId` 返回，检查任务在最终响应顶层以 `studentId` 返回 |
-| `jobid` | string/number | 检查任务必填 | 外部实践任务标识；排故任务在最终 `evaluationReport` 中以 `jobId` 返回，检查任务在最终响应顶层以 `jobId` 返回 |
+| `studentid` | string/number | 检查及通电自检任务必填 | 学员标识；排故任务在最终 `evaluationReport` 中以 `studentId` 返回，检查及通电自检任务在最终响应顶层以 `studentId` 返回 |
+| `jobid` | string/number | 检查及通电自检任务必填 | 外部实践任务标识；排故任务在最终 `evaluationReport` 中以 `jobId` 返回，检查及通电自检任务在最终响应顶层以 `jobId` 返回 |
 | `targetFaultId` | string | 单故障兼容字段 | `privateData.targetFaultId`；未提供时后端使用 `targetFaultIds[0]` |
 | `targetFaultIds` | array | 是 | `privateData.targetFaultIds`；仅供后端根据 D 矩阵映射出正确的组件、连线 ID 集合并评分。诊断阶段会基于 D 矩阵中的全部故障同时考虑单故障与多故障组合。 |
 | `initialRecommendedPath` | object | 否 | `privateData.initialRecommendedPath`；其 `keySteps` 是关键评分步骤，后端会自动据此生成测点与维修动作的关键节点；缺省时后端根据 D 矩阵生成 |
@@ -381,11 +456,11 @@ POST /api/practice/session
 | `displayConsoleControls` | array | 有显控台控制时必填 | `privateData.displayConsoleControls`；用于约束实践动作可修改的组件及参数 |
 | `diagnosticConditions` | array | 有工况规则时必填 | `privateData.diagnosticConditions`；工况切换是可选动作，若学员执行，后端据此刷新实时 D 矩阵与后续排故路径 |
 | `scoringRules` | object | 否 | 可选评分参数，例如 `fullEfficiencySeconds` |
-| `lifecycle` | object | 否 | 最大生命周期和空闲超时配置；缺省时分别为 3600 秒和 900 秒 |
+| `lifecycle` | object | 否 | `maxLifetimeSeconds` 指定从创建会话起计算的最长任务时间，默认 86400 秒（24 小时）。实践任务停用空闲超时，后端忽略旧请求中的 `idleTimeoutSeconds`。 |
 | `resourceLimits` | object | 否 | 最大动作数量等资源限制 |
 | `actionRules` | object | 否 | 更换动作安全规则，例如是否要求断电 |
 
-上表中除 `practiceType`、`studentid`、`jobid`、`lifecycle` 和 `resourceLimits` 外的任务数据仅适用于 `troubleshooting`。创建任一检查任务时必须提交类型、学员标识和外部任务标识，例如：
+上表中除 `practiceType`、`studentid`、`jobid`、`lifecycle` 和 `resourceLimits` 外的任务数据仅适用于 `troubleshooting`。创建任一检查或通电自检任务时必须提交类型、学员标识和外部任务标识，例如：
 
 ```json
 {
@@ -395,7 +470,19 @@ POST /api/practice/session
 }
 ```
 
-检查任务创建成功后返回：
+通电自检考试创建示例：
+
+```json
+{
+  "practiceType": "powerOnSelfTestExam",
+  "studentid": "student-20260001",
+  "jobid": "job-power-on-self-test-001"
+}
+```
+
+通电自检训练使用相同结构，将 `practiceType` 改为 `powerOnSelfTestTraining`。
+
+检查及通电自检任务创建成功后返回相同结构，`practiceType` 与请求一致，不创建仿真会话。例如：
 
 ```json
 {
@@ -406,7 +493,7 @@ POST /api/practice/session
 }
 ```
 
-创建实践会话时，后端使用 `simulationPackage` 中的组件、连线和测点拓扑，以及 `dMatrix`
+创建排故实践会话时，后端使用 `simulationPackage` 中的组件、连线和测点拓扑，以及 `dMatrix`
 中的故障位置、可检测关系和维修目标，重新构建该会话独立持有的知识图谱。客户端不需要提交
 预先生成的 `knowledgeGraph`。会话图谱包含 `OUTPUTS_TO`、`INPUTS_TO`、`OBSERVES`、
 `DETECTABILITY`、`OCCURS_ON` 和 `RESOLVED_BY_REPLACING` 等关系。
@@ -419,6 +506,7 @@ POST /api/practice/session
   "sessionId": "practice-xxxxxxxxxxxx",
   "practiceSessionId": "practice-xxxxxxxxxxxx",
   "simulationSessionId": "session-xxxxxxxxxxxx",
+  "timeUnit": "s",
   "lifecycle": {
     "state": "active",
     "actionCount": 0,
@@ -430,6 +518,8 @@ POST /api/practice/session
 }
 ```
 
+创建响应中的 `timeUnit` 是后端读取并规范化后的显示单位。旧任务没有保存单位时返回 `s`。初始化不重新返回静态曲线，三维端继续展示导出包的初始测点与显控台数据。
+
 三维端必须保存 `practiceSessionId`。后续动作和最终提交均使用该 ID。`simulationSessionId` 为后端内部关联的仿真会话 ID。
 后端每 30 秒主动扫描过期会话；实践会话过期时会同步删除其关联的仿真会话。新建会话前也会立即执行一次回收，避免过期记录占用容量。
 
@@ -437,7 +527,7 @@ POST /api/practice/session
 
 ## 5. 提交学生实践动作
 
-### 5.0 检查任务动作
+### 5.0 检查及通电自检任务动作
 
 `inspection2` 和 `inspection4` 不使用后续的排故动作结构。三维端每完成一步，只提交该动作的整数序号：
 
@@ -455,9 +545,38 @@ POST /api/practice/session
 }
 ```
 
-第二、第四类检查任务的动作总数固定。后端按提交位置与该类型内部预置的最优序号路径逐项比较，仅对错序位置扣分；每个位置等分 100 分。最终提交时，已接收动作数必须与内部路径长度一致。
+第二、第四类检查任务的动作总数固定：外舱检查考试（`inspection2`）为 17 步，标准顺序为 `1、2、…、17`；内舱检查考试（`inspection4`）为 33 步，标准顺序为 `1、2、…、33`。后端按提交位置与该类型内部预置的最优序号路径逐项比较，仅对错序位置扣分；每个位置分别占 `100/17`、`100/33` 分。最终提交时，已接收动作数必须与内部路径长度一致，少交或多交均拒绝提交；总分计算完成后四舍五入保留两位小数。
 
-`inspection1` 和 `inspection3` 不需要、也不接受动作提交。三维端创建任务后，应直接调用最终提交接口。
+`inspection1`、`inspection3` 和 `powerOnSelfTestTraining` 不需要、也不接受动作提交。三维端负责训练引导，在训练完成后直接调用最终提交接口。
+
+#### 5.0.1 通电自检考试动作与评分
+
+`powerOnSelfTestExam` 的每步请求在动作序号之外必须增加操作正确性字段：
+
+```json
+{
+  "actionNumber": 1,
+  "isCorrect": true
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `actionNumber` | positive integer | 是 | 本次实际完成的操作序号；不能传布尔值、字符串或小数 |
+| `isCorrect` | boolean | 是 | 由三维端判断该次操作是否正确；只能传 JSON `true` 或 `false`，不接受 `0`、`1`、字符串或 `null` |
+
+后端按消息接收位置与标准顺序 `1、2、…、12` 比较，不对收到的序号排序。每步先判断顺序，再计算操作正确性：
+
+| 该位置序号是否正确 | `isCorrect` | 该步得分 |
+| --- | --- | ---: |
+| 是 | `true` | `100/12` 分（约 8.333 分） |
+| 是 | `false` | `50/12` 分（约 4.167 分） |
+| 否 | `true` | 0 分 |
+| 否 | `false` | 0 分 |
+
+最终总分为 12 步得分之和，汇总后四舍五入保留两位小数，不对每步提前取整。全部顺序正确但操作均不正确时为 50 分；全部错序时，无论操作是否正确均为 0 分。例如依次收到 `(1,true)、(3,true)、(2,false)、(4,false)`，再按顺序收到第 5 至 12 步且 `isCorrect` 均为 `true`，总分为 `9×(100/12)+50/12≈79.17` 分。
+
+成功动作响应仍只有 `{"status":"success"}`。缺少或错误类型的 `isCorrect` 返回 `400 INVALID_SCHEMA`，`field` 为 `isCorrect`，该消息不计入已接收步骤。最终提交前必须恰好接收 12 步，不足或超出 12 步时拒绝提交。通电自检考试新增字段只适用于该类型，原内外舱检查考试继续仅提交 `actionNumber`，评分规则保持原样。
 
 ### 5.1 接口
 
@@ -623,6 +742,8 @@ POST /api/practice/session/{practiceSessionId}/action
 
 ### 5.8 更换动作成功响应
 
+后续返回的 `simulationResult.simulationConfig.timeUnit` 和 `renderData.timeUnit` 与会话初始化单位一致。测点 `samples[].time` 和显控台 `channels.*.series[].t` 已按该单位换算，包括恒值区间边界。更换组件、更换连线以及调整参数后返回的测点结果均遵守此约定；重复请求返回缓存结果时不再二次换算。计算参数的 `duration` 和 `stepSize` 仍以秒表示，业务时间戳与接口耗时保持原有单位。
+
 ```json
 {
   "runId": "run-xxxxxxxxxxxx",
@@ -630,11 +751,37 @@ POST /api/practice/session/{practiceSessionId}/action
   "practiceSessionId": "practice-xxxxxxxxxxxx",
   "simulationSessionId": "session-xxxxxxxxxxxx",
   "normalizedAction": {},
+  "renderData": {
+    "timeUnit": "s",
+    "devices": [
+      {
+        "id": "display-console-1",
+        "displayName": "显控台 1",
+        "type": "display_console",
+        "channels": {
+          "amplitude": {
+            "label": "幅度",
+            "unit": "",
+            "dataType": "float",
+            "displayScale": 1,
+            "portId": "console-input",
+            "portIndex": 0,
+            "inputIndex": 3,
+            "connected": true,
+            "sourceDeviceId": "attitude-command",
+            "sourcePort": "command",
+            "series": [{ "t": 0.0, "value": 0.06 }, { "t": 0.1, "value": 0.07 }]
+          }
+        }
+      }
+    ]
+  },
   "simulationResult": {
     "status": "completed",
     "simulationConfig": {
       "duration": 10,
-      "stepSize": 0.1
+      "stepSize": 0.1,
+      "timeUnit": "s"
     },
     "physicalMeasurements": [
       {
@@ -667,11 +814,13 @@ POST /api/practice/session/{practiceSessionId}/action
 }
 ```
 
-`simulationResult` 与导出包的 `initialSimulationResult` 使用相同结构：按物理、虚拟测点分别返回来源信息和完整的 `{ time, actual }` 时序数据，并额外返回当前 `diagnosticContext.values`，以便三维端确认本次重跑所用工况。不返回原始 `curves`、`componentOutputs`、`events` 或 `metrics`。
+`replaceComponent` 和 `replaceWire` 成功时，顶层 `renderData.devices` 返回显控台设备。设备 ID、通道键、通道字段和 `series` 的 `{ t, value }` 结构与任务包 `publicData.renderData.devices` 一致，`series` 使用本次重跑数据。已配置的 `measurementPorts` 和 `controlState` 随设备返回。三维端可按设备 `id` 更新对应显控台。会话没有显控台定义时，`devices` 为空数组。
+
+`simulationResult` 按物理、虚拟测点分别返回来源信息和 `{ time, actual }` 样本。复数包络保留 I/Q 与参考频率，连续不变区间使用 `constantRangeBoundary` 的起点和终点表示。`diagnosticContext.values` 记录本次重跑所用工况。
 
 ## 6. 提交最终实践结果
 
-对于 `inspection2` 和 `inspection4`，请求体使用空对象 `{}`。后端完成顺序评分后返回创建任务时提交的学员标识、外部任务标识和总分，不返回综合评估报告，例如：
+对于 `inspection2`、`inspection4` 和 `powerOnSelfTestExam`，请求体使用空对象 `{}`。后端完成相应评分后返回创建任务时提交的学员标识、外部任务标识和总分，不返回综合评估报告或每步得分，例如：
 
 ```json
 {
@@ -686,7 +835,7 @@ POST /api/practice/session/{practiceSessionId}/action
 }
 ```
 
-对于 `inspection1` 和 `inspection3`，同样提交空对象 `{}`，无需预先提交任何动作，后端返回创建任务时提交的两个标识及固定分数：
+对于 `inspection1`、`inspection3` 和 `powerOnSelfTestTraining`，同样提交空对象 `{}`，无需预先提交任何动作，后端返回创建任务时提交的两个标识及固定分数：
 
 ```json
 {
@@ -748,7 +897,7 @@ POST /api/practice/session/{practiceSessionId}/submit
 
 提交成功后，后端自动将实践任务标记为已提交，计算评分并移除实践会话及其关联仿真会话。该 `practiceSessionId` 不能再用于动作、查询或重复提交。最终提交响应不包含 `runId` 和 `metrics`；`resultDelivery` 仅用于确认向学生服务投递结果的状态。
 
-五类任务最终提交后均向学生服务回调。发送到学生服务的 body 仅包含外层 `studentId`、`jobId` 和 `evaluationReport`；不发送 `practiceSessionId` 或 `simulationSessionId`，且报告内不重复包含身份字段。四类检查任务的 `evaluationReport` 包含 `totalScore`、`submittedAt` 和 `totalDurationSeconds`，例如：
+七类任务最终提交后均向学生服务回调。最终总分四舍五入保留两位小数，提交响应和回调使用同一数值，字段类型为 JSON number。发送到学生服务的 body 仅包含外层 `studentId`、`jobId` 和 `evaluationReport`；不发送 `practiceSessionId` 或 `simulationSessionId`，且报告内不重复包含身份字段。四类检查及两类通电自检任务的 `evaluationReport` 沿用 `totalScore`、`submittedAt` 和 `totalDurationSeconds`，不新增分项评分或操作正确性字段，例如：
 
 ```json
 {
@@ -762,7 +911,7 @@ POST /api/practice/session/{practiceSessionId}/submit
 }
 ```
 
-其中 `inspection1`、`inspection3` 的 `totalScore` 固定为 `100.0`；`inspection2`、`inspection4` 按动作顺序评分。`submittedAt` 为后端最终提交时间（UTC ISO 8601），`totalDurationSeconds` 为服务端从创建任务到最终提交的总用时，单位为秒，四舍五入至整数。回调地址默认为 `http://127.0.0.1:9000/student/practice/result`，可通过 `PRACTICE_RESULT_CALLBACK_URL` 配置；未配置时 `resultDelivery.status` 为 `skipped`，投递失败时为 `failed`。
+其中 `inspection1`、`inspection3`、`powerOnSelfTestTraining` 的 `totalScore` 固定为 `100.0`；`inspection2`、`inspection4` 按动作顺序评分；`powerOnSelfTestExam` 按第 5.0.1 节先核对顺序，再计算操作正确性得分。`submittedAt` 为后端最终提交时间（UTC ISO 8601），`totalDurationSeconds` 为服务端从创建任务到最终提交的总用时，单位为秒，四舍五入至整数。回调地址默认为 `http://127.0.0.1:9000/student/practice/result`，可通过 `PRACTICE_RESULT_CALLBACK_URL` 配置；未配置时 `resultDelivery.status` 为 `skipped`，投递失败时为 `failed`。
 
 ## 7. `evaluationReport` 完整评估报告
 
@@ -974,11 +1123,7 @@ faultLocalization = 30 × setAccuracy
 - `reason`：扣分原因。
 - `improvementSuggestion`：针对该扣分项的改进建议。
 
-所有 `deductionAnalysis[].deductedPoints` 之和等于：
-
-```text
-100 - totalScore
-```
+分项扣分保留原精度。按最终总分计算的扣分为 `100 - totalScore`，与分项扣分之和可能相差一次总分舍入的量。
 
 `improvementSuggestions` 为全部扣分项建议去重后的汇总。无扣分时，返回保持当前排故策略的建议。
 
@@ -1004,5 +1149,5 @@ faultLocalization = 30 × setAccuracy
 | `TARGET_NOT_FOUND` | 组件、线缆或故障目标不存在 |
 | `OPERATION_ID_CONFLICT` | 同一实践会话中重复使用 `operationId`，但动作内容与首次请求不同 |
 | `SESSION_NOT_FOUND` | 实践任务不存在、已提交或后端已重启 |
-| `SESSION_EXPIRED` | 实践任务超过生命周期或空闲超时 |
+| `SESSION_EXPIRED` | 实践任务已达到最长任务时间 |
 | `SIMULATION_LIMIT_EXCEEDED` | 动作数、样本数或仿真规模超过限制 |

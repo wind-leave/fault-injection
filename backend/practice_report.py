@@ -1,3 +1,7 @@
+# Python 模块：backend/practice_report.py。
+# 公开定义：build_practice_evaluation_report。
+# 模块配置 SCORE_ITEMS：评分项集合。
+# 初始化值：(('faultLocalization', '故障定位', 30), ('diagnosticTreePath', '诊断树路径', 20), ('informationGain', '单步决策合理性', 30), ('efficiency', '排故效率', 5), ('safetyCompli。
 SCORE_ITEMS = (
     ("faultLocalization", "故障定位", 30),
     ("diagnosticTreePath", "诊断树路径", 20),
@@ -6,6 +10,8 @@ SCORE_ITEMS = (
     ("safetyCompliance", "安全合规", 15),
 )
 
+# 模块配置 RATING_LABELS：RATING标签集合。
+# 初始化值：{'optimal': '最优', 'acceptable': '合理', 'lowValue': '低价值', 'unsafe': '不安全', 'unmatched': '未匹配推荐'}。
 RATING_LABELS = {
     "optimal": "最优",
     "acceptable": "合理",
@@ -14,9 +20,18 @@ RATING_LABELS = {
     "unmatched": "未匹配推荐",
 }
 
+# 模块配置 STEP_DECISION_MAX_SCORE：阶跃DECISION最大值评分。
+# 初始化值：30。
 STEP_DECISION_MAX_SCORE = 30
 
 
+# 复制（_clone）。
+# 参数 value：值。
+# 返回路径：{key: _clone(item) for key, item in value.items()}。
+# 返回路径：[_clone(item) for item in value]。
+# 返回路径：value。
+# 分支条件：isinstance(value, dict)；满足时执行对应分支。
+# 分支条件：isinstance(value, list)；满足时执行对应分支。
 def _clone(value):
     if isinstance(value, dict):
         return {key: _clone(item) for key, item in value.items()}
@@ -25,6 +40,13 @@ def _clone(value):
     return value
 
 
+# Remove report-only duplicates without changing the internal scoring data.
+# 参数 value：值。
+# 返回路径：[_without_redundant_step_fields(item) for item in value]。
+# 返回路径：value。
+# 返回路径：result。
+# 分支条件：isinstance(value, list)；满足时执行对应分支。
+# 分支条件：not isinstance(value, dict)；满足时执行对应分支。
 def _without_redundant_step_fields(value):
     """Remove report-only duplicates without changing the internal scoring data."""
     if isinstance(value, list):
@@ -49,6 +71,11 @@ def _without_redundant_step_fields(value):
     return result
 
 
+# Keep the authored path while omitting diagnostic implementation data.
+# 参数 path：路径。
+# 返回路径：_clone(path)。
+# 返回路径：{key: _clone(value) for key, value in path.items() if key not in {'candidateFaultSets', 'knowledgeGraph', 'pathGeneration', 'source', 'isCustomized'}}。
+# 分支条件：not isinstance(path, dict)；满足时执行对应分支。
 def _compact_initial_optimal_path(path):
     """Keep the authored path while omitting diagnostic implementation data."""
     if not isinstance(path, dict):
@@ -66,10 +93,19 @@ def _compact_initial_optimal_path(path):
     }
 
 
+# arr（_arr）。
+# 参数 value：值。
+# 返回路径：value if isinstance(value, list) else []。
 def _arr(value):
     return value if isinstance(value, list) else []
 
 
+# 文本（_text）。
+# 参数 value：值。
+# 参数 fallback：回退值；默认 ''。
+# 返回路径：fallback。
+# 返回路径：result or fallback。
+# 分支条件：value is None；满足时执行对应分支。
 def _text(value, fallback=""):
     if value is None:
         return fallback
@@ -77,10 +113,16 @@ def _text(value, fallback=""):
     return result or fallback
 
 
+# 评分（_score）。
+# 参数 value：值。
+# 返回路径：round(float(value or 0), 3)。
 def _score(value):
     return round(float(value or 0), 3)
 
 
+# 评分details（_score_details）。
+# 参数 score_breakdown：评分breakdown。
+# 返回路径：details。
 def _score_details(score_breakdown):
     details = []
     for item, label, max_score in SCORE_ITEMS:
@@ -95,6 +137,11 @@ def _score_details(score_breakdown):
     return details
 
 
+# studentrating（_student_rating）。
+# 参数 match_result：匹配结果。
+# 返回字段：level（级别）、label（标签）、score（评分）、reason（reason）。
+# 分支条件：result.get('matched')；满足时执行对应分支。
+# 分支条件：level == 'unsafe'；满足时执行对应分支。
 def _student_rating(match_result):
     result = match_result if isinstance(match_result, dict) else {}
     level = result.get("matchQuality") or "unmatched"
@@ -112,6 +159,10 @@ def _student_rating(match_result):
     }
 
 
+# 规范化后的candidatecombinations（_normalized_candidate_combinations）。
+# 参数 reference：reference。
+# 返回路径：combinations。
+# 分支条件：not fault_ids or identity in seen；满足时执行对应分支。
 def _normalized_candidate_combinations(reference):
     combinations = []
     seen = set()
@@ -126,6 +177,10 @@ def _normalized_candidate_combinations(reference):
     return combinations
 
 
+# candidatechange（_candidate_change）。
+# 参数 reference_before：referencebefore。
+# 参数 reference_after：referenceafter。
+# 返回字段：candidateFaultCombinationsBefore（candidate故障CombinationsBefore）、candidateFaultCombinationsAfter（candidate故障CombinationsAfter）、candidateCountBefore（candidate数量Before）、candidateCountAfter（candidate数量After）、removedCandidateCombinations（removedCandidateCombinations）、addedCandidateCombinations（addedCandidateCombinations）。
 def _candidate_change(reference_before, reference_after):
     before = _normalized_candidate_combinations(reference_before)
     after = _normalized_candidate_combinations(reference_after)
@@ -141,6 +196,11 @@ def _candidate_change(reference_before, reference_after):
     }
 
 
+# tier评分（_tier_score）。
+# 参数 action：动作。
+# 返回路径：0.0。
+# 返回路径：{'optimal': 1.0, 'acceptable': 0.7, 'lowValue': 0.4}.get(action.get('recommendationTier'), 0.0)。
+# 分支条件：not isinstance(action, dict)；满足时执行对应分支。
 def _tier_score(action):
     if not isinstance(action, dict):
         return 0.0
@@ -151,6 +211,12 @@ def _tier_score(action):
     }.get(action.get("recommendationTier"), 0.0)
 
 
+# 阶跃information增益（_step_information_gain）。
+# 参数 student_action：student动作。
+# 参数 match_result：匹配结果。
+# 参数 recommendations：recommendations。
+# 参数 candidate_change：candidatechange。
+# 返回字段：expectedInformationGain（预期Information增益）、bestAvailableInformationGain（best可用性Information增益）、candidateReductionCount（candidateReduction数量）、candidateReductionRatio（candidateReduction比例）、candidateSupportRatio（candidateSupport比例）。
 def _step_information_gain(student_action, match_result, recommendations, candidate_change):
     matched_action = (match_result or {}).get("matchedAction")
     matched_action = matched_action if isinstance(matched_action, dict) else {}
@@ -176,6 +242,14 @@ def _step_information_gain(student_action, match_result, recommendations, candid
     }
 
 
+# 阶跃deductionreasons（_step_deduction_reasons）。
+# 参数 student_action：student动作。
+# 参数 match_result：匹配结果。
+# 参数 reference_before：referencebefore。
+# 参数 information_gain：information增益。
+# 返回路径：reasons。
+# 分支条件：match_quality == 'unsafe'；满足时执行对应分支。
+# 分支条件：not result.get('matched')；满足时执行对应分支。
 def _step_deduction_reasons(student_action, match_result, reference_before, information_gain):
     result = match_result if isinstance(match_result, dict) else {}
     action_type = student_action.get("actionType") or ""
@@ -183,6 +257,12 @@ def _step_deduction_reasons(student_action, match_result, reference_before, info
     matched_action = result.get("matchedAction") if isinstance(result.get("matchedAction"), dict) else {}
     reasons = []
 
+    # 添加（add）。
+    # 参数 code：代码。
+    # 参数 reason：reason。
+    # 参数 suggestion：suggestion。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：any((item['code'] == code for item in reasons))；满足时执行对应分支。
     def add(code, reason, suggestion):
         if any(item["code"] == code for item in reasons):
             return
@@ -234,6 +314,10 @@ def _step_deduction_reasons(student_action, match_result, reference_before, info
     return reasons
 
 
+# 阶跃evaluations（_step_evaluations）。
+# 参数 actual_steps：实际步数。
+# 参数 dynamic_reference_history：dynamicreference历史。
+# 返回路径：result。
 def _step_evaluations(actual_steps, dynamic_reference_history):
     actual_by_operation = {
         step.get("operationId"): step
@@ -281,6 +365,9 @@ def _step_evaluations(actual_steps, dynamic_reference_history):
     return result
 
 
+# 键节点报告（_key_node_report）。
+# 参数 path_evaluation：路径evaluation。
+# 返回字段：score（评分）、maxScore（最大值评分）、coveredNodeIds（covered节点标识集合）、missedNodeIds（missed节点标识集合）、nodes（节点集合）。
 def _key_node_report(path_evaluation):
     evaluation = path_evaluation if isinstance(path_evaluation, dict) else {}
     coverage = evaluation.get("keyNodeCoverage") if isinstance(evaluation.get("keyNodeCoverage"), dict) else {}
@@ -301,6 +388,11 @@ def _key_node_report(path_evaluation):
     }
 
 
+# missed键节点descriptions（_missed_key_node_descriptions）。
+# 参数 path_evaluation：路径evaluation。
+# 返回路径：descriptions。
+# 分支条件：not isinstance(node, dict)；满足时执行对应分支。
+# 分支条件：node_type == 'measurePoint'；满足时执行对应分支。
 def _missed_key_node_descriptions(path_evaluation):
     evaluation = path_evaluation if isinstance(path_evaluation, dict) else {}
     coverage = evaluation.get("keyNodeCoverage") if isinstance(evaluation.get("keyNodeCoverage"), dict) else {}
@@ -337,6 +429,17 @@ def _missed_key_node_descriptions(path_evaluation):
     return descriptions
 
 
+# deductionreason（_deduction_reason）。
+# 参数 item：项。
+# 参数 correct：correct。
+# 参数 path_evaluation：路径evaluation。
+# 参数 elapsed_seconds：elapsedseconds。
+# 参数 scoring_rules：评分rules。
+# 返回路径：('学生最终定位目标集合与正确组件、连线集合不一致', '结合测点证据重新核对漏报及多报的组件或连线。')。
+# 返回路径：(reason, '优先覆盖关键测点和维修目标，减少无效或重复更换。')。
+# 返回路径：(f'部分步骤未采用当时更有价值的诊断动作，未匹配推荐步骤数：{unmatched}', '每一步先选择优先级和信息增益更高的系统推荐动作。')。
+# 分支条件：item == 'faultLocalization'；满足时执行对应分支。
+# 分支条件：item == 'diagnosticTreePath'；满足时执行对应分支。
 def _deduction_reason(item, correct, path_evaluation, elapsed_seconds, scoring_rules):
     evaluation = path_evaluation if isinstance(path_evaluation, dict) else {}
     if item == "faultLocalization":
@@ -351,7 +454,7 @@ def _deduction_reason(item, correct, path_evaluation, elapsed_seconds, scoring_r
         unmatched = int(evaluation.get("dynamicReferenceUnmatchedCount") or 0)
         return f"部分步骤未采用当时更有价值的诊断动作，未匹配推荐步骤数：{unmatched}", "每一步先选择优先级和信息增益更高的系统推荐动作。"
     if item == "efficiency":
-        limit = float((scoring_rules or {}).get("fullEfficiencySeconds", 600))
+        limit = float((scoring_rules or {}).get("fullEfficiencySeconds", 1800))
         return f"实践用时 {round(float(elapsed_seconds), 3)} 秒，超过效率满分阈值 {round(limit, 3)} 秒", "在保证证据充分的前提下减少停顿和重复操作。"
     if item == "safetyCompliance":
         violations = int(evaluation.get("safetyViolationCount") or 0)
@@ -359,6 +462,14 @@ def _deduction_reason(item, correct, path_evaluation, elapsed_seconds, scoring_r
     return "该评分项未获得满分", "复盘对应评分项并优化操作。"
 
 
+# deductionanalysis（_deduction_analysis）。
+# 参数 score_details：评分details。
+# 参数 correct：correct。
+# 参数 path_evaluation：路径evaluation。
+# 参数 elapsed_seconds：elapsedseconds。
+# 参数 scoring_rules：评分rules。
+# 返回路径：deductions。
+# 分支条件：detail['deductedPoints'] <= 0；满足时执行对应分支。
 def _deduction_analysis(score_details, correct, path_evaluation, elapsed_seconds, scoring_rules):
     deductions = []
     for detail in score_details:
@@ -381,6 +492,28 @@ def _deduction_analysis(score_details, correct, path_evaluation, elapsed_seconds
     return deductions
 
 
+# 构建实训evaluation报告（build_practice_evaluation_report）。
+# 参数 score：评分。
+# 参数 grade：grade。
+# 参数 score_breakdown：评分breakdown。
+# 参数 correct：correct。
+# 参数 expected_target_ids：预期目标标识集合。
+# 参数 final_target_ids：final目标标识集合。
+# 参数 set_accuracy：集合accuracy。
+# 参数 precision：精度。
+# 参数 recall：recall。
+# 参数 matched_target_ids：matched目标标识集合。
+# 参数 missed_target_ids：missed目标标识集合。
+# 参数 extra_target_ids：extra目标标识集合。
+# 参数 initial_optimal_path：初始optimal路径。
+# 参数 actual_steps：实际步数。
+# 参数 dynamic_reference_history：dynamicreference历史。
+# 参数 path_evaluation：路径evaluation。
+# 参数 elapsed_seconds：elapsedseconds。
+# 参数 scoring_rules：评分rules。
+# 返回路径：_without_redundant_step_fields(report)。
+# 分支条件：suggestion not in suggestions；满足时执行对应分支。
+# 分支条件：not suggestions；满足时执行对应分支。
 def build_practice_evaluation_report(
     *,
     score,

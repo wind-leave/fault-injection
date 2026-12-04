@@ -1,3 +1,4 @@
+/* 样式入口：src/styles/console-redesign.css；具体生效结果由选择器优先级、加载顺序和主题令牌共同决定。 */
 /* Engineering console redesign layer.
    This file intentionally overrides visual treatment only; runtime IDs/classes stay intact. */
 :root{
@@ -35,15 +36,18 @@
   --ring-blue:0 0 0 3px rgba(47,115,255,0.14);
 }
 
+/* body：背景=linear-gradient(90deg,rgba(25,43,66,0.025) 1px,transparent 1px), linea；文字颜色=var(--text)。 */
 body{
   background:
     linear-gradient(90deg,rgba(25,43,66,0.025) 1px,transparent 1px),
     linear-gradient(180deg,rgba(25,43,66,0.025) 1px,transparent 1px),
     linear-gradient(180deg,#f5f8fc 0%,#e6edf5 100%);
   background-size:24px 24px,24px 24px,auto;
+  /* 主题令牌：文字颜色使用 --text，修改对应令牌会影响此处取值。 */
   color:var(--text);
 }
 
+/* .gz-app：背景=transparent。 */
 .gz-app{
   --workbench-taskbar-h:76px;
   background:transparent;
@@ -56,12 +60,15 @@ header{
   background:rgba(251,253,255,0.98);
   box-shadow:0 10px 26px rgba(18,36,58,0.07);
 }
+/* .logo：宽度=var(--workbench-left-w,192px)；内边距=0 14px；元素间距=10px。 */
 .logo{
+  /* 主题令牌：宽度使用 --workbench-left-w，修改对应令牌会影响此处取值。 */
   width:var(--workbench-left-w,192px);
   padding:0 14px;
   border-right:1px solid #d7e2ee;
   gap:10px;
 }
+/* .logo-badge：宽度=30px；高度=30px；圆角=8px；背景=#2f73ff。 */
 .logo-badge{
   width:30px;
   height:30px;
@@ -71,21 +78,26 @@ header{
   font-size:12px;
   letter-spacing:0.04em;
 }
+/* .logo-name：字号=17px；字重=900；文字颜色=#0f2037。 */
 .logo-name{
+  /* 主题令牌：font-family使用 --font-ui，修改对应令牌会影响此处取值。 */
   font-family:var(--font-ui);
   font-size:17px;
   font-weight:900;
   color:#0f2037;
   letter-spacing:0;
 }
+/* .stepbar：主轴对齐=center；元素间距=8px；内边距=0 24px。 */
 .stepbar{
   justify-content:center;
   gap:8px;
   padding:0 24px;
 }
+/* .step-item：最小宽度=112px。 */
 .step-item{
   min-width:112px;
 }
+/* .step-pill：宽度=100%；主轴对齐=center；元素间距=8px；内边距=8px 12px。 */
 .step-pill{
   width:100%;
   justify-content:center;
@@ -95,46 +107,56 @@ header{
   border-radius:8px;
   background:transparent;
 }
+/* .step-num：宽度=22px；高度=22px；背景=#e3ebf5；文字颜色=#62758d。 */
 .step-num{
   width:22px;
   height:22px;
   background:#e3ebf5;
   color:#62758d;
 }
+/* .step-lbl：字号=13px；字重=900；文字颜色=#52667f。 */
 .step-lbl{
   font-size:13px;
   font-weight:900;
   color:#52667f;
 }
+/* .step-arrow：宽度=52px；背景=#c4d2e4。 */
 .step-arrow{
   width:52px;
   background:#c4d2e4;
 }
+/* .step-arrow::after：文字颜色=#8ea3bc。 */
 .step-arrow::after{
   color:#8ea3bc;
 }
+/* .step-item.active .step-pill：背景=#eef5ff；阴影=inset 0 -2px 0 #2f73ff。 */
 .step-item.active .step-pill{
   border-color:#b7d2ff;
   background:#eef5ff;
   box-shadow:inset 0 -2px 0 #2f73ff;
 }
+/* .step-item.active .step-num：背景=#2f73ff；阴影=0 6px 16px rgba(47,115,255,0.24)。 */
 .step-item.active .step-num{
   background:#2f73ff;
   box-shadow:0 6px 16px rgba(47,115,255,0.24);
 }
+/* .step-item.active .step-lbl：文字颜色=#102c60。 */
 .step-item.active .step-lbl{
   color:#102c60;
 }
+/* .step-item.done .step-pill：背景=#f5f8fc。 */
 .step-item.done .step-pill{
   background:#f5f8fc;
   border-color:#dbe5f1;
 }
 
+/* .toolbar：元素间距=8px；内边距=0 16px。 */
 .toolbar{
   gap:8px;
   padding:0 16px;
   border-left:1px solid #d7e2ee;
 }
+/* .tbtn：最小高度=34px；内边距=0 12px；圆角=8px；边框=1px solid #d6e1ee。 */
 .tbtn{
   min-height:34px;
   padding:0 12px;
@@ -146,6 +168,7 @@ header{
   font-weight:900;
   box-shadow:0 3px 8px rgba(18,36,58,0.04);
 }
+/* .tbtn::before：布局方式=inline-flex；宽度=16px；主轴对齐=center；文字颜色=currentColor。 */
 .tbtn::before{
   display:inline-flex;
   width:16px;
@@ -153,42 +176,55 @@ header{
   color:currentColor;
   opacity:0.9;
 }
+/* .tbtn-imp-sys::before：content="↑"。 */
 .tbtn-imp-sys::before{content:"↑";}
+/* .tbtn-new-sys::before：content="+"。 */
 .tbtn-new-sys::before{content:"+";}
+/* .tbtn-imp-flt::before：content="F"。 */
 .tbtn-imp-flt::before{content:"F";}
+/* .tbtn-reset-sys::before：content="↺"。 */
 .tbtn-reset-sys::before{content:"↺";}
+/* .tbtn-save-sys::before：content="□"。 */
 .tbtn-save-sys::before{content:"□";}
+/* .tbtn-save-res::before：content="▣"。 */
 .tbtn-save-res::before{content:"▣";}
+/* .tbtn:hover:not(.tbtn-disabled)：几何变换=translateY(-1px)；背景=#f8fbff；阴影=0 8px 18px rgba(18,36,58,0.08)。 */
 .tbtn:hover:not(.tbtn-disabled){
   transform:translateY(-1px);
   border-color:#afc6e4;
   background:#f8fbff;
   box-shadow:0 8px 18px rgba(18,36,58,0.08);
 }
+/* .tbtn-imp-sys：文字颜色=#215bd4；背景=#f2f7ff。 */
 .tbtn-imp-sys{
   border-color:#b7d2ff;
   color:#215bd4;
   background:#f2f7ff;
 }
+/* .tbtn-new-sys：文字颜色=#243b57；背景=#fff。 */
 .tbtn-new-sys{
   border-color:#d7e2ee;
   color:#243b57;
   background:#fff;
 }
+/* .tbtn-imp-flt.ready：文字颜色=#c62828；背景=#fff5f5。 */
 .tbtn-imp-flt.ready{
   border-color:#f7b7b7;
   color:#c62828;
   background:#fff5f5;
 }
+/* .tbtn-reset-sys：文字颜色=#c62828。 */
 .tbtn-reset-sys{
   border-color:#f1c0c0;
   color:#c62828;
 }
+/* .tbtn-save-sys.ready：文字颜色=#12824a；背景=#f2fbf6。 */
 .tbtn-save-sys.ready{
   border-color:#b9dccc;
   color:#12824a;
   background:#f2fbf6;
 }
+/* .tbtn-save-res.ready：文字颜色=#12824a；背景=#f2fbf6。 */
 .tbtn-save-res.ready{
   border-color:#b9dccc;
   color:#12824a;
@@ -204,6 +240,7 @@ header{
   border-bottom:1px solid #cbd8e7;
   box-shadow:inset 0 1px 0 rgba(255,255,255,0.75);
 }
+/* .task-project, .workbench-taskbar .simbar：边框=1px solid #cbd8e7；圆角=8px；背景=#fbfdff；阴影=0 8px 22px rgba(18,36,58,0.07)。 */
 .task-project,
 .workbench-taskbar .simbar{
   border:1px solid #cbd8e7;
@@ -211,12 +248,15 @@ header{
   background:#fbfdff;
   box-shadow:0 8px 22px rgba(18,36,58,0.07);
 }
+/* .task-project：内边距=0 10px。 */
 .task-project{
   padding:0 10px;
 }
+/* .project-select：元素间距=2px。 */
 .project-select{
   gap:2px;
 }
+/* .project-select__label, .simbar-title__kicker, .simbar-rt-lbl：文字颜色=#71839b；字号=10px；字重=900。 */
 .project-select__label,
 .simbar-title__kicker,
 .simbar-rt-lbl{
@@ -225,61 +265,76 @@ header{
   font-weight:900;
   letter-spacing:0.02em;
 }
+/* .project-select__name：文字颜色=#12243c；字号=13px；字重=900。 */
 .project-select__name{
   color:#12243c;
   font-size:13px;
   font-weight:900;
 }
+/* .project-favorite：宽度=24px；文字颜色=#94a8c2。 */
 .project-favorite{
   width:24px;
   text-align:center;
   color:#94a8c2;
 }
+/* .project-state：边框=1px solid #b9dccb；背景=#edf9f3；文字颜色=#13884e。 */
 .project-state{
   border:1px solid #b9dccb;
   background:#edf9f3;
   color:#13884e;
 }
+/* .workbench-taskbar .simbar：主轴对齐=space-between；溢出处理=hidden。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 .workbench-taskbar .simbar{
   justify-content:space-between;
   overflow:hidden;
 }
+/* .simbar-title：最小宽度=124px；内边距=0 16px。 */
 .simbar-title{
   min-width:124px;
   padding:0 16px;
 }
+/* .simbar-title__name：字号=14px；字重=900；文字颜色=#10243d。 */
 .simbar-title__name{
   font-size:14px;
   font-weight:900;
   color:#10243d;
 }
+/* .simbar-params：弹性空间分配=1；主轴对齐=center。 */
 .simbar-params{
   flex:1;
   justify-content:center;
 }
+/* .sim-field：最小高度=46px；内边距=9px 16px 9px 0。 */
 .sim-field{
   min-height:46px;
   padding:9px 16px 9px 0;
 }
+/* .sim-field-lbl：文字颜色=#425875；字号=11px。 */
 .sim-field-lbl{
   color:#425875;
   font-size:11px;
 }
+/* .sim-field-inp：高度=30px；圆角=7px；边框=1px solid #cfdbe8；背景=#f9fcff。 */
 .sim-field-inp{
   height:30px;
   border-radius:7px;
   border:1px solid #cfdbe8;
   background:#f9fcff;
   color:#10243d;
+  /* 主题令牌：font-family使用 --font-data，修改对应令牌会影响此处取值。 */
   font-family:var(--font-data);
   font-weight:800;
 }
+/* .simbar-btns：高度=100%；布局方式=flex；交叉轴对齐=stretch。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
 .simbar-btns{
   height:100%;
   display:flex;
   align-items:stretch;
   border-left:1px solid #dbe5f1;
 }
+/* .sim-btn：最小宽度=74px；边框=0；圆角=0；背景=#fbfdff。 */
 .sim-btn{
   min-width:74px;
   border:0;
@@ -288,29 +343,37 @@ header{
   background:#fbfdff;
   color:#2d415d;
 }
+/* .sim-btn:first-child：border-left=0。 */
 .sim-btn:first-child{
   border-left:0;
 }
+/* .sim-btn:last-child：border-right=0。 */
 .sim-btn:last-child{
   border-right:0;
 }
+/* .sim-btn:hover:not(.sim-btn-disabled)：几何变换=none；背景=#edf4ff。 */
 .sim-btn:hover:not(.sim-btn-disabled){
   transform:none;
   background:#edf4ff;
 }
+/* .sim-btn-run:not(.sim-btn-disabled)：背景=#edf9f3。 */
 .sim-btn-run:not(.sim-btn-disabled){
   background:#edf9f3;
 }
+/* .sim-btn-run:not(.sim-btn-disabled) .sim-btn-icon, .sim-btn-run:not(.sim-btn-disabled) .sim-btn-lbl：文字颜色=#12824a。 */
 .sim-btn-run:not(.sim-btn-disabled) .sim-btn-icon,
 .sim-btn-run:not(.sim-btn-disabled) .sim-btn-lbl{
   color:#12824a;
 }
+/* .sim-btn-stop:not(.sim-btn-disabled)：背景=#fff5f5。 */
 .sim-btn-stop:not(.sim-btn-disabled){
   background:#fff5f5;
 }
+/* .toggle-track：背景=#b8c8dc。 */
 .toggle-track{
   background:#b8c8dc;
 }
+/* .toggle-wrap input:checked+.toggle-track：背景=#2f73ff。 */
 .toggle-wrap input:checked+.toggle-track{
   background:#2f73ff;
 }
@@ -319,9 +382,11 @@ header{
 .workbench-main{
   background:#dfe7f1;
 }
+/* .layout-resizer--horizontal：背景=#dfe7f1。 */
 .layout-resizer--horizontal{
   background:#dfe7f1;
 }
+/* .layout-resizer:hover::before, .layout-resizer:focus-visible::before, .is-layout-resizing .layout-resizer::before：背景=rgba(47,115,255,0.14)。 */
 .layout-resizer:hover::before,
 .layout-resizer:focus-visible::before,
 .is-layout-resizing .layout-resizer::before{
@@ -334,9 +399,11 @@ header{
   border-right:1px solid #c8d6e6;
   box-shadow:8px 0 22px rgba(18,36,58,0.04);
 }
+/* .lscroll：内边距=10px 10px 14px。 */
 .lscroll{
   padding:10px 10px 14px;
 }
+/* .lgroup-head：高度=30px；外边距=12px 0 7px；内边距=0 4px；边框=0。 */
 .lgroup-head{
   height:30px;
   margin:12px 0 7px;
@@ -347,9 +414,11 @@ header{
   font-size:12px;
   font-weight:900;
 }
+/* .lgroup-head:first-child：margin-top=0。 */
 .lgroup-head:first-child{
   margin-top:0;
 }
+/* .lgroup-icon：宽度=22px；高度=22px；圆角=8px；字号=11px。 */
 .lgroup-icon{
   width:22px;
   height:22px;
@@ -358,13 +427,16 @@ header{
   font-weight:900;
   background:#eef5ff;
 }
+/* .lgroup-arrow：文字颜色=#8ba1bb。 */
 .lgroup-arrow{
   color:#8ba1bb;
 }
+/* .lgroup-body：元素间距=6px；内边距=0 0 3px。 */
 .lgroup-body{
   gap:6px;
   padding:0 0 3px;
 }
+/* .citem：最小高度=36px；内边距=7px 9px；边框=1px solid #dbe5f1；圆角=8px。 */
 .citem{
   min-height:36px;
   padding:7px 9px;
@@ -374,6 +446,7 @@ header{
   color:#324761;
   box-shadow:inset 0 1px 0 rgba(255,255,255,0.9);
 }
+/* .citem:hover：几何变换=translateX(2px)；背景=#f2f7ff；文字颜色=#215bd4；阴影=0 8px 16px rgba(18,36,58,0.08)。 */
 .citem:hover{
   transform:translateX(2px);
   border-color:#abc4e6;
@@ -381,6 +454,7 @@ header{
   color:#215bd4;
   box-shadow:0 8px 16px rgba(18,36,58,0.08);
 }
+/* .citem-icon-badge：宽度=22px；高度=22px；圆角=7px；字号=11px。 */
 .citem-icon-badge{
   width:22px;
   height:22px;
@@ -388,18 +462,22 @@ header{
   font-size:11px;
   font-weight:900;
 }
+/* .citem-label：字号=12px；字重=900。 */
 .citem-label{
   font-size:12px;
   font-weight:900;
 }
+/* .citem-fault：背景=#fff7f7。 */
 .citem-fault{
   border-color:#f6caca!important;
   background:#fff7f7!important;
 }
+/* .citem-scope：背景=#f5fff9。 */
 .citem-scope{
   border-color:#bfe5cf!important;
   background:#f5fff9!important;
 }
+/* .citem-power：背景=#fff7f7。 */
 .citem-power{
   border-color:#fecaca!important;
   background:#fff7f7!important;
@@ -413,6 +491,7 @@ header{
   background:#fbfdff;
   box-shadow:0 16px 38px rgba(18,36,58,0.11);
 }
+/* .canvas-grid：背景=linear-gradient(180deg,rgba(255,255,255,0.78),rgba(244,248,253,0.96)),。 */
 .canvas-grid{
   background:
     linear-gradient(180deg,rgba(255,255,255,0.78),rgba(244,248,253,0.96)),
@@ -420,16 +499,19 @@ header{
     linear-gradient(180deg,rgba(71,94,124,0.035) 1px,transparent 1px);
   background-size:auto,32px 32px,32px 32px;
 }
+/* .canvas-chrome：背景=rgba(251,253,255,0.96)；阴影=0 10px 24px rgba(18,36,58,0.06)。 */
 .canvas-chrome{
   border-bottom:1px solid #cfdbe8;
   background:rgba(251,253,255,0.96);
   box-shadow:0 10px 24px rgba(18,36,58,0.06);
 }
+/* .canvas-tabs：高度=42px；内边距=0 18px；元素间距=8px。 */
 .canvas-tabs{
   height:42px;
   padding:0 18px;
   gap:8px;
 }
+/* .canvas-tab：最小宽度=88px；高度=36px；圆角=8px 8px 0 0；文字颜色=#4c5f78。 */
 .canvas-tab{
   min-width:88px;
   height:36px;
@@ -438,14 +520,17 @@ header{
   color:#4c5f78;
   font-size:12px;
 }
+/* .canvas-tab.is-active：文字颜色=#174ea6；背景=#eef5ff。 */
 .canvas-tab.is-active{
   color:#174ea6;
   background:#eef5ff;
 }
+/* .canvas-tools：高度=40px；内边距=6px 16px。 */
 .canvas-tools{
   height:40px;
   padding:6px 16px;
 }
+/* .canvas-tool, .canvas-tools__zoom button：宽度=28px；高度=28px；圆角=7px；文字颜色=#243a57。 */
 .canvas-tool,
 .canvas-tools__zoom button{
   width:28px;
@@ -453,6 +538,7 @@ header{
   border-radius:7px;
   color:#243a57;
 }
+/* .canvas-tool:hover, .canvas-tools__zoom button:hover, .canvas-tool.is-active：背景=#eef5ff；文字颜色=#174ea6。 */
 .canvas-tool:hover,
 .canvas-tools__zoom button:hover,
 .canvas-tool.is-active{
@@ -460,24 +546,29 @@ header{
   border-color:#b9d2f5;
   color:#174ea6;
 }
+/* .canvas-tools__zoom：圆角=8px；背景=#fff。 */
 .canvas-tools__zoom{
   border-color:#d2deeb;
   border-radius:8px;
   background:#fff;
 }
+/* .canvas-viewport：顶部偏移=82px。 */
 .canvas-viewport{
   top:82px;
 }
+/* .canvas-breadcrumbs：顶部偏移=92px；圆角=8px；背景=rgba(255,255,255,0.94)。 */
 .canvas-breadcrumbs{
   top:92px;
   border-radius:8px;
   border-color:#cfdae8;
   background:rgba(255,255,255,0.94);
 }
+/* .canvas-floating：右侧偏移=16px；底部偏移=16px。 */
 .canvas-floating{
   right:16px;
   bottom:16px;
 }
+/* .canvas-group-actions, .canvas-mode, .canvas-zoom：边框=1px solid #cfdbe8；圆角=8px；背景=rgba(255,255,255,0.95)；阴影=0 14px 28px rgba(18,36,58,0.09)。 */
 .canvas-group-actions,
 .canvas-mode,
 .canvas-zoom{
@@ -486,9 +577,11 @@ header{
   background:rgba(255,255,255,0.95);
   box-shadow:0 14px 28px rgba(18,36,58,0.09);
 }
+/* .canvas-group-actions：内边距=8px。 */
 .canvas-group-actions{
   padding:8px;
 }
+/* .canvas-wrap__button, .canvas-arrange__button, .canvas-check__button：高度=34px；圆角=7px；字号=12px。 */
 .canvas-wrap__button,
 .canvas-arrange__button,
 .canvas-check__button{
@@ -496,12 +589,14 @@ header{
   border-radius:7px;
   font-size:12px;
 }
+/* .diagram-placeholder-card：圆角=8px；背景=rgba(255,255,255,0.86)；阴影=0 18px 38px rgba(18,36,58,0.10)。 */
 .diagram-placeholder-card{
   border-radius:8px;
   border-color:#b9cbe0;
   background:rgba(255,255,255,0.86);
   box-shadow:0 18px 38px rgba(18,36,58,0.10);
 }
+/* .diagram-placeholder-icon：最小宽度=52px；高度=28px；圆角=8px；背景=#edf4ff。 */
 .diagram-placeholder-icon{
   min-width:52px;
   height:28px;
@@ -511,35 +606,43 @@ header{
   font-size:12px;
   font-weight:900;
 }
+/* .blk：圆角=8px；背景=linear-gradient(180deg,#fff 0%,#f8fbff 100%)；阴影=0 12px 26px rgba(18,36,58,0.11)。 */
 .blk{
   border-radius:8px;
   border-width:1.5px;
   background:linear-gradient(180deg,#fff 0%,#f8fbff 100%);
   box-shadow:0 12px 26px rgba(18,36,58,0.11);
 }
+/* .blk:hover：阴影=0 18px 34px rgba(18,36,58,0.16)。 */
 .blk:hover{
   box-shadow:0 18px 34px rgba(18,36,58,0.16);
 }
+/* .blk.sel：阴影=0 0 0 3px color-mix(in srgb,currentColor 22%,transparent),0 16px 32px 。 */
 .blk.sel{
   box-shadow:0 0 0 3px color-mix(in srgb,currentColor 22%,transparent),0 16px 32px rgba(18,36,58,0.15);
 }
+/* .blk-lbl：字号=13px；字重=900；文字颜色=#11243c。 */
 .blk-lbl{
   font-size:13px;
   font-weight:900;
   color:#11243c;
 }
+/* .blk-sub：文字颜色=#61758f。 */
 .blk-sub{
   color:#61758f;
 }
+/* .canvas-stage-grid：透明度=0.66。 */
 .canvas-stage-grid{
   background-image:radial-gradient(circle,#c9d6e5 1px,transparent 1.4px);
   background-size:16px 16px;
   opacity:0.66;
 }
+/* .edge-path--normal：stroke=#6f9ee0；stroke-width=2.2。 */
 .edge-path--normal{
   stroke:#6f9ee0;
   stroke-width:2.2;
 }
+/* .edge-path--can：stroke=#735ff2；stroke-width=3.2。 */
 .edge-path--can{
   stroke:#735ff2;
   stroke-width:3.2;
@@ -551,41 +654,50 @@ header{
   border-left:1px solid #c8d6e6;
   box-shadow:-8px 0 22px rgba(18,36,58,0.04);
 }
+/* .ph：内边距=16px 16px 13px；背景=#fff。 */
 .ph{
   padding:16px 16px 13px;
   border-bottom:1px solid #d9e3ef;
   background:#fff;
 }
+/* .ph-title：字号=15px；字重=900；文字颜色=#10243d。 */
 .ph-title{
   font-size:15px;
   font-weight:900;
   color:#10243d;
 }
+/* .ph-sub：文字颜色=#71839b；字号=11px；字重=800。 */
 .ph-sub{
   color:#71839b;
   font-size:11px;
   font-weight:800;
 }
+/* .props-tabs：背景=#f7faff。 */
 .props-tabs{
   border-bottom:1px solid #d9e3ef;
   background:#f7faff;
 }
+/* .props-tab：内边距=11px 2px 9px；文字颜色=#52667f；字号=11px；字重=900。 */
 .props-tab{
   padding:11px 2px 9px;
   color:#52667f;
   font-size:11px;
   font-weight:900;
 }
+/* .props-tab:hover, .props-tab.is-active：文字颜色=#2f73ff。 */
 .props-tab:hover,
 .props-tab.is-active{
   color:#2f73ff;
 }
+/* .props-tab.is-active：border-bottom-color=#2f73ff。 */
 .props-tab.is-active{
   border-bottom-color:#2f73ff;
 }
+/* .props-body：内边距=16px。 */
 .props-body{
   padding:16px;
 }
+/* .props-field input, .props-field select, .props-field textarea, .cfg-f select, .cfg-f input：圆角=7px；背景=#fbfdff；文字颜色=#13243a。 */
 .props-field input,
 .props-field select,
 .props-field textarea,
@@ -596,14 +708,17 @@ header{
   background:#fbfdff;
   color:#13243a;
 }
+/* .props-field input:focus, .props-field select:focus, .props-field textarea:focus, .cfg-f select:focus, .cfg-f input:focus：阴影=var(--ring-blue)。 */
 .props-field input:focus,
 .props-field select:focus,
 .props-field textarea:focus,
 .cfg-f select:focus,
 .cfg-f input:focus{
   border-color:#2f73ff;
+  /* 主题令牌：阴影使用 --ring-blue，修改对应令牌会影响此处取值。 */
   box-shadow:var(--ring-blue);
 }
+/* .props-empty：文字颜色=#6f829a。 */
 .props-empty{
   color:#6f829a;
 }
@@ -616,6 +731,7 @@ header{
   border-top:1px solid #cbd8e7;
   box-shadow:inset 0 1px 0 rgba(255,255,255,0.75);
 }
+/* .sbar-log, .sbar-card：边框=1px solid #cbd8e7；圆角=8px；背景=#fbfdff；阴影=0 8px 20px rgba(18,36,58,0.07)。 */
 .sbar-log,
 .sbar-card{
   border:1px solid #cbd8e7;
@@ -623,62 +739,75 @@ header{
   background:#fbfdff;
   box-shadow:0 8px 20px rgba(18,36,58,0.07);
 }
+/* .sbar-log-head：最小高度=30px；背景=#fff。 */
 .sbar-log-head{
   flex-basis:30px;
   min-height:30px;
   background:#fff;
   border-bottom:1px solid #dbe5f1;
 }
+/* .sbar-tab：文字颜色=#52667f；字号=11px；字重=900。 */
 .sbar-tab{
   color:#52667f;
   font-size:11px;
   font-weight:900;
 }
+/* .sbar-tab.is-active：文字颜色=#2f73ff。 */
 .sbar-tab.is-active{
   color:#2f73ff;
   border-bottom-color:#2f73ff;
 }
+/* .sbar-action：圆角=7px；文字颜色=#52667f；字重=900。 */
 .sbar-action{
   border-radius:7px;
   border-color:#d2deeb;
   color:#52667f;
   font-weight:900;
 }
+/* .sbar-row：高度=18px；最小高度=18px；文字颜色=#334862。 */
 .sbar-row{
   height:18px;
   min-height:18px;
   color:#334862;
 }
+/* .sbar-row--head：文字颜色=#657891；背景=#f7faff。 */
 .sbar-row--head{
   color:#657891;
   background:#f7faff;
 }
+/* .sbar-metrics：flex-basis=clamp(268px,24vw,332px)。 */
 .sbar-metrics{
   flex-basis:clamp(268px,24vw,332px);
 }
+/* .sbar-card：高度=40px；最大高度=40px；圆角=8px；内边距=7px 9px 6px。 */
 .sbar-card{
   height:40px;
   max-height:40px;
   border-radius:8px;
   padding:7px 9px 6px;
 }
+/* .sbar-card__accent：左侧偏移=8px；右侧偏移=8px；高度=2px。 */
 .sbar-card__accent{
   left:8px;
   right:8px;
   height:2px;
 }
+/* .sbar-card__label：文字颜色=#61758f；字号=9px。 */
 .sbar-card__label{
   color:#61758f;
   font-size:9px;
 }
+/* .sbar-metric-number：文字颜色=#10243d；字号=15px。 */
 .sbar-metric-number{
   color:#10243d;
   font-size:15px;
 }
+/* .sbar-time：文字颜色=#10243d；字号=13px。 */
 .sbar-time{
   color:#10243d;
   font-size:13px;
 }
+/* .sbar-state：背景=#eefbf4；文字颜色=#12824a。 */
 .sbar-state{
   background:#eefbf4;
   border-color:#b9dccb;
@@ -692,11 +821,13 @@ header{
   background:#fbfdff;
   box-shadow:0 24px 60px rgba(18,36,58,0.18);
 }
+/* .mhead, .mfoot：背景=#fff。 */
 .mhead,
 .mfoot{
   background:#fff;
   border-color:#dbe5f1;
 }
+/* .mclose, .btn-cancel, .btn-ok, .btn-build-fault, .ifm-filter, .ifm-search, .ifm-summary-card, .ifm-content-grid .ifm-list, .ifm-detail, .ifm-detail-section：圆角=8px。 */
 .mclose,
 .btn-cancel,
 .btn-ok,
@@ -709,45 +840,58 @@ header{
 .ifm-detail-section{
   border-radius:8px;
 }
+/* .ifm-catalog-head：背景=linear-gradient(180deg,#fff 0%,#f8fbff 100%)。 */
 .ifm-catalog-head{
   background:linear-gradient(180deg,#fff 0%,#f8fbff 100%);
 }
+/* .ifm-content-grid .ifm-item：圆角=8px。 */
 .ifm-content-grid .ifm-item{
   border-radius:8px;
 }
 
 @media (max-width:1180px){
+    /* .toolbar：元素间距=5px。 */
   .toolbar{
     gap:5px;
     padding-inline:10px;
   }
+    /* .tbtn：padding-inline=9px。 */
   .tbtn{
     padding-inline:9px;
   }
+    /* .workbench-taskbar：网格列分配=220px minmax(0,1fr)。 */
   .workbench-taskbar{
     grid-template-columns:220px minmax(0,1fr);
   }
+    /* .sim-btn：最小宽度=58px。 */
   .sim-btn{
     min-width:58px;
   }
 }
 
 @media (max-width:980px){
+    /* .gz-app：--workbench-taskbar-h=132px。 */
   .gz-app{
     --workbench-taskbar-h:132px;
   }
+    /* header：最小高度=56px。 */
   header{
     min-height:56px;
   }
+    /* .stepbar：padding-inline=10px。 */
   .stepbar{
     padding-inline:10px;
   }
+    /* .step-item：最小宽度=88px。 */
   .step-item{
     min-width:88px;
   }
+    /* .toolbar：横向溢出=auto。 */
+  /* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
   .toolbar{
     overflow-x:auto;
   }
+    /* .workbench-taskbar：网格列分配=1fr。 */
   .workbench-taskbar{
     grid-template-columns:1fr;
   }
@@ -758,19 +902,29 @@ header{
   --workbench-taskbar-h:0px;
   grid-template-rows:56px minmax(0,1fr);
 }
+/* .workbench-taskbar：布局方式=none。 */
 .workbench-taskbar{
   display:none!important;
 }
+/* header：布局方式=grid；网格列分配=var(--workbench-left-w,192px) minmax(390px,1fr) auto；交叉轴对齐=center；最小宽度=0。 */
+/* 使用网格布局；列宽和行高由本规则中的网格轨道设置共同约束。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 header{
   display:grid;
+  /* 主题令牌：网格列分配使用 --workbench-left-w，修改对应令牌会影响此处取值。 */
   grid-template-columns:var(--workbench-left-w,192px) minmax(390px,1fr) auto;
   align-items:center;
   min-width:0;
 }
+/* .logo：宽度=auto；最小宽度=0。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .logo{
   width:auto;
   min-width:0;
 }
+/* header .stepbar：最小宽度=0；高度=100%；内边距=0 16px；主轴对齐=center。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 header .stepbar{
   min-width:0;
   height:100%;
@@ -779,31 +933,42 @@ header .stepbar{
   justify-content:center;
   overflow:hidden;
 }
+/* header .step-item：最小宽度=104px。 */
 header .step-item{
   min-width:104px;
 }
+/* header .step-pill：高度=38px；内边距=0 12px。 */
 header .step-pill{
   height:38px;
   padding:0 12px;
 }
+/* header .step-arrow：宽度=34px；外边距=0 2px。 */
 header .step-arrow{
   width:34px;
   margin:0 2px;
 }
+/* header .toolbar：最小宽度=0；横向溢出=auto。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
+/* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
 header .toolbar{
   min-width:0;
   overflow-x:auto;
   scrollbar-width:none;
 }
+/* header .toolbar::-webkit-scrollbar：布局方式=none。 */
 header .toolbar::-webkit-scrollbar{
   display:none;
 }
 
+/* .canvas-sim-dock：内边距=10px 12px 8px；背景=linear-gradient(180deg,#ffffff 0%,#f7fbff 100%)。 */
 .canvas-sim-dock{
   padding:10px 12px 8px;
   border-bottom:1px solid #dbe5f1;
   background:linear-gradient(180deg,#ffffff 0%,#f7fbff 100%);
 }
+/* .canvas-sim-dock .simbar：定位方式=relative；几何变换=none；最大宽度=none；宽度=100%。 */
+/* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 .canvas-sim-dock .simbar{
   position:relative;
   inset:auto;
@@ -820,6 +985,7 @@ header .toolbar::-webkit-scrollbar{
   background:#fbfdff;
   box-shadow:0 8px 20px rgba(18,36,58,0.07);
 }
+/* .canvas-sim-dock .simbar-title：弹性空间分配=0 0 132px；最小宽度=132px；高度=100%；主轴对齐=center。 */
 .canvas-sim-dock .simbar-title{
   flex:0 0 132px;
   min-width:132px;
@@ -828,6 +994,8 @@ header .toolbar::-webkit-scrollbar{
   padding:0 16px;
   border-right:1px solid #dbe5f1;
 }
+/* .canvas-sim-dock .simbar-params：弹性空间分配=1 1 auto；最小宽度=0；高度=100%；主轴对齐=center。 */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 .canvas-sim-dock .simbar-params{
   flex:1 1 auto;
   min-width:0;
@@ -835,6 +1003,8 @@ header .toolbar::-webkit-scrollbar{
   justify-content:center;
   border-right:1px solid #dbe5f1;
 }
+/* .canvas-sim-dock .sim-field：最小高度=0；高度=100%；交叉轴对齐=center；内边距=0 14px。 */
+/* 允许内容高度在父级约束内收缩，使内部滚动区域能够按可用高度布局。 */
 .canvas-sim-dock .sim-field{
   min-height:0;
   height:100%;
@@ -843,12 +1013,16 @@ header .toolbar::-webkit-scrollbar{
   margin:0;
   border-right:1px solid #e2eaf3;
 }
+/* .canvas-sim-dock .sim-field:last-child：border-right=0。 */
 .canvas-sim-dock .sim-field:last-child{
   border-right:0;
 }
+/* .canvas-sim-dock .sim-field-lbl：空白与换行规则=nowrap。 */
+/* 禁止文本自动换行，内容超出时由宽度和溢出规则决定显示方式。 */
 .canvas-sim-dock .sim-field-lbl{
   white-space:nowrap;
 }
+/* .canvas-sim-dock .simbar-rt：弹性空间分配=0 0 132px；高度=100%；主轴对齐=center；内边距=0 14px。 */
 .canvas-sim-dock .simbar-rt{
   flex:0 0 132px;
   height:100%;
@@ -856,126 +1030,165 @@ header .toolbar::-webkit-scrollbar{
   padding:0 14px;
   border-right:1px solid #dbe5f1;
 }
+/* .canvas-sim-dock .simbar-btns：弹性空间分配=0 0 auto；高度=100%。 */
 .canvas-sim-dock .simbar-btns{
   flex:0 0 auto;
   height:100%;
   border-left:0;
 }
+/* .canvas-sim-dock .sim-btn：最小宽度=70px；高度=100%。 */
 .canvas-sim-dock .sim-btn{
   min-width:70px;
   height:100%;
 }
+/* .canvas-tabs：高度=38px。 */
 .canvas-tabs{
   height:38px;
 }
+/* .canvas-tab：高度=34px。 */
 .canvas-tab{
   height:34px;
 }
+/* .canvas-tools：高度=38px。 */
 .canvas-tools{
   height:38px;
 }
+/* .canvas-viewport：顶部偏移=140px。 */
 .canvas-viewport{
   top:140px;
 }
+/* .canvas-breadcrumbs：顶部偏移=150px。 */
 .canvas-breadcrumbs{
   top:150px;
 }
+/* .empty-state：padding-top=140px。 */
 .empty-state{
   padding-top:140px;
 }
 
 @media (max-width:1320px){
+    /* header：网格列分配=var(--workbench-left-w,192px) minmax(300px,1fr) auto。 */
   header{
+    /* 主题令牌：网格列分配使用 --workbench-left-w，修改对应令牌会影响此处取值。 */
     grid-template-columns:var(--workbench-left-w,192px) minmax(300px,1fr) auto;
   }
+    /* header .step-item：最小宽度=86px。 */
   header .step-item{
     min-width:86px;
   }
+    /* header .step-arrow：宽度=22px。 */
   header .step-arrow{
     width:22px;
   }
+    /* .canvas-sim-dock .simbar-title：最小宽度=112px。 */
   .canvas-sim-dock .simbar-title{
     flex-basis:112px;
     min-width:112px;
   }
+    /* .canvas-sim-dock .simbar-rt：flex-basis=116px。 */
   .canvas-sim-dock .simbar-rt{
     flex-basis:116px;
   }
+    /* .canvas-sim-dock .sim-btn：最小宽度=58px。 */
   .canvas-sim-dock .sim-btn{
     min-width:58px;
   }
 }
 
 @media (max-width:1080px){
+    /* .gz-app：网格行分配=104px minmax(0,1fr)。 */
   .gz-app{
     grid-template-rows:104px minmax(0,1fr);
   }
+    /* header：高度=104px；网格列分配=var(--workbench-left-w,192px) minmax(0,1fr)；网格行分配=52px 52px。 */
   header{
     height:104px;
+    /* 主题令牌：网格列分配使用 --workbench-left-w，修改对应令牌会影响此处取值。 */
     grid-template-columns:var(--workbench-left-w,192px) minmax(0,1fr);
     grid-template-rows:52px 52px;
   }
+    /* .logo：网格列范围=1；网格行范围=1。 */
   .logo{
     grid-column:1;
     grid-row:1;
   }
+    /* header .stepbar：网格列范围=2；网格行范围=1。 */
   header .stepbar{
     grid-column:2;
     grid-row:1;
     border-left:1px solid #d7e2ee;
     border-bottom:1px solid #d7e2ee;
   }
+    /* header .toolbar：网格列范围=2；网格行范围=2；高度=100%。 */
   header .toolbar{
     grid-column:2;
     grid-row:2;
     height:100%;
   }
+    /* .canvas-sim-dock .simbar：高度=auto；最小高度=92px；换行规则=wrap。 */
   .canvas-sim-dock .simbar{
     height:auto;
     min-height:92px;
     flex-wrap:wrap;
   }
+    /* .canvas-sim-dock .simbar-title：布局方式=flex；弹性空间分配=0 0 112px。 */
+  /* 使用弹性布局；子项沿 row（默认横向） 排列，剩余空间由 flex 属性分配。 */
   .canvas-sim-dock .simbar-title{
     display:flex;
     flex:0 0 112px;
   }
+    /* .canvas-sim-dock .simbar-params：弹性空间分配=1 1 calc(100% - 112px)；高度=46px。 */
   .canvas-sim-dock .simbar-params{
     flex:1 1 calc(100% - 112px);
     height:46px;
   }
+    /* .canvas-sim-dock .simbar-rt：弹性空间分配=0 0 132px；高度=46px。 */
   .canvas-sim-dock .simbar-rt{
     flex:0 0 132px;
     height:46px;
   }
+    /* .canvas-sim-dock .simbar-btns：弹性空间分配=1 1 auto；高度=46px。 */
   .canvas-sim-dock .simbar-btns{
     flex:1 1 auto;
     height:46px;
   }
+    /* .canvas-viewport：顶部偏移=178px。 */
   .canvas-viewport{
     top:178px;
   }
+    /* .canvas-breadcrumbs：顶部偏移=188px。 */
   .canvas-breadcrumbs{
     top:188px;
   }
+    /* .empty-state：padding-top=178px。 */
   .empty-state{
     padding-top:178px;
   }
 }
 
 /* Header containment pass: keep project, workflow, and global actions from overlapping. */
+/* 允许内容宽度小于其固有最小宽度，避免长文本或画布撑开父级布局。 */
 header,
 header > *{
   min-width:0;
 }
+/* header：网格列分配=minmax(168px,var(--workbench-left-w,192px)) minmax(360px,0.9fr) minmax；溢出处理=hidden。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
 header{
+  /* 主题令牌：网格列分配使用 --workbench-left-w，修改对应令牌会影响此处取值。 */
   grid-template-columns:minmax(168px,var(--workbench-left-w,192px)) minmax(360px,0.9fr) minmax(520px,1.2fr);
   overflow:hidden;
 }
+/* header .stepbar：定位方式=relative；叠放顺序=1。 */
+/* 叠放层级设为 1；比较范围受所在层叠上下文限制。 */
 header .stepbar{
   position:relative;
   z-index:1;
   padding-inline:12px;
 }
+/* header .toolbar：定位方式=relative；叠放顺序=2；最大宽度=100%；主轴对齐=flex-start。 */
+/* 横向内容超出边界时才显示滚动条，保持该区域尺寸约束。 */
+/* 叠放层级设为 2；比较范围受所在层叠上下文限制。 */
 header .toolbar{
   position:relative;
   z-index:2;
@@ -985,6 +1198,9 @@ header .toolbar{
   overflow-x:auto;
   overscroll-behavior-inline:contain;
 }
+/* header .toolbar .tbtn：弹性空间分配=0 0 auto；最小宽度=88px；最大宽度=158px；溢出处理=hidden。 */
+/* 溢出内容在边界处裁剪，防止覆盖相邻界面区域。 */
+/* 文本满足溢出裁剪条件时显示省略号；截断效果依赖宽度、换行和 overflow 的共同约束。 */
 header .toolbar .tbtn{
   flex:0 0 auto;
   min-width:88px;
@@ -992,23 +1208,29 @@ header .toolbar .tbtn{
   overflow:hidden;
   text-overflow:ellipsis;
 }
+/* header .toolbar .tbtn-disabled：flex-shrink=1。 */
 header .toolbar .tbtn-disabled{
   flex-shrink:1;
 }
 
 @media (max-width:1680px){
+    /* .gz-app：网格行分配=104px minmax(0,1fr)。 */
   .gz-app{
     grid-template-rows:104px minmax(0,1fr);
   }
+    /* header：高度=104px；网格列分配=minmax(168px,var(--workbench-left-w,192px)) minmax(0,1fr)；网格行分配=52px 52px。 */
   header{
     height:104px;
+    /* 主题令牌：网格列分配使用 --workbench-left-w，修改对应令牌会影响此处取值。 */
     grid-template-columns:minmax(168px,var(--workbench-left-w,192px)) minmax(0,1fr);
     grid-template-rows:52px 52px;
   }
+    /* .logo：网格列范围=1；网格行范围=1。 */
   .logo{
     grid-column:1;
     grid-row:1;
   }
+    /* header .stepbar：网格列范围=2；网格行范围=1；高度=100%；主轴对齐=center。 */
   header .stepbar{
     grid-column:2;
     grid-row:1;
@@ -1017,6 +1239,7 @@ header .toolbar .tbtn-disabled{
     border-bottom:1px solid #d7e2ee;
     justify-content:center;
   }
+    /* header .toolbar：网格列范围=2；网格行范围=2；高度=100%；背景=rgba(255,255,255,0.72)。 */
   header .toolbar{
     grid-column:2;
     grid-row:2;
@@ -1024,33 +1247,41 @@ header .toolbar .tbtn-disabled{
     border-left:1px solid #d7e2ee;
     background:rgba(255,255,255,0.72);
   }
+    /* header .step-item：最小宽度=96px。 */
   header .step-item{
     min-width:96px;
   }
+    /* header .step-arrow：宽度=28px。 */
   header .step-arrow{
     width:28px;
   }
 }
 
 @media (max-width:1120px){
+    /* .gz-app：网格行分配=156px minmax(0,1fr)。 */
   .gz-app{
     grid-template-rows:156px minmax(0,1fr);
   }
+    /* header：高度=156px；网格列分配=minmax(168px,var(--workbench-left-w,192px)) minmax(0,1fr)；网格行分配=52px 52px 52px。 */
   header{
     height:156px;
+    /* 主题令牌：网格列分配使用 --workbench-left-w，修改对应令牌会影响此处取值。 */
     grid-template-columns:minmax(168px,var(--workbench-left-w,192px)) minmax(0,1fr);
     grid-template-rows:52px 52px 52px;
   }
+    /* .logo：网格列范围=1 / 3；网格行范围=1。 */
   .logo{
     grid-column:1 / 3;
     grid-row:1;
   }
+    /* header .stepbar：网格列范围=1 / 3；网格行范围=2。 */
   header .stepbar{
     grid-column:1 / 3;
     grid-row:2;
     border-left:0;
     border-top:1px solid #d7e2ee;
   }
+    /* header .toolbar：网格列范围=1 / 3；网格行范围=3。 */
   header .toolbar{
     grid-column:1 / 3;
     grid-row:3;

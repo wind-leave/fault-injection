@@ -108,8 +108,14 @@ describe('component registry', () => {
         unit: 'V'
       })
     ]);
-    expect(component.ports.outputs).toHaveLength(5);
-    expect(component.ports.outputs.every((port) => port.type === 'float')).toBe(true);
+    expect(component.ports.outputs).toEqual([expect.objectContaining({
+      id: 'output-0', varName: 'pulse_features', type: 'vector', dataType: 'vector', vectorLength: 7,
+      vectorElementNames: ['中心频率', '重复周期', '脉宽', '脉冲幅度', '脉冲个数', '预留 1', '预留 2']
+    })]);
+    expect(component.defaults.outputs).toHaveLength(1);
+    expect(component.pythonBinding.parsedInterface.outputs).toEqual([expect.objectContaining({
+      name: 'pulse_features', dataType: 'vector', vectorLength: 7
+    })]);
   });
 
   it('defines the four-port up/down converter as named two-element vector ports', () => {

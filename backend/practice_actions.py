@@ -1,6 +1,15 @@
+# Python 模块：backend/practice_actions.py。
+# 公开定义：PracticeActionRuntime。
+# 依赖模块：backend.schemas。
 from backend.schemas import SimulationBackendError, ensure_number
 
 
+# 文本（_text）。
+# 参数 value：值。
+# 参数 fallback：回退值；默认 ''。
+# 返回路径：fallback。
+# 返回路径：result or fallback。
+# 分支条件：value is None；满足时执行对应分支。
 def _text(value, fallback=""):
     if value is None:
         return fallback
@@ -8,10 +17,16 @@ def _text(value, fallback=""):
     return result or fallback
 
 
+# 规范化后的动作类型（_normalized_action_type）。
+# 参数 action：动作。
+# 返回路径：_text(action.get('actionType') or action.get('type')).replace('_', '').replace('-', '').lower()。
 def _normalized_action_type(action):
     return _text(action.get("actionType") or action.get("type")).replace("_", "").replace("-", "").lower()
 
 
+# 目标标识（_target_id）。
+# 参数 action：动作。
+# 返回路径：_text(action.get('targetId') or action.get('componentId') or action.get('nodeId') or action.get('edgeId') or action.get('lineId'))。
 def _target_id(action):
     return _text(
         action.get("targetId")
@@ -22,11 +37,26 @@ def _target_id(action):
     )
 
 
+# 实训动作运行态（PracticeActionRuntime）。
+# 类接口：__init__, _normalize_display_console_controls, skipped, apply, _require_target, _require_node, _require_edge, _disable_target_faults, _adjust_display_console_parameters, _replace_component, _replace_wire, _disconnect_line。
 class PracticeActionRuntime:
+    # 初始化（__init__）。
+    # 参数 simulation_session：仿真会话。
+    # 参数 display_console_controls：显示控制台controls；默认 None。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def __init__(self, simulation_session, display_console_controls=None):
+        # 实例状态 self.simulation_session：仿真会话。
+        # 初始化值：simulation_session。
         self.simulation_session = simulation_session
+        # 实例状态 self.display_console_controls：显示控制台controls。
+        # 初始化值：self._normalize_display_console_controls(display_console_controls)。
         self.display_console_controls = self._normalize_display_console_controls(display_console_controls)
 
+    # 规范化显示控制台controls（_normalize_display_console_controls）。
+    # 参数 controls：controls。
+    # 返回路径：normalized。
+    # 分支条件：not isinstance(control, dict)；满足时执行对应分支。
+    # 分支条件：console_id and component_id and parameter_keys；满足时执行对应分支。
     def _normalize_display_console_controls(self, controls):
         normalized = {}
         for control in controls if isinstance(controls, list) else []:
@@ -48,6 +78,10 @@ class PracticeActionRuntime:
                 }
         return normalized
 
+    # skipped（skipped）。
+    # 参数 action：动作。
+    # 参数 warning：warning；默认 'action skipped by business rules'。
+    # 返回字段：status（状态）、actionType（动作类型）、changes（changes）、warnings（warnings）。
     def skipped(self, action, warning="action skipped by business rules"):
         return {
             "status": "skipped",
@@ -56,6 +90,13 @@ class PracticeActionRuntime:
             "warnings": [warning],
         }
 
+    # 应用（apply）。
+    # 参数 action：动作。
+    # 返回字段：status（状态）、actionType（动作类型）、changes（changes）、warnings（warnings）。
+    # 返回字段：status（状态）、actionType（动作类型）、changes（changes）、warnings（warnings）。
+    # 分支条件：not isinstance(action, dict)；满足时执行对应分支。
+    # 分支条件：action_type == 'adjustdisplayconsoleparameter'；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def apply(self, action):
         if not isinstance(action, dict):
             raise SimulationBackendError("INVALID_SCHEMA", "action", "action must be an object")
@@ -90,24 +131,46 @@ class PracticeActionRuntime:
             "warnings": [],
         }
 
+    # require目标（_require_target）。
+    # 参数 action：动作。
+    # 参数 field：字段。
+    # 返回路径：target_id。
+    # 分支条件：not target_id；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def _require_target(self, action, field):
         target_id = _target_id(action)
         if not target_id:
             raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} is required")
         return target_id
 
+    # require节点（_require_node）。
+    # 参数 node_id：节点标识。
+    # 参数 field：字段；默认 'targetId'。
+    # 返回路径：node。
+    # 分支条件：node is None；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def _require_node(self, node_id, field="targetId"):
         node = self.simulation_session.graph.nodes.get(node_id)
         if node is None:
             raise SimulationBackendError("TARGET_NOT_FOUND", field, f"node not found: {node_id}")
         return node
 
+    # require连线（_require_edge）。
+    # 参数 edge_id：连线标识。
+    # 参数 field：字段；默认 'targetId'。
+    # 返回路径：edge。
+    # 分支条件：edge is None；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def _require_edge(self, edge_id, field="targetId"):
         edge = next((item for item in self.simulation_session.graph.edges if item.id == edge_id), None)
         if edge is None:
             raise SimulationBackendError("TARGET_NOT_FOUND", field, f"edge not found: {edge_id}")
         return edge
 
+    # disable目标故障集合（_disable_target_faults）。
+    # 参数 target_id：目标标识。
+    # 返回路径：changes。
+    # 分支条件：_text(fault.get('targetId')) != target_id or not bool(fault.get('enabled', True))；满足时执行对应分支。
     def _disable_target_faults(self, target_id):
         changes = []
         for fault in self.simulation_session.fault_runtime.fault_instances:
@@ -123,6 +186,12 @@ class PracticeActionRuntime:
             })
         return changes
 
+    # adjust显示控制台参数（_adjust_display_console_parameters）。
+    # 参数 action：动作。
+    # 返回路径：changes。
+    # 分支条件：controls is None；满足时执行对应分支。
+    # 分支条件：component_id；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def _adjust_display_console_parameters(self, action):
         console_id = self._require_target(action, "target.id")
         controls = self.display_console_controls.get(console_id)
@@ -187,6 +256,9 @@ class PracticeActionRuntime:
             })
         return changes
 
+    # 替换组件（_replace_component）。
+    # 参数 action：动作。
+    # 返回路径：changes。
     def _replace_component(self, action):
         node_id = self._require_target(action, "targetId")
         self._require_node(node_id, "target.id")
@@ -198,6 +270,11 @@ class PracticeActionRuntime:
         })
         return changes
 
+    # 替换wire（_replace_wire）。
+    # 参数 action：动作。
+    # 返回路径：changes。
+    # 分支条件：edge_id and edge_id not in edge_ids；满足时执行对应分支。
+    # 分支条件：not edge_ids；满足时执行对应分支。
     def _replace_wire(self, action):
         edge_ids = []
         for candidate in action.get("targetIds") if isinstance(action.get("targetIds"), list) else []:
@@ -224,18 +301,29 @@ class PracticeActionRuntime:
         })
         return changes
 
+    # 断开连线（_disconnect_line）。
+    # 参数 action：动作。
+    # 返回路径：[{'type': 'line_disconnected', 'edgeId': edge_id}]。
     def _disconnect_line(self, action):
         edge_id = self._require_target(action, "targetId")
         self._require_edge(edge_id)
         self.simulation_session.fault_runtime.disconnect_edge(edge_id)
         return [{"type": "line_disconnected", "edgeId": edge_id}]
 
+    # 重新连接连线（_reconnect_line）。
+    # 参数 action：动作。
+    # 返回路径：[{'type': 'line_reconnected', 'edgeId': edge_id}]。
     def _reconnect_line(self, action):
         edge_id = self._require_target(action, "targetId")
         self._require_edge(edge_id)
         self.simulation_session.fault_runtime.reconnect_edge(edge_id)
         return [{"type": "line_reconnected", "edgeId": edge_id}]
 
+    # 重置设备（_reset_device）。
+    # 参数 action：动作。
+    # 返回路径：[{'type': 'device_state_reset', 'nodeId': node_id, 'clearedModes': removed_modes, 'clearedPreviousValueModes': removed_previous, 'clearedEdgeStateIds'。
+    # 分支条件：node_id in states；满足时执行对应分支。
+    # 分支条件：len(key) == 2 and key[1] == node_id；满足时执行对应分支。
     def _reset_device(self, action):
         node_id = self._require_target(action, "targetId")
         self._require_node(node_id)
@@ -264,6 +352,12 @@ class PracticeActionRuntime:
             "clearedEdgeStateIds": related_edges,
         }]
 
+    # adjust参数（_adjust_parameters）。
+    # 参数 action：动作。
+    # 返回路径：changes。
+    # 分支条件：isinstance(action.get('parameters'), dict)；满足时执行对应分支。
+    # 分支条件：parameter；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def _adjust_parameters(self, action):
         node_id = self._require_target(action, "targetId")
         node = self._require_node(node_id)

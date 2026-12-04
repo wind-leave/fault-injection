@@ -589,7 +589,7 @@ class ModuleRegistryTests(unittest.TestCase):
                 state=frequency_state,
             )
             frequency_state = frequency_result["state"]
-        self.assertAlmostEqual(frequency_result["outputs"]["center_frequency_hz"], 20e9)
+        self.assertAlmostEqual(frequency_result["outputs"]["pulse_features"][0], 20e9)
 
         state = {}
         dt = 0.1
@@ -612,10 +612,13 @@ class ModuleRegistryTests(unittest.TestCase):
             state = result["state"]
 
         outputs = result["outputs"]
-        self.assertEqual(outputs["pulse_count"], 3)
-        self.assertAlmostEqual(outputs["pulse_period_seconds"], 1.0)
-        self.assertAlmostEqual(outputs["pulse_width_seconds"], 0.2)
-        self.assertEqual(outputs["pulse_amplitude_adc"], 255)
+        self.assertEqual(outputs["pulse_features"][4], 3)
+        self.assertAlmostEqual(outputs["pulse_features"][1], 1.0)
+        self.assertAlmostEqual(outputs["pulse_features"][2], 0.2)
+        self.assertEqual(outputs["pulse_features"][3], 255)
+        self.assertEqual(set(outputs), {"pulse_features"})
+        self.assertEqual(len(outputs["pulse_features"]), 7)
+        self.assertEqual(outputs["pulse_features"][5:], [0, 0])
 
     def test_complex_envelope_pulse_feature_extractor_selects_the_first_nonzero_vector_route(self):
         module = ModuleRegistry.from_builtin_manifest().require("rf_complex_envelope_pulse_feature_extractor")
@@ -634,7 +637,34 @@ class ModuleRegistryTests(unittest.TestCase):
                 dt=0.1,
                 state={},
             )
-            self.assertEqual(result["outputs"]["center_frequency_hz"], expected_frequency)
+            self.assertEqual(result["outputs"]["pulse_features"][0], expected_frequency)
+            self.assertEqual(len(result["outputs"]["pulse_features"]), 7)
+            self.assertEqual(result["outputs"]["pulse_features"][5:], [0, 0])
+
+    def test_complex_envelope_feature_vector_matches_builtin_and_discovered_definitions(self):
+        registries = [ModuleRegistry.from_manifest(ModuleRegistry.builtin_manifest_path()),
+                      ModuleRegistry.from_manifests([ModuleRegistry.builtin_manifest_path()], discover=True)]
+        zero = {"i": 0, "q": 0, "referenceFrequencyHz": 10e9}
+        for registry in registries:
+            module = registry.require("rf_complex_envelope_pulse_feature_extractor")
+            self.assertEqual(module.outputs, ("pulse_features",))
+            for active in (False, True):
+                samples = [dict(zero) for _ in range(4)]
+                if active:
+                    samples[1].update(i=0.5, referenceFrequencyHz=20e9)
+                result = module.call({"input_envelope_vector": samples}, {}, time=0, dt=0.1, state={})
+                features = result["outputs"]["pulse_features"]
+                self.assertEqual(len(features), 7)
+                self.assertEqual(features[0], 20e9 if active else 10e9)
+                self.assertEqual(features[4], 1 if active else 0)
+                self.assertEqual(features[5:], [0, 0])
+                self.assertIn("samples", result["state"])
+        component = next(item for item in registries[1].discovered_components
+                         if item["moduleId"] == "rf_complex_envelope_pulse_feature_extractor")
+        self.assertEqual(len(component["outputs"]), 1)
+        self.assertEqual(component["outputs"][0]["vectorLength"], 7)
+        self.assertEqual(component["outputs"][0]["vectorElementNames"],
+                         ["中心频率", "重复周期", "脉宽", "脉冲幅度", "脉冲个数", "预留 1", "预留 2"])
 
     def test_rf_downconverter_selects_the_configured_scalar_input_and_outputs_iq_components(self):
         registry = ModuleRegistry.from_builtin_manifest()

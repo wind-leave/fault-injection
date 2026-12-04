@@ -1,3 +1,6 @@
+# Python 模块：backend/simulation_engine.py。
+# 公开定义：SimulationSession、run_simulation。
+# 依赖模块：copy、math、re、threading、time、backend.fault_runtime、backend.schemas、backend.simulation_functions。
 import copy
 import math
 import re
@@ -17,10 +20,19 @@ from backend.simulation_functions import deterministic_gaussian_noise, determini
 # The one-shot endpoint is primarily used for offline runs.  It may process a
 # long envelope timeline, while interactive session calls remain capped by the
 # separate per-response limit below.
+# 模块配置 MAX_FULL_RUN_SAMPLES：最大值FULL运行采样点集合。
+# 初始化值：20000000。
 MAX_FULL_RUN_SAMPLES = 20_000_000
+# 模块配置 DEFAULT_SIMULATION_SESSION_IDLE_TIMEOUT_SECONDS：默认仿真会话空闲TIMEOUTSECONDS。
+# 初始化值：900.0。
 DEFAULT_SIMULATION_SESSION_IDLE_TIMEOUT_SECONDS = 900.0
 
 
+# 校验full运行采样数量（_validate_full_run_sample_count）。
+# 参数 sample_count：采样数量。
+# 无显式返回数据；主要通过状态更新或下游调用完成处理。
+# 分支条件：sample_count > MAX_FULL_RUN_SAMPLES；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _validate_full_run_sample_count(sample_count):
     if sample_count > MAX_FULL_RUN_SAMPLES:
         raise SimulationBackendError(
@@ -30,20 +42,35 @@ def _validate_full_run_sample_count(sample_count):
         )
 
 
+# round时间（_round_time）。
+# 参数 value：值。
+# 返回路径：round(float(value) + 0.0, 18)。
 def _round_time(value):
     # Preserve a 0.01 ps (1e-14 s) simulation step in emitted timelines.
     return round(float(value) + 0.0, 18)
 
 
+# 文本（_text）。
+# 参数 value：值。
+# 返回路径：str(value or '').strip().lower()。
 def _text(value):
     return str(value or "").strip().lower()
 
 
+# 射频噪声（_rf_noise）。
+# 参数 node_id：节点标识。
+# 参数 step_index：阶跃索引。
+# 参数 time：时间。
+# 返回路径：deterministic_noise(seed, step_index, time)。
 def _rf_noise(node_id, step_index, time):
     seed = sum(ord(char) for char in str(node_id or "rf"))
     return deterministic_noise(seed, step_index, time)
 
 
+# Generate one independent wideband RF-noise sample per simulation time.
+# 参数 node_id：节点标识。
+# 参数 time：时间。
+# 返回路径：deterministic_gaussian_noise(seed, sample_index, 0.0)。
 def _rf_gaussian_noise(node_id, time):
     """Generate one independent wideband RF-noise sample per simulation time."""
     seed = sum(ord(char) for char in str(node_id or "rf"))
@@ -53,6 +80,13 @@ def _rf_gaussian_noise(node_id, time):
     return deterministic_gaussian_noise(seed, sample_index, 0.0)
 
 
+# Apply configurable broadband Gaussian noise after RF modulation.
+# 参数 node：节点。
+# 参数 value：值。
+# 参数 time：时间。
+# 返回路径：value。
+# 返回路径：value + noise_rms * _rf_gaussian_noise(node.id, time)。
+# 分支条件：not enabled；满足时执行对应分支。
 def _add_configured_rf_noise(node, value, time):
     """Apply configurable broadband Gaussian noise after RF modulation.
 
@@ -76,6 +110,13 @@ def _add_configured_rf_noise(node, value, time):
     return value + noise_rms * _rf_gaussian_noise(node.id, time)
 
 
+# 添加configured射频复数噪声（_add_configured_rf_complex_noise）。
+# 参数 node：节点。
+# 参数 envelope：包络。
+# 参数 time：时间。
+# 返回路径：envelope。
+# 返回字段：i（i）、q（q）。
+# 分支条件：not enabled；满足时执行对应分支。
 def _add_configured_rf_complex_noise(node, envelope, time):
     params = node.parameters
     enabled = str(params.get("additiveNoiseEnabled", "")).strip().lower() in {"1", "true", "yes", "on"}
@@ -93,6 +134,17 @@ def _add_configured_rf_complex_noise(node, envelope, time):
     }
 
 
+# trapezoid脉冲gate（_trapezoid_pulse_gate）。
+# 参数 time：时间。
+# 参数 period：period。
+# 参数 width：宽度。
+# 参数 rise_time：rise时间。
+# 参数 fall_time：fall时间。
+# 返回路径：0.0。
+# 返回路径：phase / rise。
+# 返回路径：max(0.0, (width - phase) / fall)。
+# 分支条件：period <= 0.0 or width <= 0.0；满足时执行对应分支。
+# 分支条件：phase >= width；满足时执行对应分支。
 def _trapezoid_pulse_gate(time, period, width, rise_time, fall_time):
     if period <= 0.0 or width <= 0.0:
         return 0.0
@@ -112,6 +164,12 @@ def _trapezoid_pulse_gate(time, period, width, rise_time, fall_time):
     return 1.0
 
 
+# Generate I/Q directly; the RF carrier is represented by its reference frequency.
+# 参数 node：节点。
+# 参数 time：时间。
+# 返回路径：_add_configured_rf_complex_noise(node, envelope, time)。
+# 分支条件：modulation == 'am'；满足时执行对应分支。
+# 分支条件：modulation == 'fm'；满足时执行对应分支。
 def _rf_complex_envelope_source_value(node, time):
     """Generate I/Q directly; the RF carrier is represented by its reference frequency."""
     params = node.parameters
@@ -170,6 +228,14 @@ def _rf_complex_envelope_source_value(node, time):
     return _add_configured_rf_complex_noise(node, envelope, time)
 
 
+# 射频源值（_rf_source_value）。
+# 参数 node：节点。
+# 参数 time：时间。
+# 返回路径：_add_configured_rf_noise(node, power * (1.0 + depth * math.sin(modulation_phase)) * carrier, time)。
+# 返回路径：_add_configured_rf_noise(node, power * math.sin(carrier_phase + index * math.sin(modulation_phase)), time)。
+# 返回路径：_add_configured_rf_noise(node, power * math.sin(carrier_phase + deviation * math.sin(modulation_phase)), time)。
+# 分支条件：modulation == 'am'；满足时执行对应分支。
+# 分支条件：modulation == 'fm'；满足时执行对应分支。
 def _rf_source_value(node, time):
     params = node.parameters
     power = _first_numeric(params, ("amplitude", "power", "value"), 0.0)
@@ -216,6 +282,14 @@ def _rf_source_value(node, time):
     return _add_configured_rf_noise(node, power * carrier, time)
 
 
+# 源值（_source_value）。
+# 参数 node：节点。
+# 参数 time：时间。
+# 返回路径：[dict(envelope) for _ in range(vector_length)]。
+# 返回路径：ensure_rf_complex_envelope_batch(params['value'], 'parameters.value')。
+# 返回路径：_rf_complex_envelope_source_value(node, time)。
+# 分支条件：output_ports and output_ports[0]['dataType'] == 'rf_complex_envelope'；满足时执行对应分支。
+# 分支条件：vector_length > 0；满足时执行对应分支。
 def _source_value(node, time):
     params = node.parameters
     output_ports = getattr(node, "output_ports", ())
@@ -276,6 +350,17 @@ def _source_value(node, time):
     )
 
 
+# Describe a directly connected RF source without sampling its carrier.
+# 参数 graph：图。
+# 参数 node：节点。
+# 参数 input_index：输入索引。
+# 参数 mode：模式。
+# 参数 fault_runtime：故障运行态。
+# 参数 time：时间。
+# 返回路径：None。
+# 返回字段：frequency_hz（频率Hz）、amplitude（幅度）、phase_rad（相位rad）。
+# 分支条件：edge is None；满足时执行对应分支。
+# 分支条件：source.type != 'signal_source' or _text(source.parameters.get('signalDomain')) != 'rf'；满足时执行对应分支。
 def _rf_input_descriptor(graph, node, input_index, mode, fault_runtime, time):
     """Describe a directly connected RF source without sampling its carrier."""
     edge = next(
@@ -328,6 +413,14 @@ def _rf_input_descriptor(graph, node, input_index, mode, fault_runtime, time):
     }
 
 
+# 默认输入值（_default_input_value）。
+# 参数 node：节点。
+# 参数 index：索引。
+# 返回路径：[0.0] * int(port['vectorLength'])。
+# 返回路径：_default_rf_complex_envelope(port)。
+# 返回路径：0.0。
+# 分支条件：index < len(node.input_ports)；满足时执行对应分支。
+# 分支条件：port['dataType'] == 'vector'；满足时执行对应分支。
 def _default_input_value(node, index):
     if index < len(node.input_ports):
         port = node.input_ports[index]
@@ -338,6 +431,9 @@ def _default_input_value(node, index):
     return 0.0
 
 
+# 默认输出集合（_default_outputs）。
+# 参数 node：节点。
+# 返回路径：{output_name: _default_output_value(node, index) for index, output_name in enumerate(node.output_names)}。
 def _default_outputs(node):
     return {
         output_name: _default_output_value(node, index)
@@ -345,6 +441,14 @@ def _default_outputs(node):
     }
 
 
+# 默认输出值（_default_output_value）。
+# 参数 node：节点。
+# 参数 index：索引。
+# 返回路径：[0.0] * int(port['vectorLength'])。
+# 返回路径：_default_rf_complex_envelope(port)。
+# 返回路径：0.0。
+# 分支条件：index < len(node.output_ports)；满足时执行对应分支。
+# 分支条件：port['dataType'] == 'vector'；满足时执行对应分支。
 def _default_output_value(node, index):
     if index < len(node.output_ports):
         port = node.output_ports[index]
@@ -355,6 +459,12 @@ def _default_output_value(node, index):
     return 0.0
 
 
+# 默认射频复数包络（_default_rf_complex_envelope）。
+# 参数 port：端口。
+# 返回路径：[dict(value) for _ in range(vector_length)]。
+# 返回路径：value。
+# 分支条件：isinstance(impedance, (int, float)) and (not isinstance(impedance, bool)) and (impedance > 0.0)；满足时执行对应分支。
+# 分支条件：str(port.get('unit', '')).strip()；满足时执行对应分支。
 def _default_rf_complex_envelope(port):
     value = {
         "i": 0.0,
@@ -372,6 +482,17 @@ def _default_rf_complex_envelope(port):
     return value
 
 
+# 确保端口值（_ensure_port_value）。
+# 参数 node：节点。
+# 参数 direction：方向。
+# 参数 index：索引。
+# 参数 value：值。
+# 返回路径：value。
+# 返回路径：[ensure_number(item, f'nodes.{node.id}.{direction}s[{index}][{item_index}]') for item_index, item in enumerate(value)]。
+# 返回路径：ensure_rf_complex_envelope_batch(value, f'nodes.{node.id}.{direction}s[{index}]')。
+# 分支条件：index >= len(ports)；满足时执行对应分支。
+# 分支条件：port['dataType'] == 'vector'；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _ensure_port_value(node, direction, index, value):
     ports = node.output_ports if direction == "output" else node.input_ports
     if index >= len(ports):
@@ -401,6 +522,14 @@ def _ensure_port_value(node, direction, index, value):
     return ensure_number(value, f"nodes.{node.id}.{direction}s[{index}]")
 
 
+# Check a module output's port shape after generic value normalization.
+# 参数 node：节点。
+# 参数 index：索引。
+# 参数 value：值。
+# 返回路径：value。
+# 返回路径：_ensure_port_value(node, 'output', index, value)。
+# 分支条件：index >= len(node.output_ports)；满足时执行对应分支。
+# 分支条件：data_type == 'vector'；满足时执行对应分支。
 def _ensure_normalized_output_port_value(node, index, value):
     """Check a module output's port shape after generic value normalization.
 
@@ -428,6 +557,14 @@ def _ensure_normalized_output_port_value(node, index, value):
     return _ensure_port_value(node, "output", index, value)
 
 
+# 缩放信号（_scale_signal）。
+# 参数 value：值。
+# 参数 scale：缩放。
+# 返回路径：[_scale_signal(item, scale) for item in value]。
+# 返回字段：i（i）、q（q）。
+# 返回路径：float(value) * float(scale)。
+# 分支条件：isinstance(value, list)；满足时执行对应分支。
+# 分支条件：isinstance(value, dict)；满足时执行对应分支。
 def _scale_signal(value, scale):
     if isinstance(value, list):
         return [_scale_signal(item, scale) for item in value]
@@ -441,6 +578,15 @@ def _scale_signal(value, scale):
     return float(value) * float(scale)
 
 
+# 添加信号（_add_signal）。
+# 参数 left：左侧。
+# 参数 right：右侧。
+# 返回路径：[_add_signal(left_item, right_item) for left_item, right_item in zip(left, right)]。
+# 返回字段：i（i）、q（q）。
+# 返回路径：float(left) + float(right)。
+# 分支条件：isinstance(left, list) or isinstance(right, list)；满足时执行对应分支。
+# 分支条件：not isinstance(left, list) or not isinstance(right, list) or len(left) != len(right)；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _add_signal(left, right):
     if isinstance(left, list) or isinstance(right, list):
         if not isinstance(left, list) or not isinstance(right, list) or len(left) != len(right):
@@ -465,6 +611,10 @@ def _add_signal(left, right):
     return float(left) + float(right)
 
 
+# normalsigns（_normal_signs）。
+# 参数 value：值。
+# 返回路径：tuple(('-' if str(item).strip() == '-' else '+' for item in source))。
+# 分支条件：isinstance(value, list)；满足时执行对应分支。
 def _normal_signs(value):
     if isinstance(value, list):
         source = value
@@ -473,6 +623,10 @@ def _normal_signs(value):
     return tuple("-" if str(item).strip() == "-" else "+" for item in source)
 
 
+# sum块值（_sum_block_value）。
+# 参数 inputs：输入集合。
+# 参数 parameters：参数。
+# 返回路径：0.0 if total is None else total。
 def _sum_block_value(inputs, parameters):
     signs = _normal_signs(parameters.get("signs"))
     input_count = int(_first_numeric(parameters, ("inputCount",), max(len(inputs), len(signs))))
@@ -486,6 +640,13 @@ def _sum_block_value(inputs, parameters):
     return 0.0 if total is None else total
 
 
+# Copy a validated port value without traversing immutable metadata.
+# 参数 value：值。
+# 返回路径：value.copy()。
+# 返回路径：[envelope.copy() for envelope in value]。
+# 返回路径：value。
+# 分支条件：isinstance(value, dict)；满足时执行对应分支。
+# 分支条件：isinstance(value, list)；满足时执行对应分支。
 def _copy_normalized_signal(value):
     """Copy a validated port value without traversing immutable metadata.
 
@@ -502,7 +663,30 @@ def _copy_normalized_signal(value):
     return value
 
 
+# 连线值（_edge_value）。
+# 参数 graph：图。
+# 参数 edge：连线。
+# 参数 mode：模式。
+# 参数 time：时间。
+# 参数 cache：缓存。
+# 参数 fault_runtime：故障运行态。
+# 参数 module_states：模块状态集合。
+# 参数 dt：dt。
+# 参数 visiting：visiting。
+# 参数 previous_values：前一值集合。
+# 参数 next_values：下一值集合。
+# 参数 component_outputs：组件输出集合。
+# 返回路径：_copy_normalized_signal(value)。
+# 返回路径：copy.deepcopy(value)。
+# 返回路径：fault_runtime.apply_edge_value(edge.id, value, time)。
+# 分支条件：mode != 'actual' or (not fault_runtime.fault_instances and edge.id not in fault_runtime.disconnected_edge_ids)；满足时执行对应分支。
+# 分支条件：edge.source_output_validated；满足时执行对应分支。
 def _edge_value(graph, edge, mode, time, cache, fault_runtime, module_states, dt, visiting, previous_values, next_values, component_outputs):
+    edge_values = component_outputs.get("edgeValues", {})
+    record_edge = mode == "actual" and edge.id in component_outputs.get("faultEdgeIds", ())
+    if record_edge and edge.id in edge_values:
+        # Multiple consumers must not advance a delay/hold fault twice in one step.
+        return copy.deepcopy(edge_values[edge.id]["target"])
     source_outputs = _evaluate_node(
         graph,
         edge.source_node_id,
@@ -525,9 +709,19 @@ def _edge_value(graph, edge, mode, time, cache, fault_runtime, module_states, dt
             return _copy_normalized_signal(value)
         return copy.deepcopy(value)
     # The fault runtime owns copies used by delayed, held, or disconnected edges.
-    return fault_runtime.apply_edge_value(edge.id, value, time)
+    result = fault_runtime.apply_edge_value(edge.id, value, time)
+    if record_edge:
+        edge_values[edge.id] = {"source": copy.deepcopy(value), "target": copy.deepcopy(result)}
+    return result
 
 
+# 功率类型（_power_type）。
+# 参数 port：端口。
+# 返回路径：declared。
+# 返回路径：'AC'。
+# 返回路径：'DC'。
+# 分支条件：declared in {'AC', 'DC'}；满足时执行对应分支。
+# 分支条件：'AC' in unit；满足时执行对应分支。
 def _power_type(port):
     declared = str(port.get("supplyType", "")).upper()
     if declared in {"AC", "DC"}:
@@ -540,6 +734,14 @@ def _power_type(port):
     return ""
 
 
+# Resolve an electrical source's supply type even if port units are absent.
+# 参数 node：节点。
+# 参数 port：端口。
+# 返回路径：declared。
+# 返回路径：'DC'。
+# 返回路径：'AC'。
+# 分支条件：declared；满足时执行对应分支。
+# 分支条件：module_id in {'electrical_dc_power_source', 'electrical_ac_dc_matching', 'electrical_dc_boost'}；满足时执行对应分支。
 def _source_supply_type(node, port):
     """Resolve an electrical source's supply type even if port units are absent."""
     declared = _power_type(port)
@@ -553,6 +755,13 @@ def _source_supply_type(node, port):
     return ""
 
 
+# 功率电压（_power_voltage）。
+# 参数 value：值。
+# 返回路径：None。
+# 返回路径：float(value)。
+# 返回路径：float(match.group(0))。
+# 分支条件：isinstance(value, bool)；满足时执行对应分支。
+# 分支条件：isinstance(value, (int, float))；满足时执行对应分支。
 def _power_voltage(value):
     if isinstance(value, bool):
         return None
@@ -568,6 +777,15 @@ def _power_voltage(value):
         return None
 
 
+# Resolve a source's rated output voltage, including electrical converters.
+# 参数 graph：图。
+# 参数 node：节点。
+# 参数 visited：visited；默认 None。
+# 返回路径：None。
+# 返回路径：value。
+# 返回路径：source_voltage * max(0.0, float(node.parameters.get('conversion_gain', 1.0)))。
+# 分支条件：node.id in visited；满足时执行对应分支。
+# 分支条件：value is not None；满足时执行对应分支。
 def _source_power_voltage(graph, node, visited=None):
     """Resolve a source's rated output voltage, including electrical converters."""
     visited = set(visited or ())
@@ -602,6 +820,13 @@ def _source_power_voltage(graph, node, visited=None):
     )
 
 
+# Return the rated voltage of the first connected signal input source.
+# 参数 graph：图。
+# 参数 node：节点。
+# 返回路径：voltage。
+# 返回路径：None。
+# 分支条件：edge.target_node_id != node.id or edge.target_port_index >= len(node.input_ports)；满足时执行对应分支。
+# 分支条件：voltage is not None；满足时执行对应分支。
 def _input_rated_voltage(graph, node):
     """Return the rated voltage of the first connected signal input source."""
     for edge in graph.edges:
@@ -613,6 +838,13 @@ def _input_rated_voltage(graph, node):
     return None
 
 
+# A supply must be connected with the configured type and rated voltage.
+# 参数 graph：图。
+# 参数 node：节点。
+# 返回路径：True。
+# 返回路径：False。
+# 分支条件：not node.requires_power；满足时执行对应分支。
+# 分支条件：edge.target_node_id != node.id or edge.target_port_index != supply_start + power_index；满足时执行对应分支。
 def _is_powered(graph, node):
     """A supply must be connected with the configured type and rated voltage."""
     if not node.requires_power:
@@ -641,6 +873,24 @@ def _is_powered(graph, node):
     return True
 
 
+# 求值节点（_evaluate_node）。
+# 参数 graph：图。
+# 参数 node_id：节点标识。
+# 参数 mode：模式。
+# 参数 time：时间。
+# 参数 cache：缓存。
+# 参数 fault_runtime：故障运行态。
+# 参数 module_states：模块状态集合。
+# 参数 dt：dt。
+# 参数 visiting：visiting。
+# 参数 previous_values：前一值集合。
+# 参数 next_values：下一值集合。
+# 参数 component_outputs：组件输出集合。
+# 返回路径：cache[key]。
+# 返回路径：copy.deepcopy(previous_values[key])。
+# 返回路径：_default_outputs(graph.nodes[node_id])。
+# 分支条件：key in cache；满足时执行对应分支。
+# 分支条件：key in visiting；满足时执行对应分支。
 def _evaluate_node(graph, node_id, mode, time, cache, fault_runtime, module_states, dt, visiting, previous_values, next_values, component_outputs):
     key = (mode, node_id)
     if key in cache:
@@ -777,6 +1027,10 @@ def _evaluate_node(graph, node_id, mode, time, cache, fault_runtime, module_stat
     return cache[key]
 
 
+# 时间值集合（_time_values）。
+# 参数 duration：持续时间。
+# 参数 step_size：阶跃尺寸。
+# 返回路径：values。
 def _time_values(duration, step_size):
     values = []
     current = 0.0
@@ -787,10 +1041,31 @@ def _time_values(duration, step_size):
     return values
 
 
+# 阶跃数量（_step_count）。
+# 参数 duration：持续时间。
+# 参数 step_size：阶跃尺寸。
+# 返回路径：max(0, int(math.ceil(float(duration) / float(step_size) - 1e-12)))。
 def _step_count(duration, step_size):
     return max(0, int(math.ceil(float(duration) / float(step_size) - 1e-12)))
 
 
+# 求值测量（_evaluate_measurement）。
+# 参数 graph：图。
+# 参数 measurement：测量。
+# 参数 mode：模式。
+# 参数 time：时间。
+# 参数 cache：缓存。
+# 参数 fault_runtime：故障运行态。
+# 参数 module_states：模块状态集合。
+# 参数 dt：dt。
+# 参数 previous_values：前一值集合。
+# 参数 next_values：下一值集合。
+# 参数 component_outputs：组件输出集合。
+# 返回路径：copy.deepcopy(_evaluate_node(graph, measurement.scope_node_id, mode, time, cache, fault_runtime, module_states, dt, set(), previous_values, next_value。
+# 返回路径：0.0。
+# 返回路径：value[min(max(measurement.vector_index, 0), len(value) - 1)] if value else 0.0。
+# 分支条件：node.type != 'instrument_scope'；满足时执行对应分支。
+# 分支条件：edge is None；满足时执行对应分支。
 def _evaluate_measurement(graph, measurement, mode, time, cache, fault_runtime, module_states, dt, previous_values, next_values, component_outputs):
     node = graph.nodes[measurement.scope_node_id]
     if node.type != "instrument_scope":
@@ -819,6 +1094,9 @@ def _evaluate_measurement(graph, measurement, mode, time, cache, fault_runtime, 
     return value
 
 
+# 空通道集合（_empty_channels）。
+# 参数 graph：图。
+# 返回路径：channels。
 def _empty_channels(graph):
     channels = {}
     for measurement in graph.measurements:
@@ -827,18 +1105,34 @@ def _empty_channels(graph):
     return channels
 
 
+# reported组件输出集合（_reported_component_outputs）。
+# 参数 graph：图。
+# 参数 component_outputs：组件输出集合。
+# 返回路径：{mode: {node_id: copy.deepcopy(outputs) for node_id, outputs in values.items() if node_id in selected} for mode, values in component_outputs.items()}。
 def _reported_component_outputs(graph, component_outputs):
     selected = graph.recorded_node_ids
     return {
         mode: {
             node_id: copy.deepcopy(outputs)
-            for node_id, outputs in values.items()
+            for node_id, outputs in component_outputs[mode].items()
             if node_id in selected
         }
-        for mode, values in component_outputs.items()
+        for mode in ("actual", "reference")
     }
 
 
+# 求值全部组件输出集合（_evaluate_all_component_outputs）。
+# 参数 graph：图。
+# 参数 mode：模式。
+# 参数 time：时间。
+# 参数 cache：缓存。
+# 参数 fault_runtime：故障运行态。
+# 参数 module_states：模块状态集合。
+# 参数 dt：dt。
+# 参数 previous_values：前一值集合。
+# 参数 next_values：下一值集合。
+# 参数 component_outputs：组件输出集合。
+# 无显式返回数据；主要通过状态更新或下游调用完成处理。
 def _evaluate_all_component_outputs(graph, mode, time, cache, fault_runtime, module_states, dt, previous_values, next_values, component_outputs):
     for node_id in graph.nodes:
         _evaluate_node(
@@ -857,50 +1151,101 @@ def _evaluate_all_component_outputs(graph, mode, time, cache, fault_runtime, mod
         )
 
 
+# 仿真会话（SimulationSession）。
+# 类接口：__init__, done, current_time, touch, is_expired, restart, create_state_snapshot, restore_state_snapshot, _materialize_actual_path_from_reference, run_from_zero, run_actual_from_zero, step。
 class SimulationSession:
+    # 初始化（__init__）。
+    # 参数 graph：图。
+    # 参数 run_id：运行标识；默认 ''。
+    # 参数 idle_timeout_seconds：空闲timeoutseconds；默认 DEFAULT_SIMULATION_SESSION_IDLE_TIMEOUT_SECONDS。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def __init__(
         self,
         graph,
         run_id="",
         idle_timeout_seconds=DEFAULT_SIMULATION_SESSION_IDLE_TIMEOUT_SECONDS,
     ):
+        # 实例状态 self.lock：锁定。
+        # 初始化值：threading.RLock()。
         self.lock = threading.RLock()
+        # 实例状态 self.graph：图。
+        # 初始化值：graph。
         self.graph = graph
+        # 实例状态 self.run_id：运行标识。
+        # 初始化值：run_id。
         self.run_id = run_id
+        # 实例状态 self.created_at：createdat。
+        # 初始化值：time.time()。
         self.created_at = time.time()
+        # 实例状态 self.last_activity_at：末尾activityat。
+        # 初始化值：self.created_at。
         self.last_activity_at = self.created_at
+        # 实例状态 self.idle_timeout_seconds：空闲timeoutseconds。
+        # 初始化值：idle_timeout_seconds。
         self.idle_timeout_seconds = idle_timeout_seconds
         # Keep the timeline implicit. High-frequency simulations can have a
         # very large number of possible samples, while interactive sessions
         # request only a small batch at a time.
+        # 实例状态 self.total_steps：total步数。
+        # 初始化值：_step_count(graph.duration, graph.step_size)。
         self.total_steps = _step_count(graph.duration, graph.step_size)
+        # 实例状态 self.step_index：阶跃索引。
+        # 初始化值：0。
         self.step_index = 0
+        # 实例状态 self.fault_runtime：故障运行态。
+        # 初始化值：FaultRuntime(graph.fault_instances)。
         self.fault_runtime = FaultRuntime(graph.fault_instances)
+        # 实例状态 self.module_states：模块状态集合。
+        # 初始化值：{'actual': {}, 'reference': {}}。
         self.module_states = {"actual": {}, "reference": {}}
+        # 实例状态 self.previous_values：前一值集合。
+        # 初始化值：{}。
         self.previous_values = {}
+        # 实例状态 self._single_path_was_used：单个路径wasused。
+        # 初始化值：False。
         self._single_path_was_used = False
+        # 实例状态 self._paths_diverged：pathsdiverged。
+        # 初始化值：False。
         self._paths_diverged = False
+        # 实例状态 self._actual_only_run_requested：实际only运行requested。
+        # 初始化值：False。
         self._actual_only_run_requested = False
 
+    # done（done）。
+    # 返回路径：self.step_index >= self.total_steps。
     @property
     def done(self):
         return self.step_index >= self.total_steps
 
+    # 当前时间（current_time）。
+    # 返回路径：_round_time(self.graph.duration)。
+    # 返回路径：_round_time(self.step_index * self.graph.step_size)。
+    # 分支条件：self.done；满足时执行对应分支。
     @property
     def current_time(self):
         if self.done:
             return _round_time(self.graph.duration)
         return _round_time(self.step_index * self.graph.step_size)
 
+    # touch（touch）。
+    # 参数 now：now；默认 None。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def touch(self, now=None):
         self.last_activity_at = time.time() if now is None else float(now)
 
+    # 判断expired（is_expired）。
+    # 参数 now：now；默认 None。
+    # 返回路径：False。
+    # 返回路径：checked_at - self.last_activity_at >= self.idle_timeout_seconds。
+    # 分支条件：self.idle_timeout_seconds is None；满足时执行对应分支。
     def is_expired(self, now=None):
         if self.idle_timeout_seconds is None:
             return False
         checked_at = time.time() if now is None else float(now)
         return checked_at - self.last_activity_at >= self.idle_timeout_seconds
 
+    # restart（restart）。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def restart(self):
         current_faults = self.fault_runtime.fault_instances
         self.step_index = 0
@@ -910,6 +1255,8 @@ class SimulationSession:
         self._single_path_was_used = False
         self._paths_diverged = False
 
+    # Capture all mutable simulation state touched by a practice action.
+    # 返回字段：stepIndex（阶跃索引）、graphFaultInstances（图故障实例集合）、faultRuntime（故障运行态）、nodeParameters（节点参数）、moduleStates（模块状态集合）、previousValues（前一值集合）、singlePathWasUsed（单个路径WasUsed）、pathsDiverged（pathsDiverged）。
     def create_state_snapshot(self):
         """Capture all mutable simulation state touched by a practice action."""
         return {
@@ -926,6 +1273,9 @@ class SimulationSession:
             "pathsDiverged": self._paths_diverged,
         }
 
+    # Restore a snapshot while preserving graph container identities.
+    # 参数 snapshot：快照。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
     def restore_state_snapshot(self, snapshot):
         """Restore a snapshot while preserving graph container identities."""
         self.step_index = snapshot["stepIndex"]
@@ -949,6 +1299,9 @@ class SimulationSession:
         self._single_path_was_used = bool(snapshot.get("singlePathWasUsed", False))
         self._paths_diverged = bool(snapshot.get("pathsDiverged", False))
 
+    # Fork state from a previously shared reference path.
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：mode == 'reference'；满足时执行对应分支。
     def _materialize_actual_path_from_reference(self):
         """Fork state from a previously shared reference path.
 
@@ -962,12 +1315,16 @@ class SimulationSession:
             if mode == "reference":
                 self.previous_values[("actual", node_id)] = copy.deepcopy(value)
 
+    # 运行从zero（run_from_zero）。
+    # 返回路径：self.step(self.total_steps, paths=paths)。
     def run_from_zero(self):
         _validate_full_run_sample_count(self.total_steps)
         self.restart()
         paths = ("actual",) if self._actual_only_run_requested else ("actual", "reference")
         return self.step(self.total_steps, paths=paths)
 
+    # Restart and run only the fault-bearing actual simulation path.
+    # 返回路径：self.run_from_zero()。
     def run_actual_from_zero(self):
         """Restart and run only the fault-bearing actual simulation path."""
         self._actual_only_run_requested = True
@@ -978,6 +1335,12 @@ class SimulationSession:
         finally:
             self._actual_only_run_requested = False
 
+    # 阶跃（step）。
+    # 参数 steps：步数；默认 1。
+    # 参数 paths：paths；默认 ('actual', 'reference')。
+    # 返回字段：runId（运行标识）、status（状态）、curves（curves）、componentOutputs（组件输出集合）、events（events）、metrics（metrics）、warnings（warnings）。
+    # 分支条件：not single_path and self._single_path_was_used；满足时执行对应分支。
+    # 分支条件：not single_path and (not actual_only)；满足时执行对应分支。
     def step(self, steps=1, *, paths=("actual", "reference")):
         self.touch()
         requested_steps = max(0, int(steps))
@@ -988,13 +1351,20 @@ class SimulationSession:
         channels = _empty_channels(self.graph)
         component_output_steps = []
         events = []
+        edge_ids = {edge.id for edge in self.graph.edges}
+        fault_edge_ids = {
+            fault.get("targetId") for fault in self.fault_runtime.fault_instances
+            if fault.get("enabled", True) and fault.get("targetId") in edge_ids
+        }
+        fault_edges = tuple(edge for edge in self.graph.edges if edge.id in fault_edge_ids)
 
         for _ in range(sample_count):
             time = _round_time(self.step_index * self.graph.step_size)
             times.append(time)
             cache = {}
             next_values = {}
-            component_outputs = {"actual": {}, "reference": {}}
+            component_outputs = {"actual": {}, "reference": {},
+                                 "edgeValues": {}, "faultEdgeIds": fault_edge_ids}
             events.extend(self.fault_runtime.collect_events(time))
             single_path = (
                 not actual_only
@@ -1060,11 +1430,21 @@ class SimulationSession:
                     self.module_states, self.graph.step_size, self.previous_values,
                     next_values, component_outputs,
                 )
+            # Power edges and disconnected model branches may not be traversed as inputs.
+            # Sample any remaining faulty edge once so every configured wire can be exported.
+            for edge in fault_edges:
+                if edge.id not in component_outputs["edgeValues"]:
+                    _edge_value(
+                        self.graph, edge, "actual", time, cache, self.fault_runtime,
+                        self.module_states, self.graph.step_size, set(), self.previous_values,
+                        next_values, component_outputs,
+                    )
             reported_outputs = _reported_component_outputs(self.graph, component_outputs)
             component_output_steps.append({
                 "time": time,
                 "actual": reported_outputs["actual"],
                 "reference": reported_outputs["reference"],
+                **({"edgeValues": component_outputs["edgeValues"]} if component_outputs["edgeValues"] else {}),
             })
             self.previous_values.update(next_values)
             self.step_index += 1
@@ -1091,6 +1471,10 @@ class SimulationSession:
         }
 
 
+# 运行仿真（run_simulation）。
+# 参数 graph：图。
+# 参数 run_id：运行标识；默认 ''。
+# 返回路径：session.run_from_zero()。
 def run_simulation(graph, run_id=""):
     session = SimulationSession(graph, run_id=run_id)
     return session.run_from_zero()

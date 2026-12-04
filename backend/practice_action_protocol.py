@@ -1,6 +1,11 @@
+# Python 模块：backend/practice_action_protocol.py。
+# 公开定义：normalize_practice_action。
+# 依赖模块：backend.schemas。
 from backend.schemas import SimulationBackendError
 
 
+# 模块配置 SUPPORTED_ACTION_TARGETS：支持的动作目标集合。
+# 初始化值：{'adjustDisplayConsoleParameter': 'displayConsole', 'replaceComponent': 'component', 'replaceWire': 'wire', 'measurePoint': 'testPoint'}。
 SUPPORTED_ACTION_TARGETS = {
     "adjustDisplayConsoleParameter": "displayConsole",
     "replaceComponent": "component",
@@ -9,12 +14,23 @@ SUPPORTED_ACTION_TARGETS = {
 }
 
 
+# 文本（_text）。
+# 参数 value：值。
+# 返回路径：''。
+# 返回路径：str(value).strip()。
+# 分支条件：value is None；满足时执行对应分支。
 def _text(value):
     if value is None:
         return ""
     return str(value).strip()
 
 
+# require文本（_require_text）。
+# 参数 payload：载荷。
+# 参数 field：字段。
+# 返回路径：value。
+# 分支条件：not value；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _require_text(payload, field):
     value = _text(payload.get(field))
     if not value:
@@ -22,6 +38,13 @@ def _require_text(payload, field):
     return value
 
 
+# 校验步数（_validate_steps）。
+# 参数 value：值。
+# 返回路径：1。
+# 返回路径：value。
+# 分支条件：value is None；满足时执行对应分支。
+# 分支条件：isinstance(value, bool) or not isinstance(value, int)；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _validate_steps(value):
     if value is None:
         return 1
@@ -32,12 +55,22 @@ def _validate_steps(value):
     return value
 
 
+# 测量端点（_measurement_endpoint）。
+# 参数 action：动作。
+# 返回字段：componentId（组件标识）、portId（端口标识）。
 def _measurement_endpoint(action):
     component_id = _require_text(action, "componentId")
     port_id = _require_text(action, "portId")
     return {"componentId": component_id, "portId": port_id}
 
 
+# wireendpoints（_wire_endpoints）。
+# 参数 action：动作。
+# 返回路径：None。
+# 返回路径：fields。
+# 分支条件：not any(fields.values())；满足时执行对应分支。
+# 分支条件：missing；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _wire_endpoints(action):
     fields = {
         "sourceComponentId": _text(action.get("sourceComponentId") or action.get("sourceDeviceId")),
@@ -57,6 +90,12 @@ def _wire_endpoints(action):
     return fields
 
 
+# 规范化实训动作（normalize_practice_action）。
+# 参数 action：动作。
+# 返回路径：normalized。
+# 分支条件：not isinstance(action, dict)；满足时执行对应分支。
+# 分支条件：expected_target_type is None；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def normalize_practice_action(action):
     if not isinstance(action, dict):
         raise SimulationBackendError("INVALID_ACTION_SCHEMA", "action", "action must be an object")

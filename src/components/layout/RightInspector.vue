@@ -1,4 +1,7 @@
-<script setup>
+<script setup>// 模块定位：src/components/layout/RightInspector.vue。
+// 依赖入口：../../fragments/right-panel.html?raw。
+// 视图边界：包含组件模板；未声明 scoped 的样式参与全局层叠。
+
 import markup from '../../fragments/right-panel.html?raw';
 
 defineProps({
@@ -8,8 +11,19 @@ defineProps({
   }
 });
 
+/**
+ * 发出（emit）。
+ * 初始化来源：defineEmits；调用结果作为该变量的初始值。
+ */
 const emit = defineEmits(['toggle-collapse']);
 
+/**
+ * 打开测试点编制（openTestPointAuthoring）。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：!entry；满足时进入对应处理路径。
+ * 外部交互：window.dispatchEvent。
+ */
 function openTestPointAuthoring(event) {
   const entry = event.target?.closest?.('[data-open-edge-testpoint-page]');
   if (!entry) return;

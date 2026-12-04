@@ -1,13 +1,25 @@
+# Python 模块：backend/troubleshooting.py。
+# 公开定义：get_matrix_cell_for_point、compact_diagnostic_point_name、get_point_priority_bonus、is_directly_diagnosable_from_physical_points、rank_troubleshooting_cells、build_troubleshooting_path、build_troubleshooting_plan、TroubleshootingSession。
+# 依赖模块：copy、re、backend.schemas。
 import copy
 import re
 
 from backend.schemas import SimulationBackendError
 
 
+# arr（_arr）。
+# 参数 value：值。
+# 返回路径：value if isinstance(value, list) else []。
 def _arr(value):
     return value if isinstance(value, list) else []
 
 
+# 文本（_text）。
+# 参数 value：值。
+# 参数 fallback：回退值；默认 ''。
+# 返回路径：fallback。
+# 返回路径：result or fallback。
+# 分支条件：value is None；满足时执行对应分支。
 def _text(value, fallback=""):
     if value is None:
         return fallback
@@ -15,14 +27,26 @@ def _text(value, fallback=""):
     return result or fallback
 
 
+# 复制（_clone）。
+# 参数 value：值。
+# 返回路径：copy.deepcopy(value)。
 def _clone(value):
     return copy.deepcopy(value)
 
 
+# 故障标识（_fault_id）。
+# 参数 row：行。
+# 返回路径：_text(row.get('faultId') or row.get('faultTypeId') or row.get('caseId') or row.get('id'))。
 def _fault_id(row):
     return _text(row.get("faultId") or row.get("faultTypeId") or row.get("caseId") or row.get("id"))
 
 
+# 目标类别（_target_kind）。
+# 参数 row：行。
+# 返回路径：'edge'。
+# 返回路径：'node'。
+# 分支条件：value in {'edge', 'wire', 'line', 'connection'}；满足时执行对应分支。
+# 分支条件：_text(row.get('targetEdgeId'))；满足时执行对应分支。
 def _target_kind(row):
     value = _text(row.get("targetKind")).lower()
     if value in {"edge", "wire", "line", "connection"}:
@@ -32,10 +56,21 @@ def _target_kind(row):
     return "node"
 
 
+# repair目标集合（_repair_targets）。
+# 参数 row：行。
+# 返回路径：targets。
+# 分支条件：isinstance(target, dict)；满足时执行对应分支。
+# 分支条件：not targets；满足时执行对应分支。
 def _repair_targets(row):
     targets = []
     seen = set()
 
+    # 添加目标（add_target）。
+    # 参数 kind：类别。
+    # 参数 target_id：目标标识。
+    # 参数 label：标签。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：not normalized_id or (normalized_kind, normalized_id) in seen；满足时执行对应分支。
     def add_target(kind, target_id, label):
         normalized_kind = "edge" if _text(kind).lower() in {"edge", "wire", "line", "connection"} else "node"
         normalized_id = _text(target_id)
@@ -57,10 +92,21 @@ def _repair_targets(row):
     return targets
 
 
+# 点代码从操作（_point_code_from_operation）。
+# 参数 operation：操作。
+# 返回路径：_text(operation.get('pointCode') or operation.get('shortName') or operation.get('pointId'))。
 def _point_code_from_operation(operation):
     return _text(operation.get("pointCode") or operation.get("shortName") or operation.get("pointId"))
 
 
+# 规范化observed（_normalize_observed）。
+# 参数 value：值。
+# 返回路径：'abnormal'。
+# 返回路径：'normal'。
+# 返回路径：'unknown'。
+# 分支条件：normalized in {'abnormal', 'fault', 'faulty', '1', 'true', 'yes', 'y', '异常'}；满足时执行对应分支。
+# 分支条件：normalized in {'normal', 'healthy', '0', 'false', 'no', 'n', '正常'}；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _normalize_observed(value):
     normalized = _text(value).lower()
     if normalized in {"abnormal", "fault", "faulty", "1", "true", "yes", "y", "异常"}:
@@ -72,6 +118,13 @@ def _normalize_observed(value):
     raise SimulationBackendError("INVALID_SCHEMA", "observed", "observed must be normal, abnormal, or unknown")
 
 
+# observed转换为detectable（_observed_to_detectable）。
+# 参数 observed：observed。
+# 返回路径：True。
+# 返回路径：False。
+# 返回路径：None。
+# 分支条件：observed == 'abnormal'；满足时执行对应分支。
+# 分支条件：observed == 'normal'；满足时执行对应分支。
 def _observed_to_detectable(observed):
     if observed == "abnormal":
         return True
@@ -80,6 +133,12 @@ def _observed_to_detectable(observed):
     return None
 
 
+# 校验d矩阵（_validate_d_matrix）。
+# 参数 d_matrix：d矩阵。
+# 返回路径：d_matrix。
+# 分支条件：not isinstance(d_matrix, dict)；满足时执行对应分支。
+# 分支条件：not isinstance(d_matrix.get('points'), list)；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
 def _validate_d_matrix(d_matrix):
     if not isinstance(d_matrix, dict):
         raise SimulationBackendError("INVALID_SCHEMA", "dMatrix", "dMatrix must be an object")
@@ -90,6 +149,10 @@ def _validate_d_matrix(d_matrix):
     return d_matrix
 
 
+# 获取矩阵cell面向点（get_matrix_cell_for_point）。
+# 参数 row：行。
+# 参数 point_code：点代码。
+# 返回路径：next((cell for cell in _arr(row.get('cells')) if _text(cell.get('pointCode')) == point_code or _text(cell.get('pointId')) == point_code), None)。
 def get_matrix_cell_for_point(row, point_code):
     return next(
         (
@@ -101,11 +164,20 @@ def get_matrix_cell_for_point(row, point_code):
     )
 
 
+# compact诊断点名称（compact_diagnostic_point_name）。
+# 参数 name：名称。
+# 返回路径：point_name[:-2] if point_name.endswith('测点') else point_name。
 def compact_diagnostic_point_name(name):
     point_name = _text(name, "测点")
     return point_name[:-2] if point_name.endswith("测点") else point_name
 
 
+# 获取点prioritybonus（get_point_priority_bonus）。
+# 参数 point：点。
+# 参数 cell：cell。
+# 返回路径：bonus。
+# 分支条件：re.search('残差|诊断|residual|diagnostic', name, re.IGNORECASE)；满足时执行对应分支。
+# 分支条件：re.search('频谱|spectrum', name, re.IGNORECASE)；满足时执行对应分支。
 def get_point_priority_bonus(point, cell):
     name = f"{point.get('name', '') if point else ''} {cell.get('pointName', '') if cell else ''} {point.get('role', '') if point else ''}"
     bonus = 0
@@ -124,6 +196,9 @@ def get_point_priority_bonus(point, cell):
     return bonus
 
 
+# 判断virtual点（_is_virtual_point）。
+# 参数 point：点。
+# 返回路径：point_type in {'', 'virtual'}。
 def _is_virtual_point(point):
     point_type = _text((point or {}).get("pointType")).lower()
     # Existing task packages predating point types used active measurements as
@@ -132,6 +207,14 @@ def _is_virtual_point(point):
     return point_type in {"", "virtual"}
 
 
+# Whether the target fault has a unique abnormal physical-point signature.
+# 参数 d_matrix：d矩阵。
+# 参数 target_row：目标行。
+# 参数 candidate_rows：candidate行集合；默认 None。
+# 返回路径：False。
+# 返回路径：True。
+# 分支条件：not abnormal_physical_codes；满足时执行对应分支。
+# 分支条件：_fault_id(row) == target_fault_id；满足时执行对应分支。
 def is_directly_diagnosable_from_physical_points(d_matrix, target_row, candidate_rows=None):
     """Whether the target fault has a unique abnormal physical-point signature.
 
@@ -165,6 +248,14 @@ def is_directly_diagnosable_from_physical_points(d_matrix, target_row, candidate
     return True
 
 
+# ranktroubleshootingcells（rank_troubleshooting_cells）。
+# 参数 d_matrix：d矩阵。
+# 参数 target_row：目标行。
+# 参数 remaining_rows：remaining行集合。
+# 参数 used_point_codes：used点codes；默认 None。
+# 返回路径：sorted(ranked, key=lambda item: (-item['score'], _text(item['cell'].get('pointCode'))))。
+# 分支条件：not cell.get('detectable') or not point_code or point_code in used；满足时执行对应分支。
+# 分支条件：not _is_virtual_point(point)；满足时执行对应分支。
 def rank_troubleshooting_cells(d_matrix, target_row, remaining_rows, used_point_codes=None):
     used = set(used_point_codes or [])
     points_by_code = {_text(point.get("shortName")): point for point in _arr(d_matrix.get("points"))}
@@ -197,6 +288,16 @@ def rank_troubleshooting_cells(d_matrix, target_row, remaining_rows, used_point_
     return sorted(ranked, key=lambda item: (-item["score"], _text(item["cell"].get("pointCode"))))
 
 
+# 构建troubleshooting路径（build_troubleshooting_path）。
+# 参数 d_matrix：d矩阵。
+# 参数 target_fault_id：目标故障标识。
+# 参数 remaining_rows：remaining行集合；默认 None。
+# 参数 used_point_codes：used点codes；默认 None。
+# 参数 max_steps：最大值步数；默认 4。
+# 返回字段：ok（成功）、error（错误）、faultId（故障标识）、steps（步数）、summary（summary）。
+# 返回路径：path。
+# 分支条件：target_row is None；满足时执行对应分支。
+# 分支条件：not ranked；满足时执行对应分支。
 def build_troubleshooting_path(d_matrix, target_fault_id, remaining_rows=None, used_point_codes=None, max_steps=4):
     d_matrix = _validate_d_matrix(d_matrix)
     rows = _arr(d_matrix.get("rows"))
@@ -311,29 +412,64 @@ def build_troubleshooting_path(d_matrix, target_fault_id, remaining_rows=None, u
     return path
 
 
+# 构建troubleshootingplan（build_troubleshooting_plan）。
+# 参数 d_matrix：d矩阵。
+# 参数 target_fault_id：目标故障标识。
+# 参数 max_steps：最大值步数；默认 4。
+# 返回路径：build_troubleshooting_path(d_matrix, target_fault_id, max_steps=max_steps)。
 def build_troubleshooting_plan(d_matrix, target_fault_id, max_steps=4):
     return build_troubleshooting_path(d_matrix, target_fault_id, max_steps=max_steps)
 
 
+# Troubleshooting会话（TroubleshootingSession）。
+# 类接口：__init__, remaining_fault_ids, _next_path, initial_response, _current_path, record_operation。
 class TroubleshootingSession:
+    # 初始化（__init__）。
+    # 参数 d_matrix：d矩阵。
+    # 参数 target_fault_id：目标故障标识。
+    # 参数 max_steps：最大值步数；默认 4。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：not self.target_fault_id；满足时执行对应分支。
+    # 分支条件：self.target_row is None；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def __init__(self, d_matrix, target_fault_id, max_steps=4):
+        # 实例状态 self.d_matrix：d矩阵。
+        # 初始化值：_clone(_validate_d_matrix(d_matrix))。
         self.d_matrix = _clone(_validate_d_matrix(d_matrix))
+        # 实例状态 self.target_fault_id：目标故障标识。
+        # 初始化值：_text(target_fault_id)。
         self.target_fault_id = _text(target_fault_id)
         if not self.target_fault_id:
             raise SimulationBackendError("INVALID_SCHEMA", "targetFaultId", "targetFaultId is required")
+        # 实例状态 self.max_steps：最大值步数。
+        # 初始化值：max_steps。
         self.max_steps = max_steps
+        # 实例状态 self.target_row：目标行。
+        # 初始化值：next((row for row in _arr(self.d_matrix.get('rows')) if _fault_id(row) == self.target_fault_id), None)。
         self.target_row = next((row for row in _arr(self.d_matrix.get("rows")) if _fault_id(row) == self.target_fault_id), None)
         if self.target_row is None:
             raise SimulationBackendError("INVALID_SCHEMA", "targetFaultId", "targetFaultId is not present in dMatrix.rows")
+        # 实例状态 self.remaining_rows：remaining行集合。
+        # 初始化值：list(_arr(self.d_matrix.get('rows')))。
         self.remaining_rows = list(_arr(self.d_matrix.get("rows")))
+        # 实例状态 self.used_point_codes：used点codes。
+        # 初始化值：set()。
         self.used_point_codes = set()
+        # 实例状态 self.operations：operations。
+        # 初始化值：[]。
         self.operations = []
+        # 实例状态 self.path_steps：路径步数。
+        # 初始化值：[]。
         self.path_steps = []
 
+    # remaining故障标识集合（remaining_fault_ids）。
+    # 返回路径：[_fault_id(row) for row in self.remaining_rows]。
     @property
     def remaining_fault_ids(self):
         return [_fault_id(row) for row in self.remaining_rows]
 
+    # 下一路径（_next_path）。
+    # 返回路径：build_troubleshooting_path(self.d_matrix, self.target_fault_id, remaining_rows=self.remaining_rows, used_point_codes=self.used_point_codes, max_steps=。
     def _next_path(self):
         return build_troubleshooting_path(
             self.d_matrix,
@@ -343,6 +479,8 @@ class TroubleshootingSession:
             max_steps=self.max_steps,
         )
 
+    # 初始响应（initial_response）。
+    # 返回字段：status（状态）、targetFaultId（目标故障标识）、currentPath（当前路径）、nextRecommendedStep（下一Recommended阶跃）、remainingFaultIds（remaining故障标识集合）、operations（operations）。
     def initial_response(self):
         path = self._next_path()
         return {
@@ -354,6 +492,8 @@ class TroubleshootingSession:
             "operations": [],
         }
 
+    # 当前路径（_current_path）。
+    # 返回字段：ok（成功）、faultId（故障标识）、faultName（故障名称）、targetLabel（目标标签）、layer（层）、steps（步数）。
     def _current_path(self):
         return {
             "ok": True,
@@ -364,6 +504,12 @@ class TroubleshootingSession:
             "steps": _clone(self.path_steps),
         }
 
+    # 记录操作（record_operation）。
+    # 参数 operation：操作。
+    # 返回字段：status（状态）、targetFaultId（目标故障标识）、currentPath（当前路径）、nextRecommendedStep（下一Recommended阶跃）、remainingFaultIds（remaining故障标识集合）、operations（operations）、routeQuality（routeQuality）。
+    # 分支条件：not isinstance(operation, dict)；满足时执行对应分支。
+    # 分支条件：point_code；满足时执行对应分支。
+    # 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
     def record_operation(self, operation):
         if not isinstance(operation, dict):
             raise SimulationBackendError("INVALID_SCHEMA", "operation", "operation must be an object")

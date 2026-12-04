@@ -1,54 +1,152 @@
-<script setup>
-import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
-import { getElectricalMenuSections, getPaletteGroups, getSimulationMenuSections } from '../../services/componentRegistry.js';
-import { useAuthoredComponentCatalog } from '../../services/authoredComponentCatalogService.js';
+<script setup>// 模块定位：src/components/layout/LeftPalette.vue。
+// 依赖入口：vue、../../services/componentRegistry.js、../../services/authoredComponentCatalogService.js、../../services/discoveredComponentCatalogService.js。
+// 视图边界：包含组件模板；scoped 样式仅匹配本组件标记的元素。
 
-defineProps({
+import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
+import { ELECTRICAL_MENU_SECTIONS, getPaletteGroups, getPaletteMenuSections, SIMULATION_MENU_SECTIONS } from '../../services/componentRegistry.js';
+import { useAuthoredComponentCatalog } from '../../services/authoredComponentCatalogService.js';
+import { useDiscoveredComponentCatalog } from '../../services/discoveredComponentCatalogService.js';
+
+/**
+ * 组件属性（props）。
+ * 初始化来源：defineProps；调用结果作为该变量的初始值。
+ */
+const props = defineProps({
   collapsed: {
     type: Boolean,
     default: false
+  },
+  // 菜单配置（menuConfig）：使用嵌套对象保存该项配置。
+  menuConfig: {
+    type: Object,
+    default: () => ({})
   }
 });
 
+/**
+ * 发出（emit）。
+ * 初始化来源：defineEmits；调用结果作为该变量的初始值。
+ */
 const emit = defineEmits(['toggle-collapse']);
 
+/**
+ * 组件面板Groups（paletteGroups）。
+ * 初始化来源：getPaletteGroups；调用结果作为该变量的初始值。
+ */
 const paletteGroups = getPaletteGroups();
+/**
+ * 已编制目录（authoredCatalog）。
+ * 初始化来源：useAuthoredComponentCatalog；调用结果作为该变量的初始值。
+ */
 const authoredCatalog = useAuthoredComponentCatalog();
+/**
+ * discovered目录（discoveredCatalog）。
+ * 初始化来源：useDiscoveredComponentCatalog；调用结果作为该变量的初始值。
+ */
+const discoveredCatalog = useDiscoveredComponentCatalog();
+/**
+ * 分组打开（groupOpen）。
+ * 初始化来源：reactive；调用结果作为该变量的初始值。
+ */
 const groupOpen = reactive(Object.fromEntries(
   paletteGroups.map((group) => [group.id, group.defaultOpen !== false])
 ));
+/**
+ * consumed组件面板键集合（consumedPaletteKeys）。
+ * 初始化来源：reactive；调用结果作为该变量的初始值。
+ */
 const consumedPaletteKeys = reactive(new Set());
+/**
+ * 组件面板菜单打开（paletteMenuOpen）。
+ * 初始化来源：reactive；调用结果作为该变量的初始值。
+ */
 const paletteMenuOpen = reactive({});
 
+/**
+ * 组件面板菜单区域集合（paletteMenuSections）。
+ * 初始化来源：computed；调用结果作为该变量的初始值。
+ */
 const paletteMenuSections = computed(() => {
   // 新建组件已注册到全局组件库；这里只借助目录的响应式变化重新读取组件库，
   // 不能再把 authoredCatalog.components 追加一次，否则会在左栏出现两份。
   void authoredCatalog.components.length;
+  void discoveredCatalog.components;
   const groups = getPaletteGroups();
-  const groupComponents = (groupId) => groups.find((group) => group.id === groupId)?.components ?? [];
+  /**
+   * 分组组件集合（groupComponents）。
+   * @param groupId 分组标识。
+   * 返回路径：[]。
+   * 返回路径：(group?.components ?? []).filter((component) => !group.externalOnly || component.palette?.source === 'external')。
+   * 分支条件：group?.componentsVisible === false；满足时进入对应处理路径。
+   */
+  const groupComponents = (groupId) => {
+    const group = groups.find((item) => item.id === groupId);
+    if (group?.componentsVisible === false) return [];
+    return (group?.components ?? []).filter((component) => !group.externalOnly || component.palette?.source === 'external');
+  };
+  /**
+   * 分组区域集合（groupSections）。
+   * @param groupId 分组标识。
+   * @param defaults 默认值集合。
+   * 返回路径：getPaletteMenuSections(groupComponents(groupId), [ ...configured, ...defaults.filter((section) => !configuredIds.has(sec。
+   */
+  const groupSections = (groupId, defaults) => {
+    const configured = props.menuConfig[groupId] ?? [];
+    const configuredIds = new Set(configured.map((section) => section.id));
+    return getPaletteMenuSections(groupComponents(groupId), [
+      ...configured,
+      ...defaults.filter((section) => !configuredIds.has(section.id))
+    ]);
+  };
   return {
-    electrical: getElectricalMenuSections(groupComponents('electrical')),
-    simulation: getSimulationMenuSections(groupComponents('simulation'))
+    electrical: groupSections('electrical', ELECTRICAL_MENU_SECTIONS),
+    simulation: groupSections('simulation', SIMULATION_MENU_SECTIONS)
   };
 });
 
+/**
+ * 组件面板键（paletteKey）。
+ * @param component 组件。
+ * 返回路径：component.paletteKey || component.templateId || component.type。
+ */
 function paletteKey(component) {
   return component.paletteKey || component.templateId || component.type;
 }
 
+/**
+ * 判断组件面板组件可用性（isPaletteComponentAvailable）。
+ * @param component 组件。
+ * 返回路径：component.palette?.repeatable === true || !isOneShotTemplate || !consumedPaletteKeys.has(paletteKey(component))。
+ */
 function isPaletteComponentAvailable(component) {
   const isOneShotTemplate = ['simulation', 'electrical', 'display-control'].includes(component.group);
   return component.palette?.repeatable === true || !isOneShotTemplate || !consumedPaletteKeys.has(paletteKey(component));
 }
 
+/**
+ * 组件面板菜单区域集合面向（paletteMenuSectionsFor）。
+ * @param group 分组。
+ * 返回路径：paletteMenuSections.value[group.id] ?? []。
+ */
 function paletteMenuSectionsFor(group) {
   return paletteMenuSections.value[group.id] ?? [];
 }
 
+/**
+ * 可用性组件面板菜单数量（availablePaletteMenuCount）。
+ * @param section 区域。
+ * 返回路径：section.components.filter(isPaletteComponentAvailable).length。
+ */
 function availablePaletteMenuCount(section) {
   return section.components.filter(isPaletteComponentAvailable).length;
 }
 
+/**
+ * 处理组件面板组件Created（handlePaletteComponentCreated）。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：key；满足时进入对应处理路径。
+ */
 function handlePaletteComponentCreated(event) {
   const key = event.detail?.paletteKey;
   if (key) {
@@ -56,6 +154,12 @@ function handlePaletteComponentCreated(event) {
   }
 }
 
+/**
+ * 处理组件面板组件Deleted（handlePaletteComponentDeleted）。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：key；满足时进入对应处理路径。
+ */
 function handlePaletteComponentDeleted(event) {
   const key = event.detail?.paletteKey;
   if (key) {
@@ -63,6 +167,10 @@ function handlePaletteComponentDeleted(event) {
   }
 }
 
+/**
+ * 处理组件面板组件集合重置（handlePaletteComponentsReset）。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function handlePaletteComponentsReset() {
   consumedPaletteKeys.clear();
 }
@@ -79,15 +187,30 @@ onBeforeUnmount(() => {
   window.removeEventListener('gz:palette-components-reset', handlePaletteComponentsReset);
 });
 
+/**
+ * 分组Dom标识（groupDomId）。
+ * @param groupId 分组标识。
+ * 返回路径：`g-${groupId}`。
+ */
 function groupDomId(groupId) {
   return `g-${groupId}`;
 }
 
+/**
+ * 分组Head类（groupHeadClass）。
+ * @param group 分组。
+ * 返回路径：`lgroup-head--${tone}`。
+ */
 function groupHeadClass(group) {
   const tone = ['fault', 'instrument', 'link'].includes(group.tone) ? group.tone : 'system';
   return `lgroup-head--${tone}`;
 }
 
+/**
+ * 组件Classes（componentClasses）。
+ * @param component 组件。
+ * 返回字段：citem（citem）、citem-draggable（citemdraggable）、citem-fault（citem故障）、citem-scope（citem示波器）。
+ */
 function componentClasses(component) {
   return {
     citem: true,
@@ -97,6 +220,11 @@ function componentClasses(component) {
   };
 }
 
+/**
+ * 标记类（badgeClass）。
+ * @param component 组件。
+ * 返回路径：[ 'citem-icon-badge', `citem-icon-badge--${component.palette?.iconClass || 'source'}` ]。
+ */
 function badgeClass(component) {
   return [
     'citem-icon-badge',
@@ -104,20 +232,42 @@ function badgeClass(component) {
   ];
 }
 
+/**
+ * 标记图标（badgeIcon）。
+ * @param component 组件。
+ * 返回路径：component.palette?.icon || component.badge?.slice(0, 1) || component.label?.slice(0, 1) || '?'。
+ */
 function badgeIcon(component) {
   return component.palette?.icon || component.badge?.slice(0, 1) || component.label?.slice(0, 1) || '?';
 }
 
+/**
+ * 检查Uploaded标记图标（hasUploadedBadgeIcon）。
+ * @param component 组件。
+ * 返回路径：Boolean(component.palette?.iconImage)。
+ */
 function hasUploadedBadgeIcon(component) {
   return Boolean(component.palette?.iconImage);
 }
 
+/**
+ * 标记样式（badgeStyle）。
+ * @param component 组件。
+ * 返回路径：component.palette?.iconColor ? { backgroundColor: component.palette.iconColor, color: '#fff', boxShadow: 'none' } : unde。
+ */
 function badgeStyle(component) {
   return component.palette?.iconColor
     ? { backgroundColor: component.palette.iconColor, color: '#fff', boxShadow: 'none' }
     : undefined;
 }
 
+/**
+ * 处理组件面板Drag启动（handlePaletteDragStart）。
+ * @param event 事件。
+ * @param component 组件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：event.dataTransfer.effectAllowed；调用时需考虑这些状态变更。
+ */
 function handlePaletteDragStart(event, component) {
   const componentPaletteKey = paletteKey(component);
   event.currentTarget?.classList.add('citem-dragging');
@@ -126,10 +276,20 @@ function handlePaletteDragStart(event, component) {
   event.dataTransfer.setData('application/x-gz-palette-key', componentPaletteKey);
 }
 
+/**
+ * 处理组件面板Drag结束（handlePaletteDragEnd）。
+ * @param event 事件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ */
 function handlePaletteDragEnd(event) {
   event.currentTarget?.classList.remove('citem-dragging');
 }
 
+/**
+ * 连线ToolClasses（lineToolClasses）。
+ * @param component 组件。
+ * 返回字段：citem（citem）、citem-line-tool（citemlinetool）、citem-power（citem功率）、active（激活状态）。
+ */
 function lineToolClasses(component) {
   return {
     citem: true,
@@ -139,6 +299,12 @@ function lineToolClasses(component) {
   };
 }
 
+/**
+ * 连线Swatch样式（lineSwatchStyle）。
+ * @param component 组件。
+ * 返回字段：width（宽度）、height（高度）、background（background）、borderRadius（borderRadius）、flexShrink（flexShrink）、border（border）。
+ * 分支条件：component.lineType === 'can'；满足时进入对应处理路径。
+ */
 function lineSwatchStyle(component) {
   if (component.lineType === 'can') {
     return {
@@ -160,24 +326,55 @@ function lineSwatchStyle(component) {
   };
 }
 
+/**
+ * 切换分组（toggleGroup）。
+ * @param groupId 分组标识。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：groupOpen[groupId]；调用时需考虑这些状态变更。
+ */
 function toggleGroup(groupId) {
   groupOpen[groupId] = !groupOpen[groupId];
 }
 
+/**
+ * 组件面板菜单键（paletteMenuKey）。
+ * @param group 分组。
+ * @param section 区域。
+ * 返回路径：`${group.id}:${section.id}`。
+ */
 function paletteMenuKey(group, section) {
   return `${group.id}:${section.id}`;
 }
 
+/**
+ * 判断组件面板菜单打开（isPaletteMenuOpen）。
+ * @param group 分组。
+ * @param section 区域。
+ * 返回路径：paletteMenuOpen[key] ?? section.defaultOpen !== false。
+ */
 function isPaletteMenuOpen(group, section) {
   const key = paletteMenuKey(group, section);
   return paletteMenuOpen[key] ?? section.defaultOpen !== false;
 }
 
+/**
+ * 切换组件面板菜单（togglePaletteMenu）。
+ * @param group 分组。
+ * @param section 区域。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 成员写入：paletteMenuOpen[key]；调用时需考虑这些状态变更。
+ */
 function togglePaletteMenu(group, section) {
   const key = paletteMenuKey(group, section);
   paletteMenuOpen[key] = !isPaletteMenuOpen(group, section);
 }
 
+/**
+ * 处理连线ToolClick（handleLineToolClick）。
+ * @param component 组件。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：typeof window.setConnectionTool === 'function'；满足时进入对应处理路径。
+ */
 function handleLineToolClick(component) {
   if (typeof window.setConnectionTool === 'function') {
     window.setConnectionTool(component.lineType);
@@ -202,6 +399,16 @@ function handleLineToolClick(component) {
       </button>
     </div>
     <div v-show="!collapsed" class="lscroll">
+      <div
+        v-if="discoveredCatalog.error || discoveredCatalog.errors.length"
+        class="discovered-component-status"
+        data-testid="discovered-component-status"
+      >
+        <p v-if="discoveredCatalog.error" role="status">{{ discoveredCatalog.error }}</p>
+        <p v-for="error in discoveredCatalog.errors" :key="error.fileName" role="status">
+          {{ error.fileName }}：{{ error.message }}
+        </p>
+      </div>
       <template v-for="group in paletteGroups" :key="group.id">
         <div
           class="lgroup-head"
@@ -290,3 +497,10 @@ function handleLineToolClick(component) {
     </div>
   </aside>
 </template>
+
+<style scoped>
+/* .discovered-component-status：内边距=8px 10px。 */
+.discovered-component-status { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+/* .discovered-component-status p：外边距=6px 0 0；字号=12px。 */
+.discovered-component-status p { margin: 6px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+</style>

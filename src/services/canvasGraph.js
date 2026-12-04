@@ -1,9 +1,25 @@
+// 模块定位：src/services/canvasGraph.js。
+// 公开接口：getCanvasModeLabel、getPythonBindingPortCounts、canvasNumber、isFiniteCanvasPoint、resolvePortInfo、resolvePortInfos、buildEdgePath。
+/**
+ * 获取画布模式标签（getCanvasModeLabel）。
+ * @param lineType 连线类型；省略时使用 'normal'。
+ * 返回路径：'电源线'。
+ * 返回路径：'CAN 总线'。
+ * 分支条件：lineType === 'power'；满足时进入对应处理路径。
+ * 分支条件：lineType === 'can'；满足时进入对应处理路径。
+ */
 export function getCanvasModeLabel(lineType = 'normal') {
   if (lineType === 'power') return '电源线';
   if (lineType === 'can') return 'CAN 总线';
   return '普通连接线';
 }
 
+/**
+ * 获取Python绑定端口Counts（getPythonBindingPortCounts）。
+ * @param node 节点。
+ * 返回字段：inputs（输入集合）、outputs（输出集合）、middleVars（middleVars）。
+ * 分支条件：!binding?.bound；满足时进入对应处理路径。
+ */
 export function getPythonBindingPortCounts(node) {
   const binding = node?.pythonBinding;
   if (!binding?.bound) {
@@ -21,20 +37,43 @@ export function getPythonBindingPortCounts(node) {
   };
 }
 
+/**
+ * 画布数值（canvasNumber）。
+ * @param value 值。
+ * @param fallback 回退值；省略时使用 0。
+ * 返回路径：Number.isFinite(numeric) ? numeric : fallback。
+ */
 export function canvasNumber(value, fallback = 0) {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : fallback;
 }
 
+/**
+ * 判断有限画布点（isFiniteCanvasPoint）。
+ * @param point 点。
+ * 返回路径：Boolean(point) && Number.isFinite(point.x) && Number.isFinite(point.y)。
+ */
 export function isFiniteCanvasPoint(point) {
   return Boolean(point) && Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
+/**
+ * 侧位置（sidePosition）。
+ * @param value 值。
+ * 返回路径：Number.isInteger(numeric) && numeric > 0 ? numeric : null。
+ */
 function sidePosition(value) {
   const numeric = Number.parseInt(value, 10);
   return Number.isInteger(numeric) && numeric > 0 ? numeric : null;
 }
 
+/**
+ * 解析侧槽位（resolveSideSlot）。
+ * @param portEntries 端口条目集合。
+ * @param port 端口。
+ * @param side 侧。
+ * 返回字段：slot（slot）、slotCount（slot数量）。
+ */
 function resolveSideSlot(portEntries, port, side) {
   const sidePorts = portEntries.filter(({ item, defaultSide }) => (item.side || defaultSide) === side);
   const slots = new Map();
@@ -62,6 +101,18 @@ function resolveSideSlot(portEntries, port, side) {
   };
 }
 
+/**
+ * 解析端口Info（resolvePortInfo）。
+ * @param node 节点。
+ * @param direction 方向。
+ * @param index 索引；省略时使用 0。
+ * @param options 选项；省略时使用 {}。
+ * 返回字段：direction（direction）、side（side）、index（索引）、localX（本地X）、localY（本地Y）、x（x）、y（y）。
+ * 返回路径：null。
+ * 分支条件：!node；满足时进入对应处理路径。
+ * 分支条件：!port；满足时进入对应处理路径。
+ * 后续分支条件：side === 'top' || side === 'bottom'；按函数中的先后顺序参与处理。
+ */
 export function resolvePortInfo(node, direction, index = 0, options = {}) {
   if (!node) {
     return null;
@@ -112,6 +163,13 @@ export function resolvePortInfo(node, direction, index = 0, options = {}) {
   };
 }
 
+/**
+ * 解析端口Infos（resolvePortInfos）。
+ * @param node 节点。
+ * @param options 选项；省略时使用 {}。
+ * 返回路径：result。
+ * 分支条件：!node；满足时进入对应处理路径。
+ */
 export function resolvePortInfos(node, options = {}) {
   const result = { inputs: [], outputs: [] };
   if (!node) return result;
@@ -171,6 +229,14 @@ export function resolvePortInfos(node, options = {}) {
   return result;
 }
 
+/**
+ * 构建连线路径（buildEdgePath）。
+ * @param start 启动。
+ * @param end 结束。
+ * 返回路径：'M 0 0 C 0 0, 0 0, 0 0'。
+ * 返回路径：`M ${start.x} ${start.y} C ${cp1.x} ${cp1.y}, ${cp2.x} ${cp2.y}, ${end.x} ${end.y}`。
+ * 分支条件：!isFiniteCanvasPoint(start) || !isFiniteCanvasPoint(end)；满足时进入对应处理路径。
+ */
 export function buildEdgePath(start, end) {
   if (!isFiniteCanvasPoint(start) || !isFiniteCanvasPoint(end)) {
     return 'M 0 0 C 0 0, 0 0, 0 0';

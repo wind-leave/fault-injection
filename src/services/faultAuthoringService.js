@@ -1,21 +1,50 @@
+// 模块定位：src/services/faultAuthoringService.js。
+// 公开接口：createFaultType、attachFaultTypeToTargetSlot、createFaultInstance、removeFaultInstance。
+// 依赖入口：./authoringModelService.js。
 import { normalizeAuthoringPackage } from './authoringModelService.js';
 
+/**
+ * 复制（clone）。
+ * @param value 值。
+ * 返回路径：JSON.parse(JSON.stringify(value ?? null))。
+ */
 function clone(value) {
   return JSON.parse(JSON.stringify(value ?? null));
 }
 
+/**
+ * 数组或空（arrayOrEmpty）。
+ * @param value 值。
+ * 返回路径：Array.isArray(value) ? clone(value) : []。
+ */
 function arrayOrEmpty(value) {
   return Array.isArray(value) ? clone(value) : [];
 }
 
+/**
+ * 对象或空（objectOrEmpty）。
+ * @param value 值。
+ * 返回路径：value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {}。
+ */
 function objectOrEmpty(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? clone(value) : {};
 }
 
+/**
+ * 检查Own（hasOwn）。
+ * @param value 值。
+ * @param key 键。
+ * 返回路径：Object.prototype.hasOwnProperty.call(value, key)。
+ */
 function hasOwn(value, key) {
   return Object.prototype.hasOwnProperty.call(value, key);
 }
 
+/**
+ * 默认值集合从参数结构定义（defaultsFromParameterSchema）。
+ * @param parameters 参数。
+ * 返回路径：Object.fromEntries( Object.entries(objectOrEmpty(parameters)).map(([key, schema]) => [ key, schema && typeof schema === 。
+ */
 function defaultsFromParameterSchema(parameters) {
   return Object.fromEntries(
     Object.entries(objectOrEmpty(parameters)).map(([key, schema]) => [
@@ -25,6 +54,13 @@ function defaultsFromParameterSchema(parameters) {
   );
 }
 
+/**
+ * 获取目标列表（getTargetList）。
+ * @param pkg 包。
+ * @param targetKind 目标类别。
+ * 返回字段：section（section）、targets（targets）。
+ * 分支条件：targetKind === 'edge'；满足时进入对应处理路径。
+ */
 function getTargetList(pkg, targetKind) {
   if (targetKind === 'edge') {
     return {
@@ -39,10 +75,24 @@ function getTargetList(pkg, targetKind) {
   };
 }
 
+/**
+ * 槽位允许的故障标识集合（slotAllowedFaultIds）。
+ * @param slot 槽位。
+ * 返回路径：arrayOrEmpty(slot?.allowedFaultTypeIds ?? slot?.allowedFaultIds)。
+ */
 function slotAllowedFaultIds(slot) {
   return arrayOrEmpty(slot?.allowedFaultTypeIds ?? slot?.allowedFaultIds);
 }
 
+/**
+ * 查找系统目标槽位（findSystemTargetSlot）。
+ * @param pkg 包。
+ * @param { targetKind, targetId, slotId } 按字段解构的输入。
+ * 返回字段：section（section）、targets（targets）、targetIndex（目标索引）、faultSlots（故障Slots）、slotIndex（slot索引）、slot（slot）。
+ * 返回路径：null。
+ * 分支条件：targetIndex === -1；满足时进入对应处理路径。
+ * 分支条件：slotIndex === -1；满足时进入对应处理路径。
+ */
 function findSystemTargetSlot(pkg, { targetKind, targetId, slotId }) {
   const { section, targets } = getTargetList(pkg, targetKind);
   const targetIndex = targets.findIndex((target) => target?.id === targetId);
@@ -60,6 +110,15 @@ function findSystemTargetSlot(pkg, { targetKind, targetId, slotId }) {
   return { section, targets, targetIndex, faultSlots, slotIndex, slot: faultSlots[slotIndex] };
 }
 
+/**
+ * 查找能力槽位（findCapabilitySlot）。
+ * @param pkg 包。
+ * @param { targetKind, targetId, slotId } 按字段解构的输入。
+ * 返回字段：capabilityMap（capability映射）、capabilityIndex（capability索引）、faultSlots（故障Slots）、slotIndex（slot索引）、slot（slot）。
+ * 返回路径：null。
+ * 分支条件：capabilityIndex === -1；满足时进入对应处理路径。
+ * 分支条件：slotIndex === -1；满足时进入对应处理路径。
+ */
 function findCapabilitySlot(pkg, { targetKind, targetId, slotId }) {
   const capabilityMap = arrayOrEmpty(pkg.faultCapabilityMap);
   const capabilityIndex = capabilityMap.findIndex(
@@ -78,6 +137,12 @@ function findCapabilitySlot(pkg, { targetKind, targetId, slotId }) {
   return { capabilityMap, capabilityIndex, faultSlots, slotIndex, slot: faultSlots[slotIndex] };
 }
 
+/**
+ * 查找目标槽位（findTargetSlot）。
+ * @param pkg 包。
+ * @param target 目标。
+ * 返回字段：systemSlot（系统Slot）、capabilitySlot（capabilitySlot）。
+ */
 function findTargetSlot(pkg, target) {
   return {
     systemSlot: findSystemTargetSlot(pkg, target),
@@ -85,6 +150,12 @@ function findTargetSlot(pkg, target) {
   };
 }
 
+/**
+ * 更新槽位允许的故障类型集合（updateSlotAllowedFaultTypes）。
+ * @param slot 槽位。
+ * @param faultTypeId 故障类型标识。
+ * 返回字段：allowedFaultTypeIds（允许的故障类型标识集合）。
+ */
 function updateSlotAllowedFaultTypes(slot, faultTypeId) {
   return {
     ...slot,
@@ -92,6 +163,13 @@ function updateSlotAllowedFaultTypes(slot, faultTypeId) {
   };
 }
 
+/**
+ * 更新系统槽位（updateSystemSlot）。
+ * @param pkg 包。
+ * @param slotRef 槽位引用。
+ * @param faultTypeId 故障类型标识。
+ * 返回字段：systemModel（系统模型）。
+ */
 function updateSystemSlot(pkg, slotRef, faultTypeId) {
   const nextSlot = updateSlotAllowedFaultTypes(slotRef.slot, faultTypeId);
   const nextFaultSlots = slotRef.faultSlots.map((slot, index) =>
@@ -110,6 +188,13 @@ function updateSystemSlot(pkg, slotRef, faultTypeId) {
   };
 }
 
+/**
+ * 更新能力槽位（updateCapabilitySlot）。
+ * @param pkg 包。
+ * @param slotRef 槽位引用。
+ * @param faultTypeId 故障类型标识。
+ * 返回字段：faultCapabilityMap（故障Capability映射）。
+ */
 function updateCapabilitySlot(pkg, slotRef, faultTypeId) {
   const nextSlot = updateSlotAllowedFaultTypes(slotRef.slot, faultTypeId);
   const nextFaultSlots = slotRef.faultSlots.map((slot, index) =>
@@ -124,10 +209,22 @@ function updateCapabilitySlot(pkg, slotRef, faultTypeId) {
   };
 }
 
+/**
+ * 检查允许的故障（hasAllowedFault）。
+ * @param slot 槽位。
+ * @param faultTypeId 故障类型标识。
+ * 返回路径：slotAllowedFaultIds(slot).includes(faultTypeId)。
+ */
 function hasAllowedFault(slot, faultTypeId) {
   return slotAllowedFaultIds(slot).includes(faultTypeId);
 }
 
+/**
+ * 检查兼容性槽位（hasCompatibleSlot）。
+ * @param pkg 包。
+ * @param target 目标。
+ * 返回路径：Boolean( (systemSlot && hasAllowedFault(systemSlot.slot, target.faultTypeId)) || (capabilitySlot && hasAllowedFault(capa。
+ */
 function hasCompatibleSlot(pkg, target) {
   const { systemSlot, capabilitySlot } = findTargetSlot(pkg, target);
   return Boolean(
@@ -136,6 +233,12 @@ function hasCompatibleSlot(pkg, target) {
   );
 }
 
+/**
+ * 检查Duplicate激活状态实例（hasDuplicateActiveInstance）。
+ * @param pkg 包。
+ * @param target 目标。
+ * 返回路径：arrayOrEmpty(pkg.faultInstances).some( (instance) => instance?.active !== false && instance.targetKind === target.target。
+ */
 function hasDuplicateActiveInstance(pkg, target) {
   return arrayOrEmpty(pkg.faultInstances).some(
     (instance) =>
@@ -147,10 +250,22 @@ function hasDuplicateActiveInstance(pkg, target) {
   );
 }
 
+/**
+ * 创建实例标识（createInstanceId）。
+ * 返回路径：`fault-inst-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`。
+ */
 function createInstanceId() {
   return `fault-inst-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/**
+ * 创建故障类型（createFaultType）。
+ * @param { id, displayName, layer = 'electrical', faultClass = '故障', runtimeBehavior, formula = '', 按字段解构的输入；省略时使用 {}。
+ * 返回字段：id（标识）、displayName（显示名称）、name（名称）、layer（layer）、faultClass（故障Class）、modelClass（模型Class）、runtimeBehavior（运行态行为）、formula（formula）、parameters（参数）、defaultParameters（默认参数）。
+ * 分支条件：!id；满足时进入对应处理路径。
+ * 分支条件：!runtimeBehavior；满足时进入对应处理路径。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
 export function createFaultType({
   id,
   displayName,
@@ -181,6 +296,16 @@ export function createFaultType({
   };
 }
 
+/**
+ * 关联故障类型转换为目标槽位（attachFaultTypeToTargetSlot）。
+ * @param modelPackage 模型包。
+ * @param { targetKind, targetId, slotId, faultTypeId } 按字段解构的输入；省略时使用 {}。
+ * 返回路径：nextPkg。
+ * 分支条件：!systemSlot && !capabilitySlot；满足时进入对应处理路径。
+ * 分支条件：systemSlot；满足时进入对应处理路径。
+ * 后续分支条件：capabilitySlot；按函数中的先后顺序参与处理。
+ * 显式抛错：Error；由上层调用链处理失败结果。
+ */
 export function attachFaultTypeToTargetSlot(modelPackage, { targetKind, targetId, slotId, faultTypeId } = {}) {
   const pkg = normalizeAuthoringPackage(modelPackage);
   const { systemSlot, capabilitySlot } = findTargetSlot(pkg, { targetKind, targetId, slotId });
@@ -200,6 +325,14 @@ export function attachFaultTypeToTargetSlot(modelPackage, { targetKind, targetId
   return nextPkg;
 }
 
+/**
+ * 创建故障实例（createFaultInstance）。
+ * @param modelPackage 模型包。
+ * @param { targetKind, targetId, slotId, faultTypeId, parameters = {} } 按字段解构的输入；省略时使用 {}。
+ * 返回字段：ok（ok）、error（错误）、package（包）、instance（instance）。
+ * 分支条件：!faultType || !hasCompatibleSlot(pkg, target)；满足时进入对应处理路径。
+ * 分支条件：hasDuplicateActiveInstance(pkg, target)；满足时进入对应处理路径。
+ */
 export function createFaultInstance(
   modelPackage,
   { targetKind, targetId, slotId, faultTypeId, parameters = {} } = {}
@@ -242,6 +375,14 @@ export function createFaultInstance(
   };
 }
 
+/**
+ * 移除故障实例（removeFaultInstance）。
+ * @param modelPackage 模型包。
+ * @param instanceId 实例标识。
+ * 返回字段：faultInstances（故障Instances）。
+ * 返回路径：pkg。
+ * 分支条件：!faultInstances.some((instance) => instance?.instanceId === instanceId)；满足时进入对应处理路径。
+ */
 export function removeFaultInstance(modelPackage, instanceId) {
   const pkg = normalizeAuthoringPackage(modelPackage);
   const faultInstances = arrayOrEmpty(pkg.faultInstances);

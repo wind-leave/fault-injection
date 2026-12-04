@@ -515,7 +515,7 @@ def evaluate_practice_submission_score(
         information_gain = min(INFORMATION_GAIN_SCORE, route_quality_score * INFORMATION_GAIN_SCORE / ROUTE_QUALITY_SCORE)
     safety_violations = sum(1 for action in _arr(student_actions) if action.get("safetyViolation"))
     safety = max(0, SAFETY_SCORE - (safety_violations * 5))
-    efficiency = EFFICIENCY_SCORE if elapsed_seconds <= float(scoring_config.get("fullEfficiencySeconds", 600)) else EFFICIENCY_SCORE / 2
+    efficiency = EFFICIENCY_SCORE if elapsed_seconds <= float(scoring_config.get("fullEfficiencySeconds", 1800)) else EFFICIENCY_SCORE / 2
     if fault_set_accuracy is None:
         normalized_fault_set_accuracy = 1.0 if correct else 0.0
     else:

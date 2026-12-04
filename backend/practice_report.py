@@ -454,7 +454,7 @@ def _deduction_reason(item, correct, path_evaluation, elapsed_seconds, scoring_r
         unmatched = int(evaluation.get("dynamicReferenceUnmatchedCount") or 0)
         return f"部分步骤未采用当时更有价值的诊断动作，未匹配推荐步骤数：{unmatched}", "每一步先选择优先级和信息增益更高的系统推荐动作。"
     if item == "efficiency":
-        limit = float((scoring_rules or {}).get("fullEfficiencySeconds", 600))
+        limit = float((scoring_rules or {}).get("fullEfficiencySeconds", 1800))
         return f"实践用时 {round(float(elapsed_seconds), 3)} 秒，超过效率满分阈值 {round(limit, 3)} 秒", "在保证证据充分的前提下减少停顿和重复操作。"
     if item == "safetyCompliance":
         violations = int(evaluation.get("safetyViolationCount") or 0)

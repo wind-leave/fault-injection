@@ -27622,11 +27622,13 @@ Object.assign(window,{
         ${selectedKeys.length?`
           <div class="edge-testpoint-condition-rules">
             ${scenarios.map((scenario,index)=>`
-              <details class="edge-testpoint-condition-scenario" open data-edge-testpoint-rule-scenario="${index}">
+              <details class="edge-testpoint-condition-scenario" open data-edge-testpoint-rule-scenario="${index}" data-edge-testpoint-rule-when="${text(JSON.stringify(scenario.when))}">
                 <summary>${text(scenario.label)}</summary>
                 <div class="edge-testpoint-condition-faults">
                   ${faults.map(fault=>{
-                    const checked=ruleIndex.get(`${fault.id}::${JSON.stringify(scenario.when)}`)===true?'checked':'';
+                    const ruleKey=`${fault.id}::${JSON.stringify(scenario.when)}`;
+                    const detectable=ruleIndex.has(ruleKey)?ruleIndex.get(ruleKey):list(point?.detects).includes(fault.id);
+                    const checked=detectable?'checked':'';
                     return `<label class="props-layer-toggle edge-testpoint-fault-option"><input type="checkbox" data-edge-testpoint-rule-fault="${text(fault.id)}" ${checked}><span>${text(fault.label)}</span></label>`;
                   }).join('')||'<span class="props-help">当前连线没有可配置的故障。</span>'}
                 </div>
@@ -27655,17 +27657,38 @@ Object.assign(window,{
     return normalizeDiagnosticTestPointType(value)==='virtual'?'虚拟测点':'物理测点';
   }
 
-  /**
-   * Render edge test point card.
-   * @param edge Connection record joining source and target ports.
-   * @param point Measurement-point metadata.
-   * @param index Zero-based position in the current sequence.
-   * @returns formatted text assembled from the current values.
-   * Delegates to text, getEdgeTestPointDefaultName, normalizeDiagnosticTestPointType.
-   * Delegates to renderEdgeTestPointVectorSelector, renderEdgeTestPointFaultOptions, renderEdgeTestPointConditionRules.
-   */
+  // Keep inspector edits outside the saved model so background renders cannot
+  // reset a checkbox between selection and an explicit save. Edge objects scope
+  // drafts to the current workspace, including when a package reuses edge IDs.
+  const edgeTestPointPanelDrafts=new WeakMap();
+
+  /** Read the visible point fields without committing them to the model. */
+  function readEdgeTestPointPanelDraft(card){
+    const checkedValues=attribute=>Array.from(card.querySelectorAll(`[${attribute}]:checked`))
+      .map(input=>input.getAttribute(attribute)).filter(Boolean);
+    const conditionKeys=checkedValues('data-edge-testpoint-condition');
+    const scenarios=window.__GZ_DIAGNOSTIC_CONDITIONS__?.getScenarios?.(conditionKeys)||[];
+    const validScenarios=new Set(scenarios.map(scenario=>JSON.stringify(scenario.when)));
+    const detectabilityRules=Array.from(card.querySelectorAll('[data-edge-testpoint-rule-when]')).flatMap(scenarioNode=>{
+      const when=scenarioNode.dataset.edgeTestpointRuleWhen;
+      if(!validScenarios.has(when)) return [];
+      return Array.from(scenarioNode.querySelectorAll('[data-edge-testpoint-rule-fault]')).map(input=>({
+        faultId:input.dataset.edgeTestpointRuleFault,when:JSON.parse(when),detectable:input.checked
+      }));
+    });
+    return {
+      name:card.querySelector('[data-edge-testpoint-name]')?.value||'',
+      pointType:card.querySelector('[data-edge-testpoint-type]')?.value,
+      vectorIndex:card.querySelector('[data-edge-testpoint-vector-index]')?.value,
+      detects:checkedValues('data-edge-testpoint-fault'),
+      conditionKeys,detectabilityRules
+    };
+  }
+
+  /** Render one point using its pending inspector edits when available. */
   function renderEdgeTestPointCard(edge,point,index){
     const pointId=point.pointId||point.id||`tp-${edge.id}-${index+1}`;
+    point={...point,...edgeTestPointPanelDrafts.get(edge)?.get(pointId)};
     const automaticDisplayConsolePoint=Boolean(point?.displayConsoleInput);
     return `
       <div class="edge-testpoint-card" data-edge-testpoint-card="${text(pointId)}">
@@ -27674,7 +27697,7 @@ Object.assign(window,{
         </div>
         <div class="props-field">
           <label>测点名称</label>
-          <input data-edge-testpoint-name value="${text(point.name||getEdgeTestPointDefaultName(edge))}">
+          <input data-edge-testpoint-name value="${text(point.name??getEdgeTestPointDefaultName(edge))}">
         </div>
         <div class="props-field">
           <label>测点类型</label>
@@ -27690,7 +27713,7 @@ Object.assign(window,{
             ${renderEdgeTestPointFaultOptions(edge,point)}
           </div>
         </div>
-        ${renderEdgeTestPointConditionRules(edge,point)}
+        <div data-edge-testpoint-conditions>${renderEdgeTestPointConditionRules(edge,point)}</div>
         <div class="props-actions edge-testpoint-actions">
           <button type="button" class="props-save" data-save-edge-testpoint="${text(pointId)}">保存测点</button>
           ${automaticDisplayConsolePoint?'':'<button type="button" class="props-danger" data-delete-edge-testpoint="'+text(pointId)+'">删除测点</button>'}
@@ -27708,7 +27731,7 @@ Object.assign(window,{
   function renderEdgeTestPoints(edge){
     const points=getEdgeConfiguredTestPoints(edge);
     return `
-      <div class="props-form" data-edge-testpoint-panel>
+      <div class="props-form" data-edge-testpoint-panel="${text(edge.id)}">
         <div class="pgroup">
           <div class="pglbl">测点设置</div>
           <div class="props-help">测点绑定到当前连线；连接显控台输入端口时会自动生成固定的物理测点。可检测故障按传播链路预选，仍可手动修改。</div>
@@ -27864,6 +27887,7 @@ Object.assign(window,{
     S.lastDiagnosticTestPointResult=null;
     S.testPointDiagnosis=null;
     markTopologyDirty('diagnostic');
+    edgeTestPointPanelDrafts.get(edge)?.delete(pointId);
     renderPropertyPanel(edge);
     refreshEdgeTestPointViews();
     toast('测点已保存','s');
@@ -27905,6 +27929,7 @@ Object.assign(window,{
     S.lastDiagnosticTestPointResult=null;
     S.testPointDiagnosis=null;
     markTopologyDirty('diagnostic');
+    edgeTestPointPanelDrafts.get(edge)?.delete(pointId);
     renderPropertyPanel(edge);
     refreshEdgeTestPointViews();
     toast('测点已删除','s');
@@ -27918,6 +27943,22 @@ Object.assign(window,{
    * Delegates to host.querySelector, host.querySelectorAll.
    */
   function bindEdgeTestPointActions(edge,host){
+    host?.querySelectorAll?.('[data-edge-testpoint-card]')?.forEach(card=>{
+      const rememberDraft=event=>{
+        // Conditions rebuild only their own section on change; leave the other
+        // cards, names, vector selections and base-fault controls in place.
+        const conditionChanged=event.target.matches('[data-edge-testpoint-condition]');
+        if(conditionChanged&&event.type!=='change') return;
+        const draft=readEdgeTestPointPanelDraft(card);
+        if(!edgeTestPointPanelDrafts.has(edge)) edgeTestPointPanelDrafts.set(edge,new Map());
+        edgeTestPointPanelDrafts.get(edge).set(card.dataset.edgeTestpointCard,draft);
+        if(conditionChanged){
+          card.querySelector('[data-edge-testpoint-conditions]').innerHTML=renderEdgeTestPointConditionRules(edge,draft);
+        }
+      };
+      card.addEventListener('input',rememberDraft);
+      card.addEventListener('change',rememberDraft);
+    });
     host?.querySelector?.('[data-add-edge-testpoint]')?.addEventListener('click',event=>{
       /**
        * Callback within bindEdgeTestPointActions for the enclosing operation.
@@ -28098,6 +28139,7 @@ Object.assign(window,{
         target.measurementTargetNodeId=targetEndpoint.nodeId||edge.targetNodeId||'';
         target.measurementTargetPortIndex=targetEndpoint.portIndex??edge.targetPortIndex??0;
       });
+      edgeTestPointPanelDrafts.get(edge)?.delete(pointId);
       S.selectedDiagnosticTestPointId=pointId;
       delete S.compactDiagnosticFixedPoints;
       delete S.compactDiagnosticFixedPointSignature;
@@ -29199,6 +29241,10 @@ Object.assign(window,{
          * Delegates to getEdgeAcrossWorkbenchCanvases, renderEdgeTestPointPanel.
          */
         if(S.propertyPanelTab!=='testpoints'){return;}
+        // A successful tab render already owns this edge. Avoid rebuilding
+        // live controls again after the user has begun editing them.
+        const panel=document.querySelector('[data-edge-testpoint-panel]');
+        if(panel?.dataset.edgeTestpointPanel===S.selEdge){return;}
         const edge=getEdgeAcrossWorkbenchCanvases(S.selEdge);
         renderEdgeTestPointPanel(edge);
       });

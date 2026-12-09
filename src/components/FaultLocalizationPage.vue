@@ -25,6 +25,29 @@ const pointStates = ref({});
  * 初始化来源：ref；调用结果作为该变量的初始值。
  */
 const diagnosis = ref(null);
+let diagnosisSequence = 0;
+
+/** Write copyable timing records to the browser console; all durations use the same monotonic clock. */
+function logDiagnosisTiming(event, diagnosisId, details = {}) {
+  const timestampMs = Date.now();
+  console.info(`[fault-localization] ${JSON.stringify({
+    event, diagnosisId, execution: 'frontend',
+    timestamp: new Date(timestampMs).toISOString(), timestampMs, ...details
+  })}`);
+}
+
+/** Convert the algorithm's monotonic samples to timestamps after measurement, excluding log formatting. */
+function calculationTiming(startedAt, endedAt) {
+  const calculationStartedAtMs = performance.timeOrigin + startedAt;
+  const calculationEndedAtMs = performance.timeOrigin + endedAt;
+  return {
+    calculationStartedAt: new Date(calculationStartedAtMs).toISOString(),
+    calculationEndedAt: new Date(calculationEndedAtMs).toISOString(),
+    calculationStartedAtMs,
+    calculationEndedAtMs,
+    calculationDurationMs: endedAt - startedAt
+  };
+}
 /**
  * 所选故障标识（selectedFaultId）。
  * 初始化来源：ref；调用结果作为该变量的初始值。
@@ -191,12 +214,43 @@ function diagnose() {
    */
   if (!canDiagnose.value) return;
   const startedAt = performance.now();
-  const result = diagnoseDMatrixFaultCombinations(model.value, pointStates.value);
+  const diagnosisId = `diagnosis-${Date.now()}-${++diagnosisSequence}`;
+  logDiagnosisTiming('diagnosis-start', diagnosisId, {
+    pointCount: points.value.length, faultCount: model.value.rows?.length || 0
+  });
+  let result;
+  let calculationEndedAt;
+  const calculationStartedAt = performance.now();
+  try {
+    result = diagnoseDMatrixFaultCombinations(model.value, pointStates.value);
+    calculationEndedAt = performance.now();
+  } catch (error) {
+    calculationEndedAt = performance.now();
+    logDiagnosisTiming('diagnosis-error', diagnosisId, {
+      ...calculationTiming(calculationStartedAt, calculationEndedAt),
+      totalDurationMs: performance.now() - startedAt, message: String(error?.message || error)
+    });
+    throw error;
+  }
+  const timing = calculationTiming(calculationStartedAt, calculationEndedAt);
   diagnosis.value = {
     ...result,
-    durationMs: performance.now() - startedAt
+    durationMs: timing.calculationDurationMs
   };
   selectedFaultId.value = result.candidates[0]?.faultId || '';
+  logDiagnosisTiming('diagnosis-result', diagnosisId, {
+    ...timing, totalDurationMs: performance.now() - startedAt,
+    candidateCount: result.candidates.length, allNormal: result.allNormal
+  });
+  const publishedDiagnosis = diagnosis.value;
+  nextTick(() => {
+    // A reset, close or newer diagnosis may supersede this result before the DOM update.
+    if (!isOpen.value || diagnosis.value !== publishedDiagnosis) return;
+    logDiagnosisTiming('diagnosis-rendered', diagnosisId, {
+      ...timing, totalDurationMs: performance.now() - startedAt,
+      candidateCount: result.candidates.length
+    });
+  });
 }
 
 /**

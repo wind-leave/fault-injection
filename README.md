@@ -20,6 +20,12 @@ https://blank1cheng.github.io/uav-fault-platform/
 
 使用容器部署时，参见 [Docker 部署说明](docs/Docker部署说明.md)。项目提供 `Dockerfile`、`compose.yaml` 和 Nginx 配置，可通过 `docker compose up -d --build` 构建并启动前后端，默认访问 `http://127.0.0.1:8080/`。
 
+故障定位的诊断耗时日志在访问平台的浏览器中查看：按 `F12` 打开开发者工具，进入 Console（控制台），启用 Info 级别并筛选 `fault-localization`，然后点击“开始诊断”。每次诊断使用同一个 `diagnosisId` 输出 `diagnosis-start`（开始）、`diagnosis-result`（计算结果就绪）、`diagnosis-rendered`（结果已更新到页面 DOM）。`timestamp` 是 UTC ISO 时间戳，`timestampMs` 是 Unix 毫秒时间戳；`calculationDurationMs` 是算法计算耗时，`totalDurationMs` 是从诊断处理开始到对应阶段的总耗时，使用浏览器单调时钟计算。比较前两条可定位结果就绪时间，最后一条的总耗时还包含页面 DOM 更新，但不保证屏幕像素已绘制。页面中“诊断用时”仍显示算法计算耗时。需要跨刷新查看时先开启控制台的 Preserve log（保留日志），需要留存时从控制台保存日志。
+
+算法本身的起止时间在 `diagnosis-result` 记录中查看：`calculationStartedAt` / `calculationEndedAt` 是开始、结束的 UTC ISO 时间戳，`calculationStartedAtMs` / `calculationEndedAtMs` 是对应的 Unix 毫秒时间戳，可包含小数。算法调用前后立即采集 `performance.now()`，两次采样相减得到 `calculationDurationMs`，通过 `performance.timeOrigin` 转换为上述起止时间戳；日期格式化及日志输出均在计时区间之外。ISO 字符串精确到毫秒，算法小于 1 ms 时显示的起止时间可能相同，应以 `calculationDurationMs` 为准。`diagnosis-rendered` 复用同一组算法起止时间；算法抛出异常时，`diagnosis-error` 也记录其起止时间。
+
+Docker 部署后，上述诊断仍在浏览器执行，日志仍在浏览器 Console 中，未自动发送到后端或持久化。容器日志可在 Compose 配置所在目录运行 `docker compose logs -f --timestamps backend frontend` 查看，其中是后端服务及前端 Nginx 的输出，不包含浏览器诊断记录。要在容器日志中统一查看这些诊断时间戳，需要额外增加前端日志上报和后端记录接口。
+
 Docker 交付包使用 `deploy/compose.delivery.yaml` 和 `deploy/docker.delivery.env.example`，交付时分别改名为 `compose.yaml`、`.env`；交付目录中的 `backend/` 直接放外部组件，`public/` 直接放显控 JSON。源码构建使用项目根目录的 Compose 配置，打包复制关系见 [离线交付说明](docs/Docker部署说明.md#6-导出到离线电脑)。
 
 仓库已直接提供 [Docker 运行交付目录](output/docker-delivery/README.md)，包含可运行的 `compose.yaml`、仅含公开默认值的 `.env`、空的外部组件包及显控配置。构建镜像并将 `docker-images.tar` 放入该目录后，即可整体复制到目标机器。

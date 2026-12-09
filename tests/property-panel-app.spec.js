@@ -26,6 +26,26 @@ async function mountWorkbench() {
   return wrapper;
 }
 
+async function openEdgeTestPointEditor() {
+  const wrapper = await mountWorkbench();
+  window.doCreateBlankWorkspace();
+  const source = window.createNode('rf_downconverter', 180, 220);
+  const target = window.createNode('instrument_scope', 520, 220);
+  source.injectedFault = { modelId: 'testpoint-bias', name: '测试偏差', layer: 'electrical' };
+  const state = window.__GZ_STATE__;
+  const edge = { id: 'edge-testpoint-click', lineType: 'normal', sourceNodeId: source.id,
+    targetNodeId: target.id, sourcePortIndex: 0, targetPortIndex: 0 };
+  state.modelEdges.push(edge);
+  state.diagnosticTestPoints = [{ pointId: 'tp-click', edgeId: edge.id, name: '输出测点',
+    pointType: 'virtual', detects: ['testpoint-bias'] }];
+  window.renderModelNodes();
+  window.renderEdges();
+  window.selectEdge(edge.id);
+  window.setPropertyPanelTab('testpoints');
+  await flushRuntime();
+  return { wrapper, edge, state };
+}
+
 function setFieldValue(selector, value, eventName = 'input') {
   const field = document.querySelector(selector);
   expect(field).not.toBeNull();
@@ -298,6 +318,79 @@ describe('property panel interaction', () => {
     expect(document.getElementById('pd')?.textContent).not.toContain('当前连线可注入协议层故障。');
 
     wrapper.unmount();
+  });
+
+  it('toggles detectable faults by clicking their visible labels and persists the selection', async () => {
+    const { wrapper, edge } = await openEdgeTestPointEditor();
+    try {
+      const checkbox = document.querySelector('[data-edge-testpoint-fault="testpoint-bias"]');
+      expect(checkbox?.checked).toBe(true);
+      checkbox.closest('label').querySelector('span').click();
+      await flushRuntime();
+      expect(document.querySelector('[data-edge-testpoint-fault="testpoint-bias"]').checked).toBe(false);
+      document.querySelector('[data-save-edge-testpoint]').click();
+      await flushRuntime();
+      expect(window.__GZ_TEST_POINT_AUTHORING__.getContext(edge.id).points[0].detects).toEqual([]);
+      expect(document.querySelector('[data-edge-testpoint-fault="testpoint-bias"]').checked).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('opens enum scenarios on selection without losing unsaved point fields or fault selections', async () => {
+    const { wrapper, edge } = await openEdgeTestPointEditor();
+    try {
+      setFieldValue('[data-edge-testpoint-name]', '待保存的测点');
+      document.querySelector('[data-edge-testpoint-fault]').closest('label').click();
+      const condition = document.querySelector('[data-edge-testpoint-condition]');
+      const key = condition.dataset.edgeTestpointCondition;
+      condition.closest('label').querySelector('span').click();
+      await flushRuntime();
+      expect(document.querySelectorAll('[data-edge-testpoint-rule-scenario]')).toHaveLength(2);
+      expect(document.querySelector('[data-edge-testpoint-name]').value).toBe('待保存的测点');
+      expect(document.querySelector('[data-edge-testpoint-fault]').checked).toBe(false);
+      document.querySelector('[data-edge-testpoint-rule-fault]').closest('label').click();
+      window.renderPropertyPanel(edge);
+      await flushRuntime();
+      expect(Array.from(document.querySelectorAll('[data-edge-testpoint-rule-fault]'), (input) => input.checked)).toEqual([true, false]);
+      expect(window.__GZ_TEST_POINT_AUTHORING__.getContext(edge.id).points[0].conditionKeys || []).toEqual([]);
+      document.querySelector('[data-save-edge-testpoint]').click();
+      await flushRuntime();
+      const point = window.__GZ_TEST_POINT_AUTHORING__.getContext(edge.id).points[0];
+      expect(point.conditionKeys).toEqual([key]);
+      expect(point.detectabilityRules.map((rule) => rule.detectable)).toEqual([true, false]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('preserves pending point edits when the selected edge inspector is refreshed', async () => {
+    const { wrapper, edge } = await openEdgeTestPointEditor();
+    try {
+      setFieldValue('[data-edge-testpoint-name]', '刷新前的草稿');
+      document.querySelector('[data-edge-testpoint-fault]').closest('label').click();
+      window.renderPropertyPanel(edge);
+      await flushRuntime();
+      expect(document.querySelector('[data-edge-testpoint-name]').value).toBe('刷新前的草稿');
+      expect(document.querySelector('[data-edge-testpoint-fault]').checked).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('clears an inspector draft when the same point is saved through the full authoring page', async () => {
+    const { wrapper, edge } = await openEdgeTestPointEditor();
+    try {
+      setFieldValue('[data-edge-testpoint-name]', '侧栏草稿');
+      document.querySelector('[data-edge-testpoint-fault]').closest('label').click();
+      const point = window.__GZ_TEST_POINT_AUTHORING__.getContext(edge.id).points[0];
+      expect(window.__GZ_TEST_POINT_AUTHORING__.save(edge.id, { ...point, name: '页面保存的测点' }).ok).toBe(true);
+      await flushRuntime();
+      expect(document.querySelector('[data-edge-testpoint-name]').value).toBe('页面保存的测点');
+      expect(document.querySelector('[data-edge-testpoint-fault]').checked).toBe(true);
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it('exports unique simulation module IDs as device and connection IDs', async () => {

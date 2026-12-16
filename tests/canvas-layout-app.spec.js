@@ -567,6 +567,39 @@ describe('canvas layout cleanup', () => {
     wrapper.unmount();
   });
 
+  it('writes saved specifications directly on the corresponding devices in the result JSON', async () => {
+    const wrapper = mount(App, { attachTo: document.body });
+    await flushRuntime();
+    window.doCreateBlankWorkspace();
+    const first = window.createNode('simulation_block', 180, 220);
+    const second = window.createNode('simulation_block', 480, 220);
+    const third = window.createNode('simulation_block', 780, 220);
+    first.templateId = 'unique-module';
+    second.templateId = third.templateId = 'repeated-module';
+    const save = window.__GZ_DEVICE_SPECIFICATIONS__.save;
+    save(first.id, 'operationRequirements', ['检查输入', '记录参数']);
+    save(first.id, 'allowedInstruments', ['数字万用表', '示波器']);
+    save(second.id, 'allowedInstruments', ['示波器']);
+    window.__GZ_STATE__.simDone = true;
+    const write = vi.fn();
+    vi.stubGlobal('showSaveFilePicker', async () => ({
+      name: 'result.json', createWritable: async () => ({ write, close: vi.fn() })
+    }));
+
+    expect((await window.doSaveRes()).ok).toBe(true);
+    const { devices } = JSON.parse(write.mock.calls[0][0]).publicData.renderData;
+    expect(devices.find((device) => device.id === 'unique-module')).toMatchObject({
+      operationRequirements: ['检查输入', '记录参数'], allowedInstruments: ['数字万用表', '示波器']
+    });
+    expect(devices.find((device) => device.id === second.id)).toMatchObject({
+      operationRequirements: [], allowedInstruments: ['示波器']
+    });
+    expect(devices.find((device) => device.id === third.id)).toMatchObject({
+      operationRequirements: [], allowedInstruments: []
+    });
+    wrapper.unmount();
+  });
+
   it('does not export a simulation result when the save dialog is cancelled', async () => {
     const wrapper = mount(App, { attachTo: document.body });
     await flushRuntime();

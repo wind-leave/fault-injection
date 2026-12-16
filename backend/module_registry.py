@@ -95,6 +95,7 @@ class RegisteredModule:
     inputs: tuple
     outputs: tuple
     parameters: dict
+    cacheable: bool = False
 
     # Create one reusable call plan for a simulation node.
     # 返回路径：PreparedModuleCall(self)。
@@ -428,6 +429,7 @@ class ModuleRegistry:
                         inputs=tuple(item.get("inputs", [])),
                         outputs=tuple(item.get("outputs", [])),
                         parameters=item.get("parameters", {}),
+                        cacheable=item["importPath"].startswith("backend.builtin_modules."),
                     )
                 )
         registry = cls(modules)
@@ -444,6 +446,7 @@ class ModuleRegistry:
                     module_id=item["moduleId"], import_path=item["importPath"],
                     entry_function=item["entryFunction"], inputs=tuple(item["inputs"]),
                     outputs=tuple(item["outputs"]), parameters=item["parameters"],
+                    cacheable=item["moduleId"] in replaceable_modules,
                 )
             registry.discovered_components = components
             registry.discovery_errors = errors

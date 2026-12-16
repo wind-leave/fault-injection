@@ -11,6 +11,7 @@ import ast
 import json
 import keyword
 import math
+import re
 from pathlib import Path
 
 
@@ -83,6 +84,25 @@ def _number(value, field):
     if not finite:
         raise ValueError(f"{field} must be a finite number")
     return value
+
+
+def _power_input(value):
+    """Normalize the single template supply before publishing it to the catalog."""
+    if not isinstance(value, dict) or value.keys() != {"supplyType", "Voltage"}:
+        raise ValueError("powerInput must contain exactly supplyType and Voltage")
+    supply = value["supplyType"]
+    if not isinstance(supply, str) or supply.strip().upper() not in ("AC", "DC"):
+        raise ValueError("powerInput.supplyType must be AC or DC")
+    voltage = value["Voltage"]
+    if isinstance(voltage, str):
+        match = re.fullmatch(r"\s*(\d+(?:\.\d+)?|\.\d+)\s*[Vv]?\s*", voltage)
+        if not match:
+            raise ValueError("powerInput.Voltage must be a voltage such as 28 or '28V'")
+        voltage = float(match.group(1))
+    voltage = _number(voltage, "powerInput.Voltage")
+    if voltage < 0:
+        raise ValueError("powerInput.Voltage must be non-negative")
+    return {"supplyType": supply.strip().upper(), "Voltage": voltage}
 
 
 # 端口集合（_ports）。
@@ -348,6 +368,8 @@ def _read_component(path, package):
     }
     if type(component["requiresPower"]) is not bool:
         raise ValueError("requiresPower must be true or false")
+    if component["requiresPower"] and "powerInput" in metadata:
+        component["powerInput"] = _power_input(metadata["powerInput"])
     if not isinstance(component["faultSlots"], list) or any(not isinstance(slot, dict) for slot in component["faultSlots"]):
         raise ValueError("faultSlots must be a list of objects")
     json.dumps(component, allow_nan=False)

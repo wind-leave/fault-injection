@@ -14237,6 +14237,15 @@ function buildSimulationResultDeviceIds(nodes=[]){
   }));
 }
 
+// 图谱按画布节点 ID 保存规范，导出设备 ID 可能已替换为模块 ID。
+function getDeviceSpecifications(nodeId){
+  const spec=S.diagnosticModel?.deviceSpecifications?.[nodeId];
+  return {
+    operationRequirements:Array.isArray(spec?.operationRequirements)?spec.operationRequirements:[],
+    allowedInstruments:Array.isArray(spec?.allowedInstruments)?spec.allowedInstruments:[]
+  };
+}
+
 /**
  * Build simulation render data snapshot.
  * @param actualScopeSamples Actual scope samples supplied by the caller.
@@ -14275,6 +14284,7 @@ function buildSimulationRenderDataSnapshot(actualScopeSamples,actualInstrumentSa
     id:exportDeviceIdByNodeId.get(node.id)||node.id,
     displayName:node.props?.name||node.name||node.id,
     type:node.type,
+    ...getDeviceSpecifications(node.id),
     channels:node.type==='display_console'
       ?buildDisplayConsoleRenderChannels(node,componentOutputs)
       :buildRenderDataChannelsForNode(node,actualScopeSamples,actualInstrumentSamples),
@@ -45852,14 +45862,12 @@ function decorateDataflowEdges(){
       /**
        * Callback for diagnosticNodes.forEach within buildLiveDiagnosticKnowledgeGraph.
        * @param node Component or canvas-node record.
-       * Delegates to getState, addNode, arr.
+       * Delegates to getState, addNode, getDeviceSpecifications.
        */
-      const specifications=getState().diagnosticModel?.deviceSpecifications?.[node?.id]||{};
       addNode('component',node?.id,node?.props?.name||node?.name||node?.label||node?.id,{
         componentType:node?.type,
         canvasId:node?.canvasId||getState().activeCanvasId,
-        operationRequirements:arr(specifications.operationRequirements),
-        allowedInstruments:arr(specifications.allowedInstruments)
+        ...getDeviceSpecifications(node?.id)
       });
     });
     diagnosticEdges.forEach(edge=>{

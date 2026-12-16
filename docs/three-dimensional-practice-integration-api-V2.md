@@ -126,6 +126,8 @@ POST /api/practice/session/{practiceSessionId}/submit
         "id": "attitude-command",
         "displayName": "姿态指令",
         "type": "simulation_block",
+        "operationRequirements": ["检查输入", "记录参数"],
+        "allowedInstruments": ["数字万用表", "示波器"],
         "channels": {},
         "measurementPorts": {
           "inputs": [],
@@ -199,6 +201,8 @@ POST /api/practice/session/{practiceSessionId}/submit
 | --- | --- |
 | `modelRevision` | 模型版本，初始值为 `0` |
 | `renderData.devices` | 三维端用于构建设备的公开数据，不含示波器等测量仪器 |
+| `renderData.devices[].operationRequirements` | 规范细则图谱中该设备已保存的操作要求，每条为一个字符串，未填写时为 `[]` |
+| `renderData.devices[].allowedInstruments` | 该设备允许使用的测量仪器名称，按图谱保存顺序排列，未填写时为 `[]` |
 | `renderData.devices[].measurementPorts` | 当前组件上被设置测点的端口声明，按 `inputs` 和 `outputs` 分开保存；未设置测点的组件不含该字段 |
 | `measurementPorts.*[].portId` | 被设置测点的输入或输出端口 ID |
 | `measurementPorts.*[].elementNames` | 该端口被设置测点的元素名称；向量端口保存选中的向量元素名，标量端口保存组件“参数配置”中设置的端口元素名；同一端口存在多个测点时合并、去重并保持首次出现顺序 |

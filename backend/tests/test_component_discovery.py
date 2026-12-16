@@ -68,6 +68,44 @@ class ComponentDiscoveryTests(unittest.TestCase):
         self.assertEqual(component["parameters"][0]["default"], 3)
         self.assertEqual(ModuleRegistry.builtin_manifest_path().read_bytes(), manifest)
 
+    def test_power_input_requires_explicit_opt_in(self):
+        for config in ({}, {"requiresPower": False}):
+            with self.subTest(config=config):
+                self.write_component(metadata={**self.metadata, **config, "powerInput": "ignored"})
+                registry = self.registry()
+                self.assertEqual(registry.discovery_errors, [])
+                component, = registry.discovered_components
+                self.assertFalse(component["requiresPower"])
+                self.assertNotIn("powerInput", component)
+
+    def test_custom_supply_is_only_catalog_metadata(self):
+        for voltage in (115.5, "115.5V", "115.5 V"):
+            with self.subTest(voltage=voltage):
+                self.write_component(metadata={
+                    **self.metadata, "requiresPower": True,
+                    "powerInput": {"supplyType": "AC", "Voltage": voltage},
+                })
+                registry = self.registry()
+                self.assertEqual(registry.discovery_errors, [])
+                component, = registry.discovered_components
+                self.assertEqual(component["powerInput"], {"supplyType": "AC", "Voltage": 115.5})
+                self.assertEqual(registry.require("discovered_test_gain").inputs, ("signal",))
+
+    def test_legacy_power_default_and_bad_supply_definitions(self):
+        powered = {**self.metadata, "requiresPower": True}
+        self.write_component(metadata=powered)
+        registry = self.registry()
+        self.assertEqual(registry.discovery_errors, [])
+        self.assertNotIn("powerInput", registry.discovered_components[0])
+        for supply in (None, [], {}, {"supplyType": "AC"}, {"supplyType": "X", "Voltage": 24},
+                       {"supplyType": "DC", "voltage": 24}, {"supplyType": "DC", "Voltage": 24, "name": "x"},
+                       *({"supplyType": "DC", "Voltage": v} for v in (-1, True, "24VAC", "nan", "12/24V"))):
+            with self.subTest(supply=supply):
+                self.write_component(metadata={**powered, "powerInput": supply})
+                registry = self.registry()
+                error, = registry.discovery_errors
+                self.assertIn("powerInput", error["message"])
+
     def test_bad_components_do_not_hide_valid_components(self):
         self.write_component()
         self.write_component("duplicate", {**self.metadata, "moduleId": "gain"})

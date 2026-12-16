@@ -19,6 +19,55 @@ from backend.tests.fixtures import valid_package
 
 
 class SimulationEngineTests(unittest.TestCase):
+    def test_legacy_unused_output_keeps_its_fault_run_default(self):
+        package = valid_package()
+        package["nodes"][0]["outputs"].append({"name": "unused"})
+        package["reportedNodeIds"] = ["source-1"]
+        package["faultInstances"] = [{
+            "faultId": "bias", "targetId": "sim-1", "faultType": "sensor_bias",
+            "parameters": {"bias": 0.25},
+        }]
+        graph = compile_graph(package, ModuleRegistry.from_builtin_manifest())
+        sample = SimulationSession(graph).step()["componentOutputs"]["steps"][0]
+        self.assertEqual(sample["actual"]["source-1"], {"out": 1.0, "unused": 0.0})
+        self.assertEqual(sample["reference"]["source-1"], {"out": 1.0})
+
+    def test_batch_edits_retarget_fault_and_preserve_edge_history(self):
+        package = valid_package()
+        package["faultInstances"] = [{
+            "faultId": "edit", "faultType": "sensor_bias", "targetId": "sim-1",
+            "parameters": {"bias": 3.0}, "enabled": True,
+        }]
+        graph = compile_graph(package, ModuleRegistry.from_builtin_manifest())
+        session = SimulationSession(graph)
+        first = session.step()
+        self.assertEqual(first["curves"]["channels"]["scope-1.ch1.actual"], [4.0])
+        graph.nodes["source-1"].parameters["value"] = 5.0
+        graph.fault_instances[0].update(targetId="edge-sim-scope", faultType="link_loss")
+        second = session.step()
+        self.assertEqual(second["componentOutputs"]["steps"][0]["edgeValues"]["edge-sim-scope"],
+                         {"source": 5.0, "target": 4.0})
+        graph.fault_instances[0]["enabled"] = False
+        third = session.step()
+        self.assertEqual(third["curves"]["channels"]["scope-1.ch1.actual"], [5.0])
+        self.assertNotIn("edgeValues", third["componentOutputs"]["steps"][0])
+
+    def test_shared_path_vectors_do_not_alias_other_samples_modes_or_feedback(self):
+        package = valid_package()
+        source, component, scope = package["nodes"]
+        source["parameters"]["value"] = [1.25, -0.5]
+        for port in (source["outputs"][0], component["inputs"][0], component["outputs"][0], scope["inputs"][0]):
+            port.update(dataType="vector", vectorLength=2)
+        session = SimulationSession(compile_graph(package, ModuleRegistry.from_builtin_manifest()))
+        result = session.step(2)
+        steps = result["componentOutputs"]["steps"]
+        steps[0]["actual"]["sim-1"]["output"][0] = 99
+        result["curves"]["time"][0] = 99
+        self.assertEqual(steps[0]["reference"]["sim-1"]["output"], [1.25, -0.5])
+        self.assertEqual(steps[1]["actual"]["sim-1"]["output"], [1.25, -0.5])
+        self.assertEqual(session.previous_values[("reference", "sim-1")]["output"], [1.25, -0.5])
+        self.assertEqual(result["componentOutputs"]["time"], [0.0, 0.1])
+
     def test_complex_envelope_pulse_feature_vector_reaches_console_with_seven_elements(self):
         package = {
             "schemaVersion": 1, "packageId": "pulse-features-vector",

@@ -84,6 +84,8 @@ export function syncDiscoveredComponents(components) {
     }
     if (original) originals.set(type, original);
     const electrical = group === 'electrical';
+    const requiresPower = component.requiresPower === true;
+    const supply = requiresPower && component.powerInput;
     entries[type] = createPythonSimulationComponent({
       type,
       group,
@@ -105,7 +107,12 @@ export function syncDiscoveredComponents(components) {
       inputs: component.inputs,
       outputs: component.outputs,
       parameters: component.parameters,
-      requiresPower: component.requiresPower,
+      requiresPower,
+      // Only seed new instances. Without a custom supply the registry keeps its 28 V DC default.
+      powerInputs: supply ? [{
+        name: '电源输入', type: '电源', supplyType: supply.supplyType,
+        voltage: `${supply.Voltage}V`
+      }] : undefined,
       faultSlots: component.faultSlots,
       executionMode: 'backend',
       sourceKind: 'builtin',

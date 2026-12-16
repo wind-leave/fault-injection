@@ -24,6 +24,7 @@ from backend.practice import (
 )
 from backend.schemas import SimulationBackendError
 from backend.simulation_engine import SimulationSession, run_simulation
+from backend.simulation_scheduler import SimulationScheduler
 
 
 # 模块配置 MAX_REQUEST_BYTES：最大值请求BYTES。
@@ -147,10 +148,14 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
     # Delegates to ModuleRegistry.from_manifests, ModuleRegistry.builtin_manifest_path.
     def _load_component_registry(self):
         """Reload both shipped modules and the persistent custom component catalog."""
-        return ModuleRegistry.from_manifests([
+        registry = ModuleRegistry.from_manifests([
             ModuleRegistry.builtin_manifest_path(),
             self.component_registrar.manifest_path,
         ], discover=True)
+        scheduler = getattr(self.server, "simulation_scheduler", None)
+        if scheduler is not None:
+            scheduler.invalidate()
+        return registry
 
     # 发送JSON（_send_json）。
     # 参数 status_code：状态代码。
@@ -1035,6 +1040,7 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
                 studentid=studentid,
                 jobid=jobid,
                 display_console_devices=render_data.get("devices") if isinstance(render_data, dict) else None,
+                simulation_scheduler=getattr(self.server, "simulation_scheduler", None),
             )
             result = session.initial_response()
         except Exception:
@@ -1455,6 +1461,19 @@ class _SessionReaper:
         self.thread.join(timeout=max(1.0, self.interval_seconds + 1.0))
 
 
+class SimulationHTTPServer(ThreadingHTTPServer):
+    # Allow a classroom to connect simultaneously without overflowing the listen queue.
+    request_queue_size = 128
+
+    def __init__(self, address, handler=SimulationBackendHandler, *, scheduler=None):
+        self.simulation_scheduler = scheduler or SimulationScheduler.from_environment()
+        super().__init__(address, handler)
+
+    def server_close(self):
+        super().server_close()
+        self.simulation_scheduler.close()
+
+
 # serve（serve）。
 # 参数 host：host；默认 '127.0.0.1'。
 # 参数 port：端口；默认 8766。
@@ -1466,7 +1485,7 @@ class _SessionReaper:
 # Delegates to print, server.serve_forever, reaper.stop.
 # Delegates to server.server_close.
 def serve(host="127.0.0.1", port=8766):
-    server = ThreadingHTTPServer((host, port), SimulationBackendHandler)
+    server = SimulationHTTPServer((host, port))
     reaper = _SessionReaper(SimulationBackendHandler)
     reaper.start()
     print(f"Simulation backend listening on http://{host}:{port}")

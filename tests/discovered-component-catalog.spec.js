@@ -5,6 +5,10 @@ import { COMPONENT_GROUPS, COMPONENT_REGISTRY } from '../src/services/componentR
 import { registerAuthoredComponent, removeAuthoredComponent } from '../src/services/authoredComponentCatalogService.js';
 import { applyFlightModelPackage, buildFlightModelPackage, validateFlightModelPackage } from '../src/services/flightModelPackageService.js';
 import { buildBackendExecutablePackage } from '../src/services/backendExecutablePackageService.js';
+import {
+  readSimulationBlockValuesFromPanel,
+  renderSimulationBlockFieldsFromSchema
+} from '../src/services/simulationPropertyPanelSchema.js';
 import { loadPaletteMenuRuntimeConfig, PALETTE_MENU_CONFIG_URL } from '../src/services/paletteMenuRuntimeConfig.js';
 import {
   loadDiscoveredComponents,
@@ -40,6 +44,48 @@ afterEach(() => {
 });
 
 describe('discovered component catalog', () => {
+  it.each([
+    [undefined, { supplyType: 'AC', Voltage: 115 }, []],
+    [false, { supplyType: 'AC', Voltage: 115 }, []],
+    [true, undefined, [{ supplyType: 'DC', voltage: '28V' }]],
+    [true, { supplyType: 'DC', Voltage: 12 }, [{ supplyType: 'DC', voltage: '12V' }]],
+    [true, { supplyType: 'AC', Voltage: 115.5 }, [{ supplyType: 'AC', voltage: '115.5V' }]]
+  ])('initializes a supply only for explicitly powered templates (%#)', (requiresPower, powerInput, expected) => {
+    syncDiscoveredComponents([{ ...component, requiresPower, powerInput }]);
+    const entry = COMPONENT_REGISTRY.test_auto_gain;
+    expect(entry.defaults.powerInputs).toEqual(expected.map((port) => ({ name: '电源输入', type: '电源', ...port })));
+    expect(entry.ports.inputs).toHaveLength(1);
+  });
+
+  it('keeps a saved instance override separate from template supply defaults', () => {
+    syncDiscoveredComponents([{ ...component, requiresPower: true, powerInput: { supplyType: 'AC', Voltage: 115 } }]);
+    const entry = COMPONENT_REGISTRY.test_auto_gain;
+    const node = {
+      id: 'supply-test', type: entry.nodeType, templateId: entry.templateId,
+      props: structuredClone(entry.defaults), ports: structuredClone(entry.ports),
+      pythonBinding: structuredClone(entry.pythonBinding)
+    };
+    const snapshot = { modelNodes: [node], modelEdges: [] };
+    expect(buildBackendExecutablePackage(snapshot).nodes[0].powerInputs)
+      .toMatchObject([{ supplyType: 'AC', voltage: '115V' }]);
+    const panel = document.createElement('div');
+    const helpers = { binding: node.pythonBinding };
+    panel.innerHTML = renderSimulationBlockFieldsFromSchema(node, helpers);
+    const type = panel.querySelector('[data-simulation-power-type="0"]');
+    const voltage = panel.querySelector('[data-simulation-power-voltage="0"]');
+    expect(type.value).toBe('AC');
+    expect(voltage.value).toBe('115');
+    type.value = 'DC';
+    voltage.value = '24';
+    node.props.powerInputs = readSimulationBlockValuesFromPanel(node, panel, helpers).values.powerInputs;
+    const model = buildFlightModelPackage({ meta: { modelId: 'supply', modelName: 'supply' }, snapshot });
+    const restored = applyFlightModelPackage(JSON.parse(JSON.stringify(model)));
+    expect(restored.ok).toBe(true);
+    expect(buildBackendExecutablePackage(restored.snapshot).nodes[0].powerInputs)
+      .toMatchObject([{ supplyType: 'DC', voltage: '24V' }]);
+    expect(entry.defaults.powerInputs).toMatchObject([{ supplyType: 'AC', voltage: '115V' }]);
+  });
+
   it('keeps both hidden groups empty after automatic and authored components are loaded', async () => {
     componentGroups.forEach((group) => { group.componentsVisible = false; });
     const wrapper = mount(LeftPalette);

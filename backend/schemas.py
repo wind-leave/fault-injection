@@ -62,6 +62,10 @@ class SimulationBackendError(Exception):
         # 初始化值：message。
         self.message = message
 
+    def __reduce__(self):
+        # ProcessPoolExecutor must reconstruct the same public error in the API process.
+        return type(self), (self.error_code, self.field, self.message)
+
     # 转换为响应（to_response）。
     # 参数 run_id：运行标识；默认 ''。
     # 返回字段：runId（运行标识）、status（状态）、errorCode（错误代码）、field（字段）、message（消息）。
@@ -127,6 +131,8 @@ def ensure_list(value, field):
 # Delegates to math.isfinite, SimulationBackendError.
 # Raises SimulationBackendError('INVALID_SCHEMA', field, f'{field} must be a finite number').
 def ensure_number(value, field):
+    if type(value) is float and math.isfinite(value):
+        return value
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
         raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} must be a finite number")
     return float(value)
@@ -233,11 +239,20 @@ def ensure_rf_complex_envelope_batch(value, field):
 # Raises SimulationBackendError('INVALID_SCHEMA', field, f'{field} must not be an empty vector').
 def ensure_signal_value(value, field):
     """Validate a scalar, numeric vector, RF frame, or collection of RF frames."""
+    if type(value) is float and math.isfinite(value):
+        return value
     if isinstance(value, dict):
         return ensure_rf_complex_envelope(value, field)
     if isinstance(value, list):
         if not value:
             raise SimulationBackendError("INVALID_SCHEMA", field, f"{field} must not be an empty vector")
+        # Normalized vectors still need finite checks and independent ownership.
+        # Construct indexed error paths only for values requiring normalization.
+        for item in value:
+            if type(item) is not float or not math.isfinite(item):
+                break
+        else:
+            return value.copy()
         if all(isinstance(item, dict) for item in value):
             return ensure_rf_complex_envelope_batch(value, field)
         return [ensure_number(item, f"{field}[{index}]") for index, item in enumerate(value)]

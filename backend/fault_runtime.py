@@ -40,6 +40,27 @@ class FaultRuntime:
         # 实例状态 self.disconnected_edge_ids：已断开连线标识集合。
         # 初始化值：set()。
         self.disconnected_edge_ids = set()
+        self._batch_targets = None
+
+    def for_batch(self):
+        """Index faults in declaration order for one synchronous step request.
+
+        A shallow view shares the session's mutable delay queues, frozen values
+        and event sets. The index itself never survives a parameter/target edit.
+        """
+        if not self.fault_instances:
+            return self
+        view = copy.copy(self)
+        view._batch_targets = {}
+        for fault in self.fault_instances:
+            if fault.get("enabled", True):
+                view._batch_targets.setdefault(fault.get("targetId"), []).append(fault)
+        return view
+
+    def _target_faults(self, target_id):
+        if self._batch_targets is None:
+            return self.fault_instances
+        return self._batch_targets.get(target_id, ())
 
     # 断开连线（disconnect_edge）。
     # 参数 edge_id：连线标识。
@@ -621,8 +642,12 @@ class FaultRuntime:
     # Delegates to copy.deepcopy, self._is_active, self._matches_node_signal.
     # Delegates to self._apply_signal_fault.
     def apply_node_input(self, node_id, input_name, value, time):
+        faults = self._target_faults(node_id)
+        if self._batch_targets is not None and not faults:
+            # The evaluator already allocated a private input for this edge.
+            return value
         result = copy.deepcopy(value)
-        for fault in self.fault_instances:
+        for fault in faults:
             if not self._is_active(fault, time):
                 continue
             if self._matches_node_signal(fault, node_id, "inputs", input_name, False):
@@ -669,7 +694,7 @@ class FaultRuntime:
     # Delegates to self._parameter_keys, result.get, self._apply_parameter_fault.
     def apply_node_parameters(self, node_id, parameters, time):
         result = dict(parameters or {})
-        for fault in self.fault_instances:
+        for fault in self._target_faults(node_id):
             if fault.get("targetId") != node_id or not self._is_active(fault, time):
                 continue
             if not self._is_module_parameter_fault(fault):
@@ -701,7 +726,7 @@ class FaultRuntime:
     # Delegates to self._apply_signal_fault.
     def apply_node_output(self, node_id, value, time, output_name=None, is_primary=True):
         result = copy.deepcopy(value)
-        for fault in self.fault_instances:
+        for fault in self._target_faults(node_id):
             if not self._is_active(fault, time):
                 continue
             if not self._matches_node_signal(
@@ -749,7 +774,7 @@ class FaultRuntime:
         if edge_id in self.disconnected_edge_ids:
             state["last"] = self._zero_like(result)
             return copy.deepcopy(state["last"])
-        for fault in self.fault_instances:
+        for fault in self._target_faults(edge_id):
             if fault.get("targetId") != edge_id or not self._is_active(fault, time):
                 continue
             fault_type = fault.get("faultType")

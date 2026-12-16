@@ -89,6 +89,7 @@ class ExecutableGraph:
     step_size: float
     input_plans: dict = field(init=False, repr=False)
     recorded_node_ids: frozenset = field(init=False)
+    remaining_roots: tuple = field(init=False, repr=False)
 
     # 提交初始化（__post_init__）。
     # 无显式返回数据；主要通过状态更新或下游调用完成处理。
@@ -117,6 +118,29 @@ class ExecutableGraph:
                 selected.add(edge.source_node_id)
         object.__setattr__(self, "input_plans", plans)
         object.__setattr__(self, "recorded_node_ids", frozenset(selected))
+
+        # Measurements run first. Keep the original DFS order for every other
+        # branch, including feedback loops, without revisiting its upstream nodes.
+        covered = set()
+
+        def cover(node_id):
+            if node_id in covered:
+                return
+            covered.add(node_id)
+            for incoming_edge in plans[node_id][0]:
+                cover(incoming_edge.source_node_id)
+
+        for point in self.measurements:
+            if self.nodes[point.scope_node_id].type != "instrument_scope":
+                cover(point.scope_node_id)
+            elif point.source_edge is not None:
+                cover(point.source_edge.source_node_id)
+        roots = []
+        for node_id in self.nodes:
+            if node_id not in covered:
+                roots.append(node_id)
+                cover(node_id)
+        object.__setattr__(self, "remaining_roots", tuple(roots))
 
 
 # 连线端口（_edge_port）。

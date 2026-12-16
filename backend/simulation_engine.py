@@ -887,36 +887,30 @@ def _copy_normalized_signal(value):
 # Delegates to component_outputs.get, copy.deepcopy, _evaluate_node.
 # Delegates to source_outputs.get, _copy_normalized_signal, fault_runtime.apply_edge_value.
 def _edge_value(graph, edge, mode, time, cache, fault_runtime, module_states, dt, visiting, previous_values, next_values, component_outputs):
-    edge_values = component_outputs.get("edgeValues", {})
     record_edge = mode == "actual" and edge.id in component_outputs.get("faultEdgeIds", ())
-    if record_edge and edge.id in edge_values:
+    if record_edge and edge.id in component_outputs["edgeValues"]:
         # Multiple consumers must not advance a delay/hold fault twice in one step.
-        return copy.deepcopy(edge_values[edge.id]["target"])
-    source_outputs = _evaluate_node(
-        graph,
-        edge.source_node_id,
-        mode,
-        time,
-        cache,
-        fault_runtime,
-        module_states,
-        dt,
-        visiting,
-        previous_values,
-        next_values,
-        component_outputs,
-    )
+        return copy.deepcopy(component_outputs["edgeValues"][edge.id]["target"])
+    source_outputs = cache.get((mode, edge.source_node_id))
+    if source_outputs is None:
+        source_outputs = _evaluate_node(
+            graph, edge.source_node_id, mode, time, cache, fault_runtime, module_states,
+            dt, visiting, previous_values, next_values, component_outputs,
+        )
     value = source_outputs.get(edge.source_output_name, 0.0)
-    if mode != "actual" or (not fault_runtime.fault_instances and edge.id not in fault_runtime.disconnected_edge_ids):
+    if mode != "actual" or (not record_edge and edge.id not in fault_runtime.disconnected_edge_ids):
         # A declared output port validates and normalizes its signal before
         # caching it. Legacy outputs without metadata retain the general copy.
-        if edge.source_output_validated:
-            return _copy_normalized_signal(value)
-        return copy.deepcopy(value)
+        clone = _copy_normalized_signal if edge.source_output_validated else copy.deepcopy
+        if mode == "actual" and fault_runtime.fault_instances:
+            # Keep history for a later loss/delay or reconnect, even on an
+            # unaffected edge. Neither the consumer nor the next step owns it.
+            fault_runtime.edge_state.setdefault(edge.id, {})["last"] = clone(value)
+        return clone(value)
     # The fault runtime owns copies used by delayed, held, or disconnected edges.
     result = fault_runtime.apply_edge_value(edge.id, value, time)
     if record_edge:
-        edge_values[edge.id] = {"source": copy.deepcopy(value), "target": copy.deepcopy(result)}
+        component_outputs["edgeValues"][edge.id] = {"source": copy.deepcopy(value), "target": copy.deepcopy(result)}
     return result
 
 
@@ -1200,10 +1194,11 @@ def _evaluate_node(graph, node_id, mode, time, cache, fault_runtime, module_stat
         inputs[edge.target_port_index] = upstream
 
     output_names = node.output_names
+    target_fault = mode == "actual" and node_id in component_outputs["faultTargets"]
     if node.type == "signal_source":
         value = _source_value(node, time)
         outputs = {output_names[0]: _ensure_port_value(node, "output", 0, value)}
-    elif node.type == "simulation_block" and not _is_powered(graph, node):
+    elif node.type == "simulation_block" and node_id in component_outputs["unpowered"]:
         outputs = _default_outputs(node)
     elif node.type == "simulation_block":
         module_inputs = {}
@@ -1215,24 +1210,23 @@ def _evaluate_node(graph, node_id, mode, time, cache, fault_runtime, module_stat
                 if mode == "actual" and has_faults
                 else input_value
             )
-        if mode == "actual" and has_faults:
-            module_parameters = {
-                name: spec.get("default", 0.0)
-                for name, spec in node.module.parameters.items()
-            }
-            module_parameters.update(node.parameters)
-            module_parameters = fault_runtime.apply_node_parameters(node_id, module_parameters, time)
+        if target_fault:
+            module_parameters = fault_runtime.apply_node_parameters(
+                node_id, component_outputs["faultParameters"][node_id], time
+            )
         else:
             # RegisteredModule resolves missing defaults. Reuse the node's
             # parameter mapping so the prepared call can detect changes.
             module_parameters = node.parameters
-        mode_states = module_states.setdefault(mode, {})
-        module_state = dict(mode_states.get(node_id, {}))
+        mode_states = module_states[mode]
+        module_state = mode_states.get(node_id, {})
         if node.module.module_id == "electrical_ac_dc_matching":
-            input_rms = _input_rated_voltage(graph, node)
+            module_state = module_state.copy()
+            input_rms = component_outputs["ratedInputs"][node_id]
             if input_rms is not None:
                 module_state["ac_input_rms"] = input_rms
         if node.module.module_id == "rf_downconverter":
+            module_state = module_state.copy()
             selected_index = 1 if int(float(module_parameters.get("input_mode", 1))) == 2 else 0
             descriptor = _rf_input_descriptor(graph, node, selected_index, mode, fault_runtime, time)
             if descriptor is None:
@@ -1293,7 +1287,11 @@ def _evaluate_node(graph, node_id, mode, time, cache, fault_runtime, module_stat
         value = inputs[0] if inputs else _default_input_value(node, 0)
         outputs = {output_names[0]: _ensure_port_value(node, "output", 0, value)}
 
-    if mode == "actual" and fault_runtime.fault_instances:
+    # In a fault-bearing run legacy blocks may declare additional ports
+    # without producing them. Preserve their actual-path defaults and checks.
+    if target_fault or (
+        mode == "actual" and fault_runtime.fault_instances and len(outputs) != len(output_names)
+    ):
         for index, output_name in enumerate(output_names):
             outputs[output_name] = fault_runtime.apply_node_output(
                 node_id,
@@ -1309,10 +1307,12 @@ def _evaluate_node(graph, node_id, mode, time, cache, fault_runtime, module_stat
     # previous-step state can share these outputs; reported values are copied
     # when they are added to the public trace.
     cache[key] = outputs
-    next_values[key] = outputs
-    component_outputs.setdefault(mode, {})[node_id] = outputs
+    if next_values is not cache:
+        next_values[key] = outputs
+    if node_id in graph.recorded_node_ids:
+        component_outputs[mode][node_id] = outputs
     visiting.remove(key)
-    return cache[key]
+    return outputs
 
 
 # 时间值集合（_time_values）。
@@ -1439,15 +1439,16 @@ def _empty_channels(graph):
 # Return case: the collection built from the matching entries.
 # Delegates to copy.deepcopy, component_outputs[].items.
 def _reported_component_outputs(graph, component_outputs):
-    selected = graph.recorded_node_ids
-    return {
-        mode: {
-            node_id: copy.deepcopy(outputs)
-            for node_id, outputs in component_outputs[mode].items()
-            if node_id in selected
-        }
-        for mode in ("actual", "reference")
-    }
+    reported = {}
+    for mode in ("actual", "reference"):
+        records = reported[mode] = {}
+        for node_id, outputs in component_outputs[mode].items():
+            node = graph.nodes[node_id]
+            if len(node.output_ports) >= len(node.output_names):
+                records[node_id] = {name: _copy_normalized_signal(value) for name, value in outputs.items()}
+            else:
+                records[node_id] = copy.deepcopy(outputs)
+    return reported
 
 
 # 求值全部组件输出集合（_evaluate_all_component_outputs）。
@@ -1475,7 +1476,8 @@ def _reported_component_outputs(graph, component_outputs):
 # Input component_outputs: Component outputs supplied by the caller.
 # Delegates to _evaluate_node.
 def _evaluate_all_component_outputs(graph, mode, time, cache, fault_runtime, module_states, dt, previous_values, next_values, component_outputs):
-    for node_id in graph.nodes:
+    visiting = set()
+    for node_id in getattr(graph, "remaining_roots", graph.nodes):
         _evaluate_node(
             graph,
             node_id,
@@ -1485,11 +1487,35 @@ def _evaluate_all_component_outputs(graph, mode, time, cache, fault_runtime, mod
             fault_runtime,
             module_states,
             dt,
-            set(),
+            visiting,
             previous_values,
             next_values,
             component_outputs,
         )
+
+
+def _batch_plan(graph, runtime):
+    """Resolve static inputs once per step request, after any interactive edits."""
+    targets = {fault.get("targetId") for fault in runtime.fault_instances if fault.get("enabled", True)}
+    parameters = {}
+    unpowered = set()
+    rated_inputs = {}
+    for node in graph.nodes.values():
+        if node.type != "simulation_block":
+            continue
+        if node.requires_power and not _is_powered(graph, node):
+            unpowered.add(node.id)
+            continue
+        if node.id in targets:
+            defaults = {name: spec.get("default", 0.0) for name, spec in node.module.parameters.items()}
+            parameters[node.id] = {**defaults, **node.parameters}
+        if node.module.module_id == "electrical_ac_dc_matching":
+            rated_inputs[node.id] = _input_rated_voltage(graph, node)
+    return {
+        "faultTargets": targets, "faultParameters": parameters,
+        "unpowered": unpowered, "ratedInputs": rated_inputs,
+        "faultEdgeIds": targets.intersection(edge.id for edge in graph.edges),
+    }
 
 
 # 仿真会话（SimulationSession）。
@@ -1752,24 +1778,26 @@ class SimulationSession:
         channels = _empty_channels(self.graph)
         component_output_steps = []
         events = []
-        edge_ids = {edge.id for edge in self.graph.edges}
-        fault_edge_ids = {
-            fault.get("targetId") for fault in self.fault_runtime.fault_instances
-            if fault.get("enabled", True) and fault.get("targetId") in edge_ids
-        }
-        fault_edges = tuple(edge for edge in self.graph.edges if edge.id in fault_edge_ids)
+        runtime = self.fault_runtime.for_batch()
+        plan = _batch_plan(self.graph, runtime)
+        fault_edges = tuple(edge for edge in self.graph.edges if edge.id in plan["faultEdgeIds"])
+        measurements = [
+            (point, channels[f"{point.id}.actual"], channels[f"{point.id}.reference"])
+            for point in self.graph.measurements
+        ]
 
         for _ in range(sample_count):
             time = _round_time(self.step_index * self.graph.step_size)
             times.append(time)
-            cache = {}
-            next_values = {}
-            component_outputs = {"actual": {}, "reference": {},
-                                 "edgeValues": {}, "faultEdgeIds": fault_edge_ids}
-            events.extend(self.fault_runtime.collect_events(time))
+            # Each evaluated node was already recorded in the step cache.
+            # The same mapping becomes the next feedback state after this step.
+            cache = next_values = {}
+            component_outputs = {**plan, "actual": {}, "reference": {}, "edgeValues": {}}
+            if runtime.fault_instances:
+                events.extend(runtime.collect_events(time))
             single_path = (
                 not actual_only
-                and self.fault_runtime.can_use_single_path()
+                and runtime.can_use_single_path()
                 and not self._paths_diverged
             )
             if not single_path and self._single_path_was_used:
@@ -1779,55 +1807,56 @@ class SimulationSession:
                 self._paths_diverged = True
 
             if actual_only:
-                for measurement in self.graph.measurements:
+                for measurement, actual_samples, _ in measurements:
                     actual = _evaluate_measurement(
                         self.graph, measurement, "actual", time, cache,
-                        self.fault_runtime, self.module_states, self.graph.step_size,
+                        runtime, self.module_states, self.graph.step_size,
                         self.previous_values, next_values, component_outputs,
                     )
-                    channels[f"{measurement.id}.actual"].append(actual)
+                    actual_samples.append(actual)
                 _evaluate_all_component_outputs(
-                    self.graph, "actual", time, cache, self.fault_runtime,
+                    self.graph, "actual", time, cache, runtime,
                     self.module_states, self.graph.step_size, self.previous_values,
                     next_values, component_outputs,
                 )
             elif single_path:
-                for measurement in self.graph.measurements:
+                for measurement, actual_samples, reference_samples in measurements:
                     reference = _evaluate_measurement(
                         self.graph, measurement, "reference", time, cache,
-                        self.fault_runtime, self.module_states, self.graph.step_size,
+                        runtime, self.module_states, self.graph.step_size,
                         self.previous_values, next_values, component_outputs,
                     )
-                    channels[f"{measurement.id}.reference"].append(reference)
-                    channels[f"{measurement.id}.actual"].append(copy.deepcopy(reference))
+                    reference_samples.append(reference)
+                    actual_samples.append(copy.deepcopy(reference))
                 _evaluate_all_component_outputs(
-                    self.graph, "reference", time, cache, self.fault_runtime,
+                    self.graph, "reference", time, cache, runtime,
                     self.module_states, self.graph.step_size, self.previous_values,
                     next_values, component_outputs,
                 )
-                component_outputs["actual"] = copy.deepcopy(component_outputs["reference"])
+                # The public trace copies each mode independently below.
+                component_outputs["actual"] = component_outputs["reference"]
                 self._single_path_was_used = True
             else:
-                for measurement in self.graph.measurements:
+                for measurement, actual_samples, reference_samples in measurements:
                     actual = _evaluate_measurement(
                         self.graph, measurement, "actual", time, cache,
-                        self.fault_runtime, self.module_states, self.graph.step_size,
+                        runtime, self.module_states, self.graph.step_size,
                         self.previous_values, next_values, component_outputs,
                     )
                     reference = _evaluate_measurement(
                         self.graph, measurement, "reference", time, cache,
-                        self.fault_runtime, self.module_states, self.graph.step_size,
+                        runtime, self.module_states, self.graph.step_size,
                         self.previous_values, next_values, component_outputs,
                     )
-                    channels[f"{measurement.id}.actual"].append(actual)
-                    channels[f"{measurement.id}.reference"].append(reference)
+                    actual_samples.append(actual)
+                    reference_samples.append(reference)
                 _evaluate_all_component_outputs(
-                    self.graph, "actual", time, cache, self.fault_runtime,
+                    self.graph, "actual", time, cache, runtime,
                     self.module_states, self.graph.step_size, self.previous_values,
                     next_values, component_outputs,
                 )
                 _evaluate_all_component_outputs(
-                    self.graph, "reference", time, cache, self.fault_runtime,
+                    self.graph, "reference", time, cache, runtime,
                     self.module_states, self.graph.step_size, self.previous_values,
                     next_values, component_outputs,
                 )
@@ -1836,7 +1865,7 @@ class SimulationSession:
             for edge in fault_edges:
                 if edge.id not in component_outputs["edgeValues"]:
                     _edge_value(
-                        self.graph, edge, "actual", time, cache, self.fault_runtime,
+                        self.graph, edge, "actual", time, cache, runtime,
                         self.module_states, self.graph.step_size, set(), self.previous_values,
                         next_values, component_outputs,
                     )
@@ -1858,7 +1887,7 @@ class SimulationSession:
                 "channels": channels,
             },
             "componentOutputs": {
-                "time": [step["time"] for step in component_output_steps],
+                "time": times.copy(),
                 "steps": component_output_steps,
             },
             "events": events,

@@ -810,6 +810,7 @@ class PracticeSession:
         studentid="",
         jobid="",
         display_console_devices=None,
+        simulation_scheduler=None,
     ):
         # 实例状态 self.practice_session_id：实训会话标识。
         # 初始化值：practice_session_id。
@@ -820,6 +821,7 @@ class PracticeSession:
         # 实例状态 self.simulation_session：仿真会话。
         # 初始化值：simulation_session。
         self.simulation_session = simulation_session
+        self.simulation_scheduler = simulation_scheduler
         # 实例状态 self.model_graph：模型图。
         # 初始化值：_clone(model_graph) if isinstance(model_graph, dict) else {}。
         self.model_graph = _clone(model_graph) if isinstance(model_graph, dict) else {}
@@ -967,7 +969,7 @@ class PracticeSession:
         self.latest_physical_measurement_snapshot = None
         # 实例状态 self.latest_simulation_result：latest仿真结果。
         # 初始化值：None。
-        self.latest_simulation_result = None
+        self._latest_result = None
         # 实例状态 self.initial_physical_measurement_snapshot：初始物理测量快照。
         # 初始化值：None。
         self.initial_physical_measurement_snapshot = None
@@ -3960,11 +3962,12 @@ class PracticeSession:
             "virtual_measurements",
             "repair_attempts",
             "latest_physical_measurement_snapshot",
-            "latest_simulation_result",
             "last_activity_at",
         )
         return {
             "simulation": self.simulation_session.create_state_snapshot(),
+            # Reruns replace this read-only trace. Keep it by reference for rollback.
+            "latestResult": self._latest_result,
             "practice": {
                 field: copy.deepcopy(getattr(self, field))
                 for field in session_fields
@@ -3980,8 +3983,44 @@ class PracticeSession:
     # Delegates to copy.deepcopy.
     def _restore_action_transaction_snapshot(self, snapshot):
         self.simulation_session.restore_state_snapshot(snapshot["simulation"])
+        self._latest_result = snapshot["latestResult"]
         for field, value in snapshot["practice"].items():
             setattr(self, field, copy.deepcopy(value))
+
+    @property
+    def latest_simulation_result(self):
+        # Keep large traces packed until explicitly requested. Unpacking creates
+        # a private object and attaches only this learner's session identifiers.
+        if isinstance(self._latest_result, bytes):
+            result = self.simulation_scheduler.unpack_trace(self._latest_result, self.simulation_session.run_id)
+            result["sessionId"] = self.simulation_session_id
+            self._latest_result = result
+        return self._latest_result
+
+    def _rerun_and_build_view(self, include_console):
+        def build_view(trace):
+            view = {"simulationResult": self._build_measurement_result(trace)}
+            if include_console:
+                view["renderData"] = self._build_display_console_render_data(trace)
+            return view
+
+        if self.simulation_scheduler is None:
+            trace = self.simulation_session.run_actual_from_zero()
+            trace["sessionId"] = self.simulation_session_id
+            self._latest_result = trace
+            return build_view(trace)
+
+        # Only inputs used by the two renderers belong here. Observation history,
+        # repair outcomes and evaluation records are local to the practice session.
+        view_inputs = (
+            self.time_unit, self.troubleshooting.d_matrix.get("points"), self.connection_bindings,
+            self.model_graph.get("nodes"), self.diagnostic_conditions,
+            self.display_console_devices if include_console else None,
+        )
+        self._latest_result, view = self.simulation_scheduler.run(
+            self.simulation_session, view_inputs=view_inputs, build_view=build_view
+        )
+        return view
 
     # cached操作结果（_cached_operation_result）。
     # 参数 normalized_action：规范化后的动作。
@@ -4288,9 +4327,7 @@ class PracticeSession:
             previous_snapshot = _clone(self.latest_physical_measurement_snapshot or {})
             # Every model-changing practice action reruns only the current
             # actual path. Measurement actions return before reaching here.
-            simulation_result = self.simulation_session.run_actual_from_zero()
-            simulation_result["sessionId"] = self.simulation_session_id
-            self.latest_simulation_result = _clone(simulation_result)
+            view = self._rerun_and_build_view(action_record.get("actionType") in {"replaceComponent", "replaceWire"})
             snapshot = self._physical_snapshot_from_d_matrix()
             repair_effect = compare_physical_snapshots(previous_snapshot, snapshot)
             invalidated_virtual_point_codes = self._invalidate_virtual_measurements_after_repair(action_application)
@@ -4319,19 +4356,19 @@ class PracticeSession:
                 "practiceSessionId": self.practice_session_id,
                 "simulationSessionId": self.simulation_session_id,
                 "normalizedAction": normalized_action,
-                "simulationResult": self._build_measurement_result(simulation_result),
+                **view,
                 **(
                     {"appliedParameters": _clone(action_application.get("changes") or [])}
                     if action_record.get("actionType") == "adjustDisplayConsoleParameter"
                     else {}
                 ),
             }
-            if action_record.get("actionType") in {"replaceComponent", "replaceWire"}:
-                result["renderData"] = self._build_display_console_render_data(simulation_result)
             if resolved_component_node_id:
-                result["normalizedAction"]["resolvedTarget"] = {
-                    "type": "component",
-                    "id": resolved_component_node_id,
+                # The response includes the resolved target, but retries compare
+                # the original normalized request, without response-only fields.
+                result["normalizedAction"] = {
+                    **normalized_action,
+                    "resolvedTarget": {"type": "component", "id": resolved_component_node_id},
                 }
             return self._remember_operation_result(normalized_action, result)
         except Exception:
@@ -4369,7 +4406,7 @@ class PracticeSession:
                 "measurePoint can only be used for virtual measurement points",
             )
         point_code = action_record.get("pointCode")
-        if isinstance(self.latest_simulation_result, dict):
+        if self._latest_result is not None:
             virtual_measurement = self._d_matrix_measurement_for_point(point_code)
         else:
             virtual_measurement = self._initial_measurement_for_point(point_code, "virtual")

@@ -28,6 +28,7 @@ from backend.practice_scoring import (
     round_practice_total_score,
 )
 from backend.practice_report import build_practice_evaluation_report
+from backend.practice_target_ids import device_ids_by_node, remap_repair_path, remap_repair_step
 from backend.schemas import SimulationBackendError
 from backend.troubleshooting import (
     TroubleshootingSession,
@@ -830,6 +831,19 @@ class PracticeSession:
         # 实例状态 self.connection_bindings：连接绑定集合。
         # 初始化值：_normalize_connection_bindings(connection_bindings)。
         self.connection_bindings = _normalize_connection_bindings(connection_bindings)
+        self.device_ids = device_ids_by_node(self.model_graph)
+        if not self.device_ids:
+            self.device_ids = device_ids_by_node({"nodes": [
+                {"id": node_id, "componentId": _component_module_id(node)}
+                for node_id, node in simulation_session.graph.nodes.items()
+            ]})
+        self.node_ids_by_device = {device: node for node, device in self.device_ids.items()}
+        # The first backing edge is the representative kept by the render exporter.
+        self.wire_ids = {
+            edge_id: binding["backingEdgeIds"][0]
+            for binding in self.connection_bindings
+            for edge_id in binding["backingEdgeIds"]
+        }
         # 实例状态 self.display_console_devices：显示控制台devices。
         # 初始化值：[device for device in _arr(self.model_graph.get('displayConsoleDevices')) or _arr(display_console_devices) if isinstance(device, dict) and device.get(。
         self.display_console_devices = [
@@ -983,6 +997,9 @@ class PracticeSession:
         )
         # 实例状态 self.initial_best_path：初始best路径。
         # 初始化值：self._ensure_path_step_texts(self.initial_best_path)。
+        # Authored paths can come from either generation of task package. Key-node
+        # coverage and the simulator both compare concrete internal instances.
+        remap_repair_path(self.initial_best_path, self.node_ids_by_device, self.wire_ids)
         self.initial_best_path = self._ensure_path_step_texts(self.initial_best_path)
         # `keySteps` is part of the authored initial path.  Derive scoring
         # nodes from it instead of accepting a second, duplicative keyNodes
@@ -1454,6 +1471,8 @@ class PracticeSession:
     # Early exit when not module_id: the node id value.
     # Delegates to graph.nodes.get, _component_module_id, graph.nodes.values.
     def _simulation_result_device_id(self, node_id):
+        if node_id in getattr(self, "device_ids", {}):
+            return self.device_ids[node_id]
         graph = self.simulation_session.graph
         node = graph.nodes.get(node_id)
         module_id = _component_module_id(node)
@@ -1905,8 +1924,10 @@ class PracticeSession:
         component_id = _text(component_id)
         for node in _arr(self.model_graph.get("nodes")):
             if _text(node.get("id")) == component_id:
-                return _text(node.get("name"), component_id)
-        return component_id
+                name = _text(node.get("name"))
+                if name and name != component_id:
+                    return name
+        return self._public_target_id(component_id)
 
     # wire显示名称（_wire_display_name）。
     # 参数 wire_id：wire标识。
@@ -2728,22 +2749,16 @@ class PracticeSession:
         normalized_id = _text(target_id)
         for node in _arr(self.diagnostic_knowledge_graph.get("nodes")):
             if node.get("kind") == expected_kind and _text(node.get("id")) == normalized_id:
-                return _text(node.get("label"), normalized_id)
-        return normalized_id
+                label = _text(node.get("label"))
+                if label and label != normalized_id:
+                    return label
+        return self._public_target_id(normalized_id)
 
-    # 替换报告repair目标标识集合with名称集合（_replace_report_repair_target_ids_with_names）。
-    # 参数 evaluation_report：evaluation报告。
-    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
-    # 分支条件：not isinstance(student_action, dict)；满足时执行对应分支。
-    # 分支条件：student_action.get('actionType') not in {'replaceComponent', 'replaceWire'}；满足时执行对应分支。
-    # Replace report repair target ids with names.
-    # Input evaluation_report: Evaluation report supplied by the caller.
-    # Updates member state: student_action[].
-    # Delegates to _arr, evaluation_report.get, evaluation.get.
-    # Delegates to student_action.get, _text, target.get.
-    # Delegates to self._report_target_name.
-    def _replace_report_repair_target_ids_with_names(self, evaluation_report):
+    def _publish_report_repair_targets(self, evaluation_report):
+        """Keep names on student actions and public IDs on recommendations and applied changes."""
+        remap_repair_path(evaluation_report.get("initialOptimalPath"), self.device_ids, self.wire_ids)
         for evaluation in _arr(evaluation_report.get("stepEvaluations")):
+            remap_repair_step(evaluation.get("systemRecommendedAction"), self.device_ids, self.wire_ids)
             student_action = evaluation.get("studentAction")
             if not isinstance(student_action, dict):
                 continue
@@ -2760,6 +2775,34 @@ class PracticeSession:
                 "type": target_type,
                 "name": self._report_target_name(target_type, target_id),
             }
+            applied = student_action.get("appliedAction") or {}
+            for change in _arr(applied.get("changes")):
+                for field in ("targetId", "componentId", "wireId"):
+                    if field in change:
+                        change[field] = self._public_target_id(change[field])
+                if "wireIds" in change:
+                    change["wireIds"] = list(dict.fromkeys(self._public_target_id(i) for i in change["wireIds"]))
+
+    def _public_target_id(self, target_id):
+        return self.device_ids.get(target_id, self.wire_ids.get(target_id, target_id))
+
+    def _publish_key_node_targets(self, path_evaluation):
+        # Scoring is complete. Translate the detached coverage data before the
+        # report builder derives missed-target descriptions and coverage flags.
+        renamed = {}
+        for node in path_evaluation.get("faultTreeKeyNodes", []):
+            if node.get("type") != "repairTarget":
+                continue
+            target = node["target"]
+            old_id = target["id"]
+            target["id"] = self._public_target_id(old_id)
+            if node["nodeId"] == f"repair-{target['type']}-{old_id}":
+                new_id = f"repair-{target['type']}-{target['id']}"
+                renamed[node["nodeId"]] = new_id
+                node["nodeId"] = new_id
+        coverage = path_evaluation.get("keyNodeCoverage", {})
+        for key in ("coveredNodeIds", "missedNodeIds"):
+            coverage[key] = [renamed.get(i, i) for i in coverage.get(key, [])]
 
     # 连续dynamic路径（_continuous_dynamic_path）。
     # 返回字段：ok（成功）、isolated（isolated）、faultIds（故障标识集合）、remainingCandidateFaultSets（remainingCandidate故障Sets）、steps（步数）、summary（summary）。
@@ -4100,7 +4143,10 @@ class PracticeSession:
         Node IDs remain accepted for existing clients during the transition.
         """
         requested_module_id = _text((action_record.get("target") or {}).get("id"))
-        matched_node_ids = sorted(
+        public_match = getattr(self, "node_ids_by_device", {}).get(requested_module_id)
+        if public_match == requested_module_id:
+            return action_record, public_match
+        matched_node_ids = [public_match] if public_match else sorted(
             node_id
             for node_id, node in self.simulation_session.graph.nodes.items()
             if _component_module_id(node) == requested_module_id
@@ -4494,21 +4540,23 @@ class PracticeSession:
         canonical_target_by_submitted_id = {}
         for fault_id, row in rows_by_fault_id.items():
             raw_target_id = _fault_target_id(row)
-            canonical_target_id = canonical_target_by_fault_id.get(fault_id, raw_target_id)
+            canonical_target_id = self._public_target_id(canonical_target_by_fault_id.get(fault_id, raw_target_id))
             if raw_target_id and canonical_target_id:
                 canonical_target_by_submitted_id.setdefault(raw_target_id, canonical_target_id)
                 canonical_target_by_submitted_id.setdefault(canonical_target_id, canonical_target_id)
 
         final_target_ids = []
         for submitted_target_id in submitted_target_ids:
-            canonical_target_id = canonical_target_by_submitted_id.get(submitted_target_id, submitted_target_id)
+            canonical_target_id = canonical_target_by_submitted_id.get(
+                submitted_target_id, self._public_target_id(submitted_target_id)
+            )
             if canonical_target_id not in final_target_ids:
                 final_target_ids.append(canonical_target_id)
 
         expected_target_ids = []
         for target_fault_id in self.target_fault_ids:
             raw_target_id = _fault_target_id(rows_by_fault_id.get(target_fault_id, {}))
-            target_id = canonical_target_by_fault_id.get(target_fault_id, raw_target_id)
+            target_id = self._public_target_id(canonical_target_by_fault_id.get(target_fault_id, raw_target_id))
             if not target_id:
                 raise SimulationBackendError(
                     "INVALID_SCHEMA",
@@ -4543,6 +4591,7 @@ class PracticeSession:
             path_evaluation=path_evaluation,
             fault_set_accuracy=set_accuracy,
         )
+        self._publish_key_node_targets(path_evaluation)
         evaluation_report = build_practice_evaluation_report(
             score=scoring_result["score"],
             grade=scoring_result["grade"],
@@ -4571,7 +4620,7 @@ class PracticeSession:
             .replace("+00:00", "Z")
         )
         evaluation_report["totalDurationSeconds"] = round(elapsed_seconds)
-        self._replace_report_repair_target_ids_with_names(evaluation_report)
+        self._publish_report_repair_targets(evaluation_report)
         return {
             "status": "success",
             "sessionId": self.practice_session_id,

@@ -201,6 +201,7 @@ POST /api/practice/session/{practiceSessionId}/submit
 | --- | --- |
 | `modelRevision` | 模型版本，初始值为 `0` |
 | `renderData.devices` | 三维端用于构建设备的公开数据，不含示波器等测量仪器 |
+| `renderData.devices[].id` | 组件的公开 ID，用于排故路径、更换组件和最终提交。模块 ID 重复或缺失时，使用该实例在任务包中的设备 ID |
 | `renderData.devices[].operationRequirements` | 规范细则图谱中该设备已保存的操作要求，每条为一个字符串，未填写时为 `[]` |
 | `renderData.devices[].allowedInstruments` | 该设备允许使用的测量仪器名称，按图谱保存顺序排列，未填写时为 `[]` |
 | `renderData.devices[].measurementPorts` | 当前组件上被设置测点的端口声明，按 `inputs` 和 `outputs` 分开保存；未设置测点的组件不含该字段 |
@@ -709,9 +710,9 @@ POST /api/practice/session/{practiceSessionId}/action
 
 ### 5.6 更换组件
 
-`target.id` 上传该组件的 `pythonBinding.moduleId`，而不是画布节点 ID。例如组件
-绑定为 `{ "moduleId": "DZDK_A" }` 时，传 `DZDK_A`。后端会将其解析为当前模型
-中的组件实例后执行故障清除和仿真重跑；同一模型中该 `moduleId` 必须唯一。
+`target.id` 直接上传 `publicData.renderData.devices[].id`。例如两台设备使用同一模块时，
+分别提交各自的公开设备 ID。后端通过私有模型的 `nodes[].publicDeviceId` 找到具体实例，
+执行故障清除和仿真重跑。旧任务包缺少该字段时，后端根据唯一模块 ID 或组件 ID 进行匹配。
 
 请求：
 
@@ -874,7 +875,9 @@ POST /api/practice/session/{practiceSessionId}/submit
 | `finalTargetIds` | array | 是 | 学员最终判定的故障目标 ID 集合；每项为非空字符串，自动去重且不考虑顺序 |
 | `submittedAt` | string/number | 否 | 客户端提交时间 |
 
-`finalTargetIds` 中的 ID 不限制为当前模型的组件或连线 ID，可提交任意非空字符串。真实 `targetFaultIds` 仅由后端用于生成正确目标集合和评分，客户端不得提交或读取它们；未命中正确目标集合的 ID 会作为额外目标参与评分。
+组件目标取自 `publicData.renderData.devices[].id`，连线目标取自 `publicData.renderData.connections[].id`。后端将标准答案和学员提交统一为公开 ID，去重后按集合比对。`targetConclusion` 中的正确、提交、命中、漏报和多报目标均采用相同规则。
+
+例如画布节点 `node-57` 的公开 ID 为 `IMU-A` 时，提交 `["IMU-A"]` 即可命中该组件。兼容旧客户端提交的 `node-57`，两种 ID 同时提交也只计一个目标。若同一模块有多个实例，提交共享模块 ID 无法指定具体设备。无法识别的非空字符串计为多报。真实 `targetFaultIds` 仅供后端生成正确目标集合和评分。
 
 最终目标评分与排故路径使用相同的连线合并规则。若多个连线 ID 对应相同的 `sourceDeviceId`、`sourcePort`、`targetDeviceId`、`targetPort`，正确目标和学员提交目标都会先归一化为最早出现连线的 ID，再计算精确匹配、漏报、多报、准确率、精确率和召回率；`targetConclusion` 中的连线 ID 也返回归一化后的 ID。
 

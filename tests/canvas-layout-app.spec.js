@@ -587,7 +587,11 @@ describe('canvas layout cleanup', () => {
     }));
 
     expect((await window.doSaveRes()).ok).toBe(true);
-    const { devices } = JSON.parse(write.mock.calls[0][0]).publicData.renderData;
+    const task = JSON.parse(write.mock.calls[0][0]);
+    const { devices } = task.publicData.renderData;
+    expect(task.publicData.renderData).not.toHaveProperty('exportDeviceIdByNodeId');
+    expect(task.privateData.executableModel.nodes.find((node) => node.id === first.id).publicDeviceId).toBe('unique-module');
+    expect(task.privateData.executableModel.nodes.find((node) => node.id === second.id).publicDeviceId).toBe(second.id);
     expect(devices.find((device) => device.id === 'unique-module')).toMatchObject({
       operationRequirements: ['检查输入', '记录参数'], allowedInstruments: ['数字万用表', '示波器']
     });

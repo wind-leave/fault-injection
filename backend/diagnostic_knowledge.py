@@ -170,7 +170,8 @@ def _graph_payload(model_graph):
 # Delegates to node.get, _text, props.get.
 def _node_label(node):
     props = node.get("props") if isinstance(node.get("props"), dict) else {}
-    return _text(node.get("label") or node.get("name") or props.get("name"), node.get("id"))
+    label = _text(node.get("label") or node.get("name") or props.get("name"), node.get("id"))
+    return _text(node.get("publicDeviceId"), label) if label == node.get("id") else label
 
 
 # 端口标签（_port_label）。

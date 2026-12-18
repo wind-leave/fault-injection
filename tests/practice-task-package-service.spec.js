@@ -2,6 +2,34 @@ import { describe, expect, it } from 'vitest';
 import { buildPracticeTaskPackage } from '../src/services/practiceTaskPackageService.js';
 
 describe('practiceTaskPackageService', () => {
+  it('exports public repair IDs for local and customized paths without rewriting the executable graph', () => {
+    const component = { action: 'replaceComponent', targetId: 'node-57', id: 'replaceComponent-node-57' };
+    const wire = { action: 'replaceWire', targetId: 'edge-2' };
+    const nodes = [
+      { id: 'node-57', publicDeviceId: 'IMU-A', pythonBinding: { moduleId: 'passthrough' } },
+      { id: 'node-58', pythonBinding: { moduleId: 'amp' } },
+      { id: 'node-59', pythonBinding: { moduleId: 'amp' } },
+      { id: 'node-60', componentId: 'XHFSQ' }
+    ];
+    const result = buildPracticeTaskPackage({
+      executableModel: { nodes, edges: [], faultInstances: [] },
+      connectionBindings: [{ sourceDeviceId: 'IMU-A', sourcePort: 'out', targetDeviceId: 'node-58',
+        targetPort: 'in', backingEdgeIds: ['edge-1', 'edge-2'] }],
+      combinedTroubleshootingPath: {
+        steps: [component, wire, { action: 'replaceComponent', targetId: 'node-59' },
+          { actionType: 'replaceComponent', target: { type: 'component', id: 'node-60' } },
+          { action: 'measure', pointId: 'node-57' }],
+        keySteps: [component, wire], confirmedRepairTargets: [component]
+      }
+    });
+    const path = result.privateData.initialRecommendedPath;
+    expect(path.steps.map((step) => step.target.id)).toEqual(['IMU-A', 'edge-1', 'node-59', 'XHFSQ', 'node-57']);
+    expect(path.keySteps).toMatchObject([{ id: 'replaceComponent-IMU-A', targetId: 'IMU-A' }, { targetId: 'edge-1' }]);
+    expect(path.confirmedRepairTargets[0].targetId).toBe('IMU-A');
+    expect(result.privateData.executableModel.nodes).toEqual(nodes);
+    expect(component.targetId).toBe('node-57');
+  });
+
   it('separates client-visible task data from backend-private task data', () => {
     const executableModel = {
       schemaVersion: 1,

@@ -502,12 +502,13 @@ function simulationResultDeviceId(node, nodeId, nodes) {
    * Early exit when !moduleId: the node id value.
    * Delegates to nodes.filter.
    */
-  const moduleId = String(node?.pythonBinding?.moduleId ?? node?.templateId ?? '').trim();
+  if (node?.publicDeviceId) return node.publicDeviceId;
+  const moduleId = String(node?.pythonBinding?.moduleId ?? node?.componentId ?? node?.templateId ?? '').trim();
   if (!moduleId) return nodeId;
   const moduleCount = nodes.filter((candidate) => (
-    String(candidate?.pythonBinding?.moduleId ?? candidate?.templateId ?? '').trim() === moduleId
+    String(candidate?.pythonBinding?.moduleId ?? candidate?.componentId ?? candidate?.templateId ?? '').trim() === moduleId
   )).length;
-  return moduleCount === 1 ? moduleId : nodeId;
+  return moduleCount === 1 && !nodes.some((item) => item.id === moduleId) ? moduleId : nodeId;
 }
 
 /**
@@ -1255,13 +1256,12 @@ function normalizePracticeActionType(step) {
 }
 
 /**
- * 规范化初始Recommended路径（normalizeInitialRecommendedPath）。
- * @param path 路径。
- * 返回字段：steps（steps）。
- * 返回路径：null。
- * 分支条件：!path || typeof path !== 'object'；满足时进入对应处理路径。
+ * 将初始排故路径的更换目标转换为公开设备或连线 ID。
+ * @param path 后端生成或人工编辑的路径。
+ * @param nodes 可执行模型中的节点。
+ * @param bindings 按公开端点分组的连线。
  */
-function normalizeInitialRecommendedPath(path) {
+function normalizeInitialRecommendedPath(path, nodes, bindings) {
   /**
    * Normalize initial recommended path.
    * Return case: null.
@@ -1348,7 +1348,29 @@ function normalizeInitialRecommendedPath(path) {
       ...(actionType === 'adjustDisplayConsoleParameter' && componentId ? { componentId } : {})
     };
   }) : [];
-  return { ...path, steps };
+  // Local fallback plans and saved overrides can still refer to canvas IDs.
+  // Leave the D matrix, graph and test-point IDs in executable coordinates.
+  const devices = new Map(nodes.map((node) => [node.id, simulationResultDeviceId(node, node.id, nodes)]));
+  const wires = new Map(bindings.flatMap(({ backingEdgeIds }) =>
+    backingEdgeIds.map((id) => [id, backingEdgeIds[0]])));
+  const result = { ...path, steps };
+  for (const field of ['steps', 'keySteps', 'confirmedRepairTargets']) {
+    if (!Array.isArray(result[field])) continue;
+    result[field] = result[field].map((step) => {
+      const action = normalizePracticeActionType(step);
+      if (action !== 'replaceComponent' && action !== 'replaceWire') return step;
+      const id = step.target?.id ?? step.targetId;
+      const publicId = (action === 'replaceWire' ? wires : devices).get(id);
+      if (!publicId) return step;
+      return {
+        ...step,
+        ...(step.target ? { target: { ...step.target, id: publicId } } : {}),
+        ...(step.targetId != null ? { targetId: publicId } : {}),
+        ...(step.id === `${action}-${id}` ? { id: `${action}-${publicId}` } : {})
+      };
+    });
+  }
+  return result;
 }
 
 /**
@@ -1438,7 +1460,10 @@ export function buildPracticeTaskPackage(input = {}) {
   };
   const practiceFaults = clone(input.practiceFaults, []);
   const targetFault = practiceFaults[0] ?? null;
-  const initialRecommendedPath = normalizeInitialRecommendedPath(input.combinedTroubleshootingPath ?? targetFault?.troubleshootingPath);
+  const connectionBindings = normalizeConnectionBindings(input.connectionBindings);
+  const initialRecommendedPath = normalizeInitialRecommendedPath(
+    input.combinedTroubleshootingPath ?? targetFault?.troubleshootingPath, executableModel.nodes ?? [], connectionBindings
+  );
   const targetFaultIds = Array.from(new Set((Array.isArray(input.targetFaultIds)
     ? input.targetFaultIds
     : Array.isArray(initialRecommendedPath?.faultIds)
@@ -1447,7 +1472,6 @@ export function buildPracticeTaskPackage(input = {}) {
     .map((faultId) => String(faultId ?? '').trim())
     .filter(Boolean)));
   const keyMeasurementPoints = clone(input.keyMeasurementPoints, []);
-  const connectionBindings = normalizeConnectionBindings(input.connectionBindings);
   if (connectionBindings.length > 0) {
     executableModel.connectionBindings = clone(connectionBindings);
   }

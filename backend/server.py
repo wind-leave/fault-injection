@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 from backend.graph_compiler import compile_graph
 from backend.component_registration import ComponentRegistrar
 from backend.diagnostic_knowledge import build_multi_fault_troubleshooting_plan
+from backend.practice_target_ids import device_ids_by_node, remap_repair_path
 from backend.module_registry import ModuleRegistry
 from backend.practice import (
     PRACTICE_TYPE_TROUBLESHOOTING,
@@ -667,6 +668,9 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
             max_steps=max_steps,
             model_graph=payload.get("modelGraph"),
         )
+        # The planner already merges wires by endpoint. Publish component IDs here
+        # so dynamic planning inside the simulator continues to use node IDs.
+        remap_repair_path(plan, device_ids_by_node(payload.get("modelGraph")), {})
         self._send_json(
             200,
             {

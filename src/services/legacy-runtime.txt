@@ -14198,16 +14198,12 @@ function getRenderDataConnectionEndpointLabel(node,direction,index,componentName
 /**
  * Resolve simulation result public component id.
  * @param node Component or canvas-node record.
- * @returns "XHFSQ".
- * @returns "".
- * @returns String(node?.pythonBinding?.moduleId||node?.templateId||'').trim().
- * Early exit when node?.templateId==='XHFSQ': "XHFSQ".
- * Early exit when node?.type!=='simulation_block': "".
+ * @returns The module or component ID, or an empty string for an unbound node.
  */
 function getSimulationResultPublicComponentId(node){
   if(node?.templateId==='XHFSQ'){return 'XHFSQ';}
-  if(node?.type!=='simulation_block'){return '';}
-  return String(node?.pythonBinding?.moduleId||node?.templateId||'').trim();
+  if(node?.type!=='simulation_block'){return String(node?.componentId||'').trim();}
+  return String(node?.pythonBinding?.moduleId||node?.componentId||node?.templateId||'').trim();
 }
 
 /**
@@ -14217,6 +14213,7 @@ function getSimulationResultPublicComponentId(node){
  * Delegates to nodes.map, componentIds.map, componentIds.forEach.
  */
 function buildSimulationResultDeviceIds(nodes=[]){
+  const nodeIds=new Set(nodes.map(node=>node.id));
   const componentIds=nodes
     .map(getSimulationResultPublicComponentId)
     .filter(Boolean);
@@ -14233,7 +14230,7 @@ function buildSimulationResultDeviceIds(nodes=[]){
     // Public component IDs identify a single device in the result package.
     // Preserve the canvas ID if the same component was placed more than once so
     // exported connections never become ambiguous.
-    return [node.id,componentId&&counts.get(componentId)===1?componentId:node.id];
+    return [node.id,componentId&&counts.get(componentId)===1&&!nodeIds.has(componentId)?componentId:node.id];
   }));
 }
 
@@ -14253,7 +14250,7 @@ function getDeviceSpecifications(nodeId){
  * @param componentOutputs Component outputs supplied by the caller.
  * @param executableModel Executable model supplied by the caller. Defaults to null.
  * @param portReferenceExecutableModel Port reference executable model supplied by the caller. Defaults to null.
- * @returns an object with devices, connections, connectionBindings.
+ * @returns Public devices and connections plus the private edge and node mappings.
  * Delegates to allRuntimeNodes.map, allRuntimeNodes.filter, buildSimulationResultDeviceIds.
  * Delegates to exportDeviceIdByNodeId.values, deviceNodes.map, connectionCandidates.forEach.
  * Delegates to connectionsByTopology.values, groupedConnections.map.
@@ -14376,7 +14373,7 @@ function buildSimulationRenderDataSnapshot(actualScopeSamples,actualInstrumentSa
         label:connection.label||getRenderDataConnectionEndpointLabel(source,'source',0)+'→'+getRenderDataConnectionEndpointLabel(target,'target',0)
       };
     });
-  return {devices,connections,connectionBindings};
+  return {devices,connections,connectionBindings,exportDeviceIdByNodeId};
 }
 
 /**
@@ -14764,7 +14761,12 @@ async function buildSimulationResultSnapshot(){
     measurementExecutableModel
   );
   const connectionBindings=renderDataSnapshot.connectionBindings||[];
-  const {connectionBindings:_privateConnectionBindings,...renderData}=renderDataSnapshot;
+  const {connectionBindings:_privateConnectionBindings,exportDeviceIdByNodeId,...renderData}=renderDataSnapshot;
+  // Keep the concrete node ID for simulation, including when a template or
+  // an unbound block has a different public ID from its compiled module.
+  for(const node of measurementExecutableModel.nodes){
+    if(exportDeviceIdByNodeId.has(node.id)) node.publicDeviceId=exportDeviceIdByNodeId.get(node.id);
+  }
   const summary={
     nodeCount:measurementExecutableModel.nodes.length,
     edgeCount:measurementExecutableModel.edges.length,
@@ -43617,6 +43619,7 @@ function decorateDataflowEdges(){
     });
     const identityNodes=enrichedNodes.map(node=>originalsById.get(node.id)||node);
     const publicDeviceIds=buildSimulationResultDeviceIds(identityNodes);
+    for(const node of enrichedNodes) node.publicDeviceId=publicDeviceIds.get(node.id);
     const enrichedNodesById=new Map(enrichedNodes.map(node=>[node.id,node]));
     return {
       nodes:enrichedNodes,
@@ -46202,7 +46205,7 @@ function decorateDataflowEdges(){
     return S.dMatrixBackendTroubleshootingPlans;
   }
 
-  const DIAGNOSTIC_PLAN_CACHE_VERSION='physical-points-as-silent-observations-v2';
+  const DIAGNOSTIC_PLAN_CACHE_VERSION='public-repair-targets-v3';
 
   /**
    * Resolve troubleshooting matrix signature.
@@ -46230,7 +46233,7 @@ function decorateDataflowEdges(){
         relation.type||relation.relationType||'',arr(relation.faultIds),
         relation.sourceFaultId||'',relation.targetFaultId||'',arr(relation.pointIds),relation.pointId||relation.pointCode||''
       ]),
-      canvasNodes:diagnosticGraph.nodes.map(node=>[node?.id||'',node?.type||'',node?.props?.name||node?.name||node?.label||'']),
+      canvasNodes:diagnosticGraph.nodes.map(node=>[node?.id||'',node?.publicDeviceId||'',node?.type||'',node?.props?.name||node?.name||node?.label||'']),
       canvasEdges:diagnosticGraph.edges.map(edge=>[
         edge?.id||'',edge?.sourceNodeId||'',edge?.targetNodeId||'',edge?.label||edge?.signalId||'',edge?.lineType||edge?.type||''
       ])
@@ -46675,7 +46678,7 @@ function decorateDataflowEdges(){
    */
   function cloneTroubleshootingKeySteps(keySteps){
     return arr(keySteps)
-      .map((step,index)=>({id:step?.id||`key-step-${index+1}`,text:String(step?.text||'').trim()}))
+      .map((step,index)=>({...step,id:step?.id||`key-step-${index+1}`,text:String(step?.text||'').trim()}))
       .filter(step=>step.text);
   }
 

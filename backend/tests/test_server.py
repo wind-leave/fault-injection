@@ -683,6 +683,82 @@ class SimulationBackendServerTests(unittest.TestCase):
         }
         self.assertEqual(score_details["faultLocalization"], 30)
 
+    def test_public_target_from_plan_through_repair_and_final_scoring(self):
+        package = valid_package()
+        package["nodes"][1].update(id="node-57", publicDeviceId="IMU-A")
+        package["edges"][0]["targetNodeId"] = package["edges"][1]["sourceNodeId"] = "node-57"
+        matrix = d_matrix_with_physical_and_virtual_points()
+        matrix["rows"][0]["targetNodeId"] = "node-57"
+        matrix["rows"] = matrix["rows"][:1]
+        status, response = self._post("/api/troubleshooting/plan", {
+            "modelGraph": {"modelNodes": package["nodes"], "modelEdges": package["edges"]},
+            "dMatrix": matrix, "targetFaultIds": ["target-fault"],
+        })
+        self.assertEqual(status, 200, response)
+        plan = response["plan"]
+        self.assertEqual(plan["targetLabel"], "IMU-A")
+        for field in ("steps", "keySteps"):
+            self.assertEqual(plan[field][-1]["targetId"], "IMU-A")
+        self.assertEqual(plan["keySteps"][-1]["id"], "replaceComponent-IMU-A")
+        status, created = self._post("/api/practice/session", {
+            "simulationPackage": package, "dMatrix": matrix, "targetFaultId": "target-fault",
+            "initialRecommendedPath": plan,
+        })
+        self.assertEqual(status, 200, created)
+        url = f"/api/practice/session/{created['practiceSessionId']}"
+        status, repaired = self._post(url + "/action", {
+            "actionType": "replaceComponent", "target": {"type": "component", "id": "IMU-A"},
+        })
+        self.assertEqual(status, 200, repaired)
+        self.assertEqual(repaired["normalizedAction"]["resolvedTarget"]["id"], "node-57")
+        status, submitted = self._post(url + "/submit", {"finalTargetIds": ["IMU-A"]})
+        self.assertEqual(status, 200, submitted)
+        report = submitted["evaluationReport"]
+        self.assertTrue(report["targetConclusion"]["exactMatch"])
+        for key in ("expectedTargetIds", "studentTargetIds", "matchedTargetIds"):
+            self.assertEqual(report["targetConclusion"][key], ["IMU-A"])
+        self.assertEqual(report["keyNodeCoverage"]["coveredNodeIds"], ["repair-component-IMU-A"])
+        self.assertNotIn("node-57", json.dumps(report))
+
+    def test_submit_normalizes_public_and_legacy_ids_before_deduplication(self):
+        package = valid_package()
+        package["connectionBindings"] = [{
+            "sourceDeviceId": "passthrough", "sourcePort": "socket03",
+            "targetDeviceId": "scope-1", "targetPort": "CH1",
+            "backingEdgeIds": ["edge-public", "edge-sim-scope"],
+        }]
+        status, created = self._post("/api/practice/session", {
+            "simulationPackage": package, "dMatrix": d_matrix_with_physical_and_virtual_points(),
+            "targetFaultIds": ["target-fault", "controller-fault"],
+        })
+        self.assertEqual(status, 200, created)
+        status, submitted = self._post(f"/api/practice/session/{created['practiceSessionId']}/submit", {
+            "finalTargetIds": ["passthrough", "sim-1", "edge-public", "edge-sim-scope"],
+        })
+        self.assertEqual(status, 200, submitted)
+        conclusion = submitted["evaluationReport"]["targetConclusion"]
+        self.assertTrue(conclusion["exactMatch"])
+        self.assertEqual(conclusion["expectedTargetIds"], ["passthrough", "edge-public"])
+        self.assertEqual(conclusion["studentTargetIds"], conclusion["expectedTargetIds"])
+
+    def test_submit_never_credits_an_ambiguous_module_id(self):
+        package = valid_package()
+        package["nodes"].append({**package["nodes"][1], "id": "sim-2"})
+        package["edges"].append({**package["edges"][0], "id": "other-input", "targetNodeId": "sim-2"})
+        status, created = self._post("/api/practice/session", {
+            "simulationPackage": package, "dMatrix": d_matrix_with_physical_and_virtual_points(),
+            "targetFaultId": "target-fault",
+        })
+        self.assertEqual(status, 200, created)
+        status, submitted = self._post(f"/api/practice/session/{created['practiceSessionId']}/submit", {
+            "finalTargetIds": ["passthrough", "sim-2"],
+        })
+        self.assertEqual(status, 200, submitted)
+        conclusion = submitted["evaluationReport"]["targetConclusion"]
+        self.assertEqual(conclusion["setAccuracy"], 0)
+        self.assertEqual(conclusion["missedTargetIds"], ["sim-1"])
+        self.assertEqual(conclusion["extraTargetIds"], ["passthrough", "sim-2"])
+
     def test_submit_scores_duplicate_wire_ids_as_one_canonical_target(self):
         matrix = d_matrix_with_physical_and_virtual_points()
         target_row = next(row for row in matrix["rows"] if row["faultId"] == "target-fault")
@@ -741,7 +817,7 @@ class SimulationBackendServerTests(unittest.TestCase):
         self.assertEqual(conclusion["setAccuracy"], 0.333)
         self.assertEqual(conclusion["precision"], 0.5)
         self.assertEqual(conclusion["recall"], 0.5)
-        self.assertEqual(conclusion["matchedTargetIds"], ["sim-1"])
+        self.assertEqual(conclusion["matchedTargetIds"], ["passthrough"])
         self.assertEqual(conclusion["missedTargetIds"], ["edge-sim-scope"])
         self.assertEqual(conclusion["extraTargetIds"], ["source-1"])
         score_details = {
@@ -750,7 +826,7 @@ class SimulationBackendServerTests(unittest.TestCase):
         }
         self.assertEqual(score_details["faultLocalization"], 10)
 
-    def test_submit_requires_canvas_target_ids_not_private_fault_ids(self):
+    def test_submit_requires_final_target_ids_not_private_fault_ids(self):
         status, created = self._post(
             "/api/practice/session",
             {
@@ -1806,7 +1882,7 @@ class SimulationBackendServerTests(unittest.TestCase):
         step = submitted["evaluationReport"]["stepEvaluations"][0]
         self.assertNotIn("matchResult", step)
         self.assertEqual(step["studentRating"]["level"], "optimal")
-        self.assertEqual(step["systemRecommendedAction"]["target"], {"type": "component", "id": "sim-1"})
+        self.assertEqual(step["systemRecommendedAction"]["target"], {"type": "component", "id": "passthrough"})
 
     def test_recommended_actions_are_ranked_without_adding_recovery_verification_step(self):
         package = valid_package()
@@ -3002,8 +3078,8 @@ class SimulationBackendServerTests(unittest.TestCase):
         self.assertNotIn("pathGeneration", report["initialOptimalPath"])
         self.assertNotIn("source", report["initialOptimalPath"])
         self.assertNotIn("isCustomized", report["initialOptimalPath"])
-        self.assertEqual(report["targetConclusion"]["expectedTargetIds"], ["sim-1"])
-        self.assertEqual(report["targetConclusion"]["studentTargetIds"], ["sim-1"])
+        self.assertEqual(report["targetConclusion"]["expectedTargetIds"], ["passthrough"])
+        self.assertEqual(report["targetConclusion"]["studentTargetIds"], ["passthrough"])
         self.assertTrue(report["targetConclusion"]["correct"])
         repair_action = next(
             item["studentAction"]
@@ -3039,7 +3115,7 @@ class SimulationBackendServerTests(unittest.TestCase):
         self.assertEqual(replacement_step["studentRating"]["level"], "optimal")
         self.assertEqual(
             replacement_step["systemRecommendedAction"]["target"],
-            {"type": "component", "id": "sim-1"},
+            {"type": "component", "id": "passthrough"},
         )
         self.assertNotIn("faultId", replacement_step["systemRecommendedAction"])
         self.assertIn("faultIds", replacement_step["systemRecommendedAction"])

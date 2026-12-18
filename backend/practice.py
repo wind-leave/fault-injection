@@ -7,12 +7,15 @@ import threading
 import time
 from datetime import datetime, timezone
 from dataclasses import replace
-from itertools import combinations
 
 from backend.diagnostic_knowledge import (
+    MAX_CONCURRENT_FAULTS,
+    _apply_manual_combination_relations,
+    _knowledge_graph_diagnostic_data,
     build_diagnostic_knowledge_graph,
     build_multi_fault_troubleshooting_plan,
     edge_endpoint_display_name,
+    iter_fault_combinations,
 )
 from backend.practice_action_protocol import normalize_practice_action
 from backend.practice_action_rules import PracticeActionRuleEngine
@@ -908,9 +911,7 @@ class PracticeSession:
         # 实例状态 self.target_fault_ids：目标故障标识集合。
         # 初始化值：normalized_target_fault_ids or [primary_target_fault_id]。
         self.target_fault_ids = normalized_target_fault_ids or [primary_target_fault_id]
-        # 实例状态 self.max_candidate_fault_count：最大值candidate故障数量。
-        # 初始化值：len(matrix_fault_ids)。
-        self.max_candidate_fault_count = len(matrix_fault_ids)
+        self.max_candidate_fault_count = min(MAX_CONCURRENT_FAULTS, len(matrix_fault_ids))
         # 实例状态 self.diagnostic_knowledge_graph：诊断知识图。
         # 初始化值：build_diagnostic_knowledge_graph(self.troubleshooting.d_matrix, model_graph=model_graph)。
         self.diagnostic_knowledge_graph = build_diagnostic_knowledge_graph(
@@ -920,9 +921,6 @@ class PracticeSession:
         # 实例状态 self._knowledge_graph_measurement_points：知识图测量点集合。
         # 初始化值：{}。
         self._knowledge_graph_measurement_points = {}
-        # 实例状态 self._knowledge_graph_detectability：知识图可检测性。
-        # 初始化值：{}。
-        self._knowledge_graph_detectability = {}
         self._index_diagnostic_knowledge_graph()
         # Keep the original matrix for final-fault validation and retain a
         # session-local working matrix for the iterative diagnosis process.
@@ -978,22 +976,20 @@ class PracticeSession:
         # 实例状态 self.operation_results：操作结果集合。
         # 初始化值：{}。
         self.operation_results = {}
-        # 实例状态 self.latest_physical_measurement_snapshot：latest物理测量快照。
-        # 初始化值：None。
-        self.latest_physical_measurement_snapshot = None
+        # Apply known physical evidence before even the first candidate search.
+        self.latest_physical_measurement_snapshot = self._initial_physical_snapshot()
         # 实例状态 self.latest_simulation_result：latest仿真结果。
         # 初始化值：None。
         self._latest_result = None
         # 实例状态 self.initial_physical_measurement_snapshot：初始物理测量快照。
         # 初始化值：None。
         self.initial_physical_measurement_snapshot = None
-        generated_initial_path = self._build_initial_recommended_path(self.troubleshooting.initial_response()["currentPath"])
         # 实例状态 self.initial_best_path：初始best路径。
         # 初始化值：_clone(initial_recommended_path) if isinstance(initial_recommended_path, dict) else generated_initial_path。
         self.initial_best_path = (
             _clone(initial_recommended_path)
             if isinstance(initial_recommended_path, dict)
-            else generated_initial_path
+            else self._build_initial_recommended_path(self.troubleshooting.initial_response()["currentPath"])
         )
         # 实例状态 self.initial_best_path：初始best路径。
         # 初始化值：self._ensure_path_step_texts(self.initial_best_path)。
@@ -1113,12 +1109,12 @@ class PracticeSession:
     # 返回字段：virtualMeasurements（virtualMeasurements）、repairAttempts（repairAttempts）、faultCandidates（故障Candidates）、faultCandidateCombinations（故障CandidateCombinations）、continuousPath（连续路径）、nextContinuousAction（下一连续动作）、diagnosticContext（诊断上下文）、status（状态）。
     # Build troubleshooting state.
     # Return case: a dictionary with virtualMeasurements, repairAttempts, faultCandidates, faultCandidateCombinations, continuousPath, nextContinuousAction, diagnosticContext, status.
-    # Delegates to self._candidate_fault_id_combinations_from_current_evidence, self._build_dynamic_reference, _clone.
+    # Delegates to self._build_dynamic_reference, _clone.
     # Delegates to self._flatten_candidate_fault_ids, dynamic_reference.get, self._current_condition_values.
     # Delegates to _arr.
     def _build_troubleshooting_state(self):
-        candidate_combinations = self._candidate_fault_id_combinations_from_current_evidence()
         dynamic_reference = self._build_dynamic_reference()
+        candidate_combinations = dynamic_reference["candidateFaultCombinations"]
         return {
             "virtualMeasurements": _clone(self.virtual_measurements),
             "repairAttempts": _clone(self.repair_attempts),
@@ -1129,7 +1125,7 @@ class PracticeSession:
             "diagnosticContext": {
                 "values": _clone(self._current_condition_values()),
             },
-            "status": "resolved" if not _arr((self.latest_physical_measurement_snapshot or {}).get("abnormalPointCodes")) else "inProgress",
+            "status": dynamic_reference["diagnosisStatus"],
         }
 
     # 测量源面向点（_measurement_source_for_point）。
@@ -2426,19 +2422,16 @@ class PracticeSession:
                 observations[point_code] = observed
         return observations
 
-    # 启用故障标识集合（_enabled_fault_ids）。
-    # 返回路径：enabled or {_fault_id(row) for row in _arr(self.troubleshooting.d_matrix.get('rows')) if _fault_id(row)}。
-    # Coordinate enabled fault ids.
-    # Return case: enabled or {_fault_id(row) for row in _arr(self.troubleshooting.d_matrix.get('rows')) if _fault_id(r.
-    # Delegates to _text, fault.get, _arr.
-    # Delegates to _fault_id, self.troubleshooting.d_matrix.get.
     def _enabled_fault_ids(self):
         enabled = {
             _text(fault.get("faultId"))
             for fault in _arr(self.simulation_session.fault_runtime.fault_instances)
             if _text(fault.get("faultId")) and bool(fault.get("enabled", True))
         }
-        return enabled or {
+        # Fall back to the matrix only for tasks without runtime instances.
+        if self.simulation_session.fault_runtime.fault_instances:
+            return enabled
+        return {
             _fault_id(row)
             for row in _arr(self.troubleshooting.d_matrix.get("rows"))
             if _fault_id(row)
@@ -2728,6 +2721,8 @@ class PracticeSession:
     # Delegates to self._enabled_fault_ids.
     def _current_target_fault_ids(self):
         enabled_fault_ids = self._enabled_fault_ids()
+        if not self.simulation_session.fault_runtime.fault_instances:
+            enabled_fault_ids -= self._replaced_fault_ids(a["appliedAction"] for a in self.repair_attempts)
         return [fault_id for fault_id in self.target_fault_ids if fault_id in enabled_fault_ids]
 
     # 报告目标名称（_report_target_name）。
@@ -2833,7 +2828,7 @@ class PracticeSession:
                 matrix,
                 target_fault_ids,
                 observations=self._known_point_observations(),
-                max_faults=len(_arr(matrix.get("rows"))),
+                max_faults=self.max_candidate_fault_count,
                 max_steps=4,
                 model_graph=self.model_graph,
             )
@@ -2930,38 +2925,36 @@ class PracticeSession:
             }]
         return []
 
-    # invalidatedvirtual点codes从repair（_invalidated_virtual_point_codes_from_repair）。
-    # 参数 action_application：动作application。
-    # 返回路径：[]。
-    # 返回路径：sorted(invalidated)。
-    # 分支条件：not cleared_fault_ids；满足时执行对应分支。
-    # 分支条件：_fault_id(row) not in cleared_fault_ids；满足时执行对应分支。
-    # Coordinate invalidated virtual point codes from repair.
-    # Input action_application: Action application supplied by the caller.
-    # Return case: an empty list.
-    # Return case: the result of sorted.
-    # Updates member state: invalidated.
-    # Early exit when not cleared_fault_ids: an empty list.
-    # Delegates to _text, change.get, _arr.
-    # Delegates to self.troubleshooting.d_matrix.get, _fault_id, row.get.
-    # Delegates to cell.get, point_type, invalidated.add.
-    def _invalidated_virtual_point_codes_from_repair(self, action_application):
-        cleared_fault_ids = {
-            _text(change.get("faultId"))
-            for change in _arr((action_application or {}).get("changes"))
-            if change.get("type") == "fault_disabled" and _text(change.get("faultId"))
+    def _replaced_fault_ids(self, applications):
+        """Infer affected faults from the replaced objects, regardless of repair success."""
+        replaced = set()
+        for application in applications:
+            for change in _arr(application.get("changes")):
+                if change.get("type") == "component_replaced":
+                    replaced.add(("component", change["componentId"]))
+                elif change.get("type") == "wire_replaced":
+                    for wire_id in change.get("wireIds") or [change["wireId"]]:
+                        replaced.add(("wire", wire_id))
+        if not replaced:
+            return set()
+        return {
+            fault_id
+            for fault_id, relations in self._knowledge_graph_repair_relations_by_fault().items()
+            if any((r["target"]["type"], r["target"]["id"]) in replaced for r in relations)
         }
-        if not cleared_fault_ids:
+
+    def _invalidated_virtual_point_codes_from_repair(self, action_application):
+        affected_fault_ids = self._replaced_fault_ids([action_application])
+        if not affected_fault_ids:
             return []
-        invalidated = set()
-        for row in _arr(self.troubleshooting.d_matrix.get("rows")):
-            if _fault_id(row) not in cleared_fault_ids:
-                continue
-            for cell in _arr(row.get("cells")):
-                point_code = _text(cell.get("pointCode") or cell.get("pointId"))
-                if point_code and point_type(self.troubleshooting.d_matrix, point_code) == "virtual":
-                    invalidated.add(point_code)
-        return sorted(invalidated)
+        affected = {
+            code for fault_id in affected_fault_ids
+            for code, detectable in self._fault_signatures.get(fault_id, {}).items() if detectable
+        }
+        for rule in self._mask_rules:
+            if affected_fault_ids.intersection(rule["faultIds"]):
+                affected.update(rule["pointIds"])
+        return sorted(code for code in affected if point_type(self.troubleshooting.d_matrix, code) == "virtual")
 
     # invalidatevirtualmeasurementsafterrepair（_invalidate_virtual_measurements_after_repair）。
     # 参数 action_application：动作application。
@@ -2976,8 +2969,14 @@ class PracticeSession:
     # Early exit when not invalidated: an empty list.
     # Delegates to self._invalidated_virtual_point_codes_from_repair, _text, measurement.get.
     # Delegates to _clone, self._apply_virtual_measurement_to_active_d_matrix.
-    def _invalidate_virtual_measurements_after_repair(self, action_application):
+    def _invalidate_virtual_measurements_after_repair(self, action_application, changed_keys=()):
         invalidated = self._invalidated_virtual_point_codes_from_repair(action_application)
+        if changed_keys:
+            invalidated = sorted(set(invalidated) | {
+                _point_code(point) for point in _arr(self.troubleshooting.d_matrix.get("points"))
+                if changed_keys.intersection(_arr(point.get("conditionKeys")))
+                and point_type(self.troubleshooting.d_matrix, _point_code(point)) == "virtual"
+            })
         if not invalidated:
             return []
         invalidated_set = set(invalidated)
@@ -3049,9 +3048,14 @@ class PracticeSession:
                 for row in rows
                 if _matrix_cell(row, point_code) is not None
             ]
+            detected = any(states)
+            if detected and self._mask_rules:
+                detected = _apply_manual_combination_relations(
+                    {point_code: True}, [_fault_id(row) for row in rows], self._mask_rules
+                )[point_code]
             observed = (
                 "abnormal"
-                if any(states)
+                if detected
                 else "normal"
                 if states or not rows
                 else "unknown"
@@ -3223,110 +3227,65 @@ class PracticeSession:
                 if _text(cell.get("pointCode") or cell.get("pointId")) != point_code
             ]
 
-    # 索引诊断知识图（_index_diagnostic_knowledge_graph）。
-    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
-    # 分支条件：node.get('kind') != 'measurementPoint'；满足时执行对应分支。
-    # 分支条件：not point_code or not point_id；满足时执行对应分支。
-    # Coordinate index diagnostic knowledge graph.
-    # Updates member state: self._knowledge_graph_measurement_points, self._knowledge_graph_detectability, measurement_point_codes_by_id[].
-    # Updates member state: self._knowledge_graph_measurement_points[], self._knowledge_graph_detectability[].
-    # Delegates to _arr, self.diagnostic_knowledge_graph.get, node.get.
-    # Delegates to _text, _clone, relation.get.
-    # Delegates to source.get, measurement_point_codes_by_id.get, target.get.
     def _index_diagnostic_knowledge_graph(self):
-        self._knowledge_graph_measurement_points = {}
-        self._knowledge_graph_detectability = {}
-        measurement_point_codes_by_id = {}
-        for node in _arr(self.diagnostic_knowledge_graph.get("nodes")):
-            if node.get("kind") != "measurementPoint":
-                continue
-            point_code = _text(node.get("pointCode") or node.get("id"))
-            point_id = _text(node.get("id"))
-            if not point_code or not point_id:
-                continue
-            measurement_point_codes_by_id[point_id] = point_code
-            self._knowledge_graph_measurement_points[point_code] = _clone(node)
+        data = _knowledge_graph_diagnostic_data(self.diagnostic_knowledge_graph, sparse=True)
+        self._knowledge_graph_measurement_points = {_point_code(p): p for p in data["points"]}
+        self._fault_constraints = data["constraints"]
+        self._mask_rules = [r for r in self._fault_constraints if r["type"] == "masks"]
+        self._fault_signatures = data["signatures"]
+        if self.diagnostic_conditions:
+            values = self._current_condition_values()
+            for point in _arr(self.troubleshooting.d_matrix.get("points")):
+                if not point.get("conditionKeys"):
+                    continue
+                code = _point_code(point)
+                for row in _arr(self.troubleshooting.d_matrix.get("rows")):
+                    detectable = self._condition_detectability(point, row, values)
+                    if detectable is not None:
+                        self._fault_signatures[_fault_id(row)][code] = detectable
+        self._candidate_cache = None
 
-        for relation in _arr(self.diagnostic_knowledge_graph.get("relations")):
-            if relation.get("type") != "DETECTABILITY":
-                continue
-            source = relation.get("source") if isinstance(relation.get("source"), dict) else {}
-            target = relation.get("target") if isinstance(relation.get("target"), dict) else {}
-            fault_id = _text(source.get("id"))
-            point_code = measurement_point_codes_by_id.get(_text(target.get("id")))
-            if fault_id and point_code:
-                self._knowledge_graph_detectability[(fault_id, point_code)] = bool(
-                    relation.get("detectable")
-                )
-
-    # combined预期观测（_combined_expected_observation）。
-    # 参数 candidate_rows：candidate行集合。
-    # 参数 point_code：点代码。
-    # 返回路径：None。
-    # 返回路径：'abnormal' if any(detectable_states) else 'normal'。
-    # 分支条件：not detectable_states；满足时执行对应分支。
-    # Coordinate combined expected observation.
-    # Input candidate_rows: Candidate rows supplied by the caller.
-    # Input point_code: Stable diagnostic measurement-point code.
-    # Return case: None.
-    # Return case: 'abnormal' or 'normal'.
-    # Early exit when not detectable_states: None.
-    # Delegates to _fault_id.
     def _combined_expected_observation(self, candidate_rows, point_code):
-        detectable_states = [
-            self._knowledge_graph_detectability[(fault_id, point_code)]
-            for row in candidate_rows
-            for fault_id in [_fault_id(row)]
-            if (fault_id, point_code) in self._knowledge_graph_detectability
-        ]
-        if not detectable_states:
+        ids = [_fault_id(row) for row in candidate_rows]
+        states = [self._fault_signatures[f][point_code] for f in ids if point_code in self._fault_signatures[f]]
+        if not states:
             return None
-        return "abnormal" if any(detectable_states) else "normal"
+        detected = any(states)
+        if detected and self._mask_rules:
+            detected = _apply_manual_combination_relations({point_code: True}, ids, self._mask_rules)[point_code]
+        return "abnormal" if detected else "normal"
 
-    # 全部candidate故障combinations（_all_candidate_fault_combinations）。
-    # 返回路径：[list(candidate_rows) for fault_count in range(1, max_fault_count + 1) for candidate_rows in combinations(rows, fault_count)]。
-    # Coordinate all candidate fault combinations.
-    # Return case: the collection built from the matching entries.
-    # Delegates to _arr, self.troubleshooting.d_matrix.get, _fault_id.
-    # Delegates to combinations.
     def _all_candidate_fault_combinations(self):
-        rows = [row for row in _arr(self.troubleshooting.d_matrix.get("rows")) if _fault_id(row)]
-        max_fault_count = min(self.max_candidate_fault_count, len(rows))
-        return [
-            list(candidate_rows)
-            for fault_count in range(1, max_fault_count + 1)
-            for candidate_rows in combinations(rows, fault_count)
+        return self._candidate_fault_combinations_from_current_evidence({})
+
+    def _normal_after_replacement(self, observations):
+        # With no remaining abnormal evidence, allow a useful retest but
+        # never reward another speculative replacement.
+        return "abnormal" not in observations.values() and any(
+            attempt["actionType"] in {"replaceComponent", "replaceWire"}
+            for attempt in self.repair_attempts
+        )
+
+    def _candidate_fault_combinations_from_current_evidence(self, observations=None):
+        if observations is None:
+            observations = self._known_point_observations()
+        replaced = self._replaced_fault_ids(attempt["appliedAction"] for attempt in self.repair_attempts)
+        key = (tuple(sorted(observations.items())), frozenset(replaced), self.max_candidate_fault_count)
+        if self._candidate_cache is not None and self._candidate_cache[0] == key:
+            return self._candidate_cache[1]
+
+        rows = [
+            row for row in _arr(self.troubleshooting.d_matrix.get("rows"))
+            if _fault_id(row) and _fault_id(row) not in replaced
         ]
-
-    # candidate故障combinations从当前evidence（_candidate_fault_combinations_from_current_evidence）。
-    # 返回路径：all_combinations。
-    # 返回路径：candidates or all_combinations。
-    # 分支条件：not observations；满足时执行对应分支。
-    # 分支条件：expected is not None and expected != observed；满足时执行对应分支。
-    # Retain only fault combinations compatible with the current observations.
-    # Return case: the all combinations value.
-    # Return case: candidates or all_combinations.
-    # Updates member state: candidates.
-    # Early exit when not observations: the all combinations value.
-    # Delegates to self._all_candidate_fault_combinations, self._known_point_observations, observations.items.
-    # Delegates to self._combined_expected_observation, candidates.append.
-    def _candidate_fault_combinations_from_current_evidence(self):
-        all_combinations = self._all_candidate_fault_combinations()
-        observations = self._known_point_observations()
-        if not observations:
-            return all_combinations
-
-        candidates = []
-        for candidate_rows in all_combinations:
-            matches = True
-            for point_code, observed in observations.items():
-                expected = self._combined_expected_observation(candidate_rows, point_code)
-                if expected is not None and expected != observed:
-                    matches = False
-                    break
-            if matches:
-                candidates.append(candidate_rows)
-        return candidates or all_combinations
+        evidence = {code: value == "abnormal" for code, value in observations.items()}
+        candidates = list(iter_fault_combinations(
+            rows, self._fault_signatures, evidence, self._fault_constraints, self.max_candidate_fault_count
+        ))
+        # Keep only the latest evidence state. A contradictory observation
+        # must not turn the entire fault catalog back into repair advice.
+        self._candidate_cache = (key, candidates)
+        return candidates
 
     # candidate行集合从当前evidence（_candidate_rows_from_current_evidence）。
     # 返回路径：rows。
@@ -3390,14 +3349,14 @@ class PracticeSession:
     # 参数 candidate_combinations：candidatecombinations；默认 None。
     # 返回路径：0.0。
     # 返回路径：_round_score(min(detectable, non_detectable) * 2 / total)。
-    # 分支条件：point_code in known or len(candidate_combinations) <= 1；满足时执行对应分支。
+    # 已知测点或没有候选故障时，信息增益为零。
     # 分支条件：expected is None；满足时执行对应分支。
     # Estimate the candidate-set information gained by observing the requested point.
     # Input point_code: Stable diagnostic measurement-point code.
     # Input candidate_combinations: Fault combinations compatible with the accumulated evidence. Defaults to None.
     # Return case: 0.0.
     # Return case: the result of _round_score.
-    # Early exit when point_code in known or len(candidate_combinations) <= 1: 0.0.
+    # A retest can distinguish one remaining fault from a healthy system.
     # Early exit when total <= 1 or detectable == 0 or non_detectable == 0: 0.0.
     # Delegates to self._candidate_fault_combinations_from_current_evidence, self._known_point_observations, self._combined_expected_observation.
     # Delegates to _round_score.
@@ -3408,11 +3367,12 @@ class PracticeSession:
             else self._candidate_fault_combinations_from_current_evidence()
         )
         known = self._known_point_observations()
-        if point_code in known or len(candidate_combinations) <= 1:
+        if point_code in known or not candidate_combinations:
             return 0.0
 
         detectable = 0
-        non_detectable = 0
+        # After recovery, a healthy system also predicts a normal retest.
+        non_detectable = 1 if self._normal_after_replacement(known) else 0
         for candidate_rows in candidate_combinations:
             expected = self._combined_expected_observation(candidate_rows, point_code)
             if expected is None:
@@ -3540,13 +3500,14 @@ class PracticeSession:
     # Delegates to _text, measurement.get, self._candidate_fault_combinations_from_current_evidence.
     # Delegates to _point_code, _arr, self.active_d_matrix.get.
     # Delegates to self._knowledge_graph_measurement_points.items, graph_point.get, point_type.
-    def _measurement_reference_actions(self):
+    def _measurement_reference_actions(self, candidate_combinations=None):
+        if candidate_combinations is None:
+            candidate_combinations = self._candidate_fault_combinations_from_current_evidence()
         measured_codes = {
             _text(measurement.get("pointCode"))
             for measurement in self.virtual_measurements
             if _text(measurement.get("pointCode"))
         }
-        candidate_combinations = self._candidate_fault_combinations_from_current_evidence()
         active_point_codes = {
             _point_code(point)
             for point in _arr(self.active_d_matrix.get("points"))
@@ -3560,7 +3521,7 @@ class PracticeSession:
             if (graph_point_type or point_type(self.active_d_matrix, point_code)) != "virtual":
                 continue
             if not any(
-                (fault_id, point_code) in self._knowledge_graph_detectability
+                point_code in self._fault_signatures[fault_id]
                 for candidate_rows in candidate_combinations
                 for fault_id in [_fault_id(row) for row in candidate_rows]
             ):
@@ -3568,8 +3529,8 @@ class PracticeSession:
             point = _point_by_code(self.troubleshooting.d_matrix, point_code)
             target_id = _text(point.get("channel") or point.get("pointId"))
             information_gain = self._expected_information_gain(point_code, candidate_combinations)
-            if len(candidate_combinations) <= 1:
-                priority = 45 + int(information_gain * 10)
+            if len(candidate_combinations) <= 1 and not information_gain:
+                priority = 45
             else:
                 priority = 70 + int(information_gain * 25)
             actions.append({
@@ -3586,31 +3547,9 @@ class PracticeSession:
             })
         return actions
 
-    # repair动作priority（_repair_action_priority）。
-    # 参数 candidate_count：candidate数量。
-    # 参数 best_measurement_gain：best测量增益。
-    # 参数 observed_count：observed数量。
-    # 参数 support_ratio：support比例。
-    # 返回路径：(92, 0.9)。
-    # 返回路径：(priority, min(0.9, confidence))。
-    # 分支条件：candidate_count <= 1 and support_ratio > 0；满足时执行对应分支。
-    # 分支条件：best_measurement_gain > 0；满足时执行对应分支。
-    # Coordinate repair action priority.
-    # Input candidate_count: Candidate count supplied by the caller.
-    # Input best_measurement_gain: Best measurement gain supplied by the caller.
-    # Input observed_count: Observed count supplied by the caller.
-    # Input support_ratio: Support ratio supplied by the caller.
-    # Return case: a tuple containing 92, 0.9.
-    # Return case: a tuple containing the priority value, the result of min.
-    # Early exit when candidate_count <= 1 and support_ratio > 0: a tuple containing 92, 0.9.
-    def _repair_action_priority(
-        self,
-        candidate_count,
-        best_measurement_gain,
-        observed_count,
-        support_ratio,
-    ):
-        if candidate_count <= 1 and support_ratio > 0:
+    def _repair_action_priority(self, best_measurement_gain, observed_count, support_ratio):
+        # Several fault hypotheses can require the same repair.
+        if support_ratio == 1:
             return 92, 0.9
         if best_measurement_gain > 0:
             priority = 35 + int(round(35 * support_ratio))
@@ -3659,46 +3598,66 @@ class PracticeSession:
                 })
         return relations_by_fault
 
-    # candidaterepair目标support（_candidate_repair_target_support）。
-    # 参数 candidate_combinations：candidatecombinations。
-    # 返回路径：list(support_by_target.values())。
-    # 分支条件：fault_id not in item['faultIds']；满足时执行对应分支。
-    # 分支条件：fault_id not in support['faultIds']；满足时执行对应分支。
-    # Coordinate candidate repair target support.
-    # Input candidate_combinations: Fault combinations compatible with the accumulated evidence.
-    # Return case: the result of list.
-    # Updates member state: combination_targets, item[], support_by_target.
-    # Updates member state: support[].
-    # Delegates to self._knowledge_graph_repair_relations_by_fault, _fault_id, relations_by_fault.get.
-    # Delegates to combination_targets.setdefault, _clone, item[].append.
-    # Delegates to combination_targets.items, support_by_target.setdefault, support[].append.
+    def _action_identity(self, action):
+        kind = action["actionType"]
+        target_id = (action.get("target") or {}).get("id")
+        if kind == "measurePoint":
+            return kind, action.get("pointCode")
+        if kind == "replaceComponent":
+            return kind, self.device_ids.get(target_id, target_id)
+        if kind == "replaceWire":
+            return kind, self.wire_ids.get(target_id, target_id)
+        if kind == "adjustDisplayConsoleParameter":
+            component = action.get("componentId")
+            return (kind, self.device_ids.get(component, component), action.get("parameter"), action.get("value"))
+        return kind, target_id
+
     def _candidate_repair_target_support(self, candidate_combinations):
+        # Normalize before counting: several faults or backing edges in one
+        # hypothesis may all refer to a single replacement.
         relations_by_fault = self._knowledge_graph_repair_relations_by_fault()
         support_by_target = {}
         for candidate_rows in candidate_combinations:
-            combination_targets = {}
+            counted = set()
             for row in candidate_rows:
                 fault_id = _fault_id(row)
                 for relation in relations_by_fault.get(fault_id, []):
-                    target = relation["target"]
-                    identity = (relation["actionType"], target["type"], target["id"])
-                    item = combination_targets.setdefault(identity, {
-                        **_clone(relation),
-                        "faultIds": [],
-                    })
-                    if fault_id not in item["faultIds"]:
-                        item["faultIds"].append(fault_id)
-            for identity, combination_target in combination_targets.items():
-                support = support_by_target.setdefault(identity, {
-                    **_clone(combination_target),
-                    "faultIds": [],
-                    "supportingCombinationCount": 0,
-                })
-                support["supportingCombinationCount"] += 1
-                for fault_id in combination_target["faultIds"]:
+                    identity = self._action_identity(relation)
+                    if identity not in support_by_target:
+                        support = _clone(relation)
+                        if relation["actionType"] == "replaceWire":
+                            support["target"]["id"] = identity[1]
+                        support.update(faultIds=[], supportingCombinationCount=0)
+                        support_by_target[identity] = support
+                    support = support_by_target[identity]
+                    if identity not in counted:
+                        support["supportingCombinationCount"] += 1
+                        counted.add(identity)
                     if fault_id not in support["faultIds"]:
                         support["faultIds"].append(fault_id)
         return list(support_by_target.values())
+
+    def _unique_recommendations(self, actions):
+        """Merge repeated suggestions within a single evidence state, never across retests."""
+        unique = {}
+        for action in actions:
+            key = self._action_identity(action)
+            if key not in unique:
+                unique[key] = _clone(action)
+                continue
+            previous = unique[key]
+            best = max((previous, action), key=lambda item: (item.get("priority", 0), item.get("confidence", 0)))
+            merged = _clone(best)
+            for field in ("faultIds", "safetyPrerequisites"):
+                values = []
+                for item in (previous, action):
+                    for value in _arr(item.get(field)):
+                        if value not in values:
+                            values.append(_clone(value))
+                if values:
+                    merged[field] = values
+            unique[key] = merged
+        return unique.values()
 
     # repairreference动作集合（_repair_reference_actions）。
     # 返回路径：actions。
@@ -3706,27 +3665,27 @@ class PracticeSession:
     # Coordinate repair reference actions.
     # Return case: the actions value.
     # Updates member state: action[], actions.
-    # Delegates to self._candidate_fault_combinations_from_current_evidence, self._expected_information_gain, _point_code.
-    # Delegates to _arr, self.active_d_matrix.get, point_type.
+    # Delegates to self._candidate_fault_combinations_from_current_evidence, self._measurement_reference_actions.
     # Delegates to self._known_point_observations, self._candidate_repair_target_support, target_support.get.
-    def _repair_reference_actions(self):
-        candidate_combinations = self._candidate_fault_combinations_from_current_evidence()
+    def _repair_reference_actions(self, candidate_combinations=None, measurement_actions=None):
+        observations = self._known_point_observations()
+        if self._normal_after_replacement(observations):
+            return []
+        if candidate_combinations is None:
+            candidate_combinations = self._candidate_fault_combinations_from_current_evidence(observations)
+        if measurement_actions is None:
+            measurement_actions = self._measurement_reference_actions(candidate_combinations)
         candidate_count = len(candidate_combinations)
         best_measurement_gain = max(
-            (
-                self._expected_information_gain(_point_code(point), candidate_combinations)
-                for point in _arr(self.active_d_matrix.get("points"))
-                if point_type(self.active_d_matrix, _point_code(point)) == "virtual"
-            ),
+            (action["expectedInformationGain"] for action in measurement_actions),
             default=0.0,
         )
-        observed_count = len(self._known_point_observations())
+        observed_count = len(observations)
         actions = []
         for target_support in self._candidate_repair_target_support(candidate_combinations):
             support_count = int(target_support.get("supportingCombinationCount") or 0)
             support_ratio = support_count / candidate_count if candidate_count else 0.0
             priority, confidence = self._repair_action_priority(
-                candidate_count,
                 best_measurement_gain,
                 observed_count,
                 support_ratio,
@@ -3772,7 +3731,7 @@ class PracticeSession:
     # Delegates to _clone.
     def _rank_repair_actions(self, actions):
         sorted_actions = sorted(
-            (_clone(action) for action in actions),
+            self._unique_recommendations(actions),
             key=lambda action: (
                 -int(action.get("priority") or 0),
                 -float(action.get("confidence") or 0),
@@ -3796,7 +3755,7 @@ class PracticeSession:
     def _rank_reference_actions(self, actions):
         role_order = {"evidenceCollection": 0, "repairAttempt": 1, "recoveryVerification": 2}
         sorted_actions = sorted(
-            (_clone(action) for action in actions),
+            self._unique_recommendations(actions),
             key=lambda action: (
                 -int(action.get("priority") or 0),
                 -float(action.get("confidence") or 0),
@@ -3810,36 +3769,50 @@ class PracticeSession:
             action["rank"] = index
         return sorted_actions
 
-    # 构建dynamicreference（_build_dynamic_reference）。
-    # 返回路径：reference。
-    # 分支条件：continuous_path is not None；满足时执行对应分支。
-    # Build dynamic reference.
-    # Return case: the reference value.
-    # Updates member state: reference[].
-    # Delegates to self._continuous_dynamic_path, self._continuous_path_next_actions, self._known_point_observations.
-    # Delegates to self._candidate_fault_id_combinations_from_current_evidence, self._flatten_candidate_fault_ids, observations.items.
-    # Delegates to self._rank_reference_actions, self._measurement_reference_actions, self._repair_reference_actions.
-    def _build_dynamic_reference(self):
-        continuous_path = self._continuous_dynamic_path()
-        continuous_actions = self._continuous_path_next_actions(continuous_path)
+    def _build_decision_reference(self):
+        """Score measurements and repairs against the same pre-action evidence."""
         observations = self._known_point_observations()
-        candidate_fault_combinations = self._candidate_fault_id_combinations_from_current_evidence()
-        reference = {
+        candidates = self._candidate_fault_combinations_from_current_evidence(observations)
+        candidate_fault_combinations = [[_fault_id(row) for row in rows] for rows in candidates]
+        measurements = self._measurement_reference_actions(candidates)
+        status = "inProgress"
+        if self._normal_after_replacement(observations):
+            measurements = [item for item in measurements if item["expectedInformationGain"] > 0]
+            status = "pendingVerification" if measurements else "resolved"
+        repairs = self._repair_reference_actions(candidates, measurements)
+        return {
             "basis": "currentEvidenceAndFaultCombinations",
+            "diagnosisStatus": status,
             "candidateFaultIds": self._flatten_candidate_fault_ids(candidate_fault_combinations),
             "candidateFaultCombinations": candidate_fault_combinations,
             "observedPointStates": [
                 {"pointCode": point_code, "observed": observed}
                 for point_code, observed in sorted(observations.items())
             ],
-            "recommendedActionSet": self._rank_reference_actions(
-                self._measurement_reference_actions() + self._repair_reference_actions() + continuous_actions
-            ),
+            "recommendedActionSet": self._rank_reference_actions(measurements + repairs),
         }
-        # Preserve the broad candidate action set used by existing practice
-        # scoring, while attaching the stricter stateful path that the UI can
-        # follow step-by-step after each operation.
+
+    def _build_dynamic_reference(self):
+        """Attach the answer-dependent path only for status and review."""
+        reference = self._build_decision_reference()
+        if reference["diagnosisStatus"] != "inProgress":
+            # During verification, the review path must not reveal a hidden
+            # repair before a student has collected evidence for it.
+            actions = reference["recommendedActionSet"]
+            reference["nextContinuousAction"] = _clone(actions[0]) if actions else None
+            reference["continuousPath"] = {
+                "ok": True,
+                "isolated": not actions,
+                "faultIds": [],
+                "remainingCandidateFaultSets": reference["candidateFaultCombinations"] or [[]],
+                "steps": [{"index": 1, "action": "measure", "pointCode": actions[0]["pointCode"],
+                           "purpose": "postRepairRetest", "text": actions[0]["text"]}] if actions else [],
+                "summary": "请复测以确认维修效果。" if actions else "当前证据未显示需要继续维修。",
+            }
+            return reference
+        continuous_path = self._continuous_dynamic_path()
         if continuous_path is not None:
+            continuous_actions = self._continuous_path_next_actions(continuous_path)
             reference["continuousPath"] = _clone(continuous_path)
             reference["nextContinuousAction"] = _clone(continuous_actions[0]) if continuous_actions else None
         return reference
@@ -3875,9 +3848,7 @@ class PracticeSession:
                     "matchedAction": _clone(candidate),
                 }
             if candidate.get("actionType") in {"replaceComponent", "replaceWire"}:
-                if (
-                    (candidate.get("target") or {}).get("id") == (action_record.get("target") or {}).get("id")
-                ):
+                if self._action_identity(candidate) == self._action_identity(action_record):
                     safety_satisfied = self._safety_prerequisites_satisfied(action_record, candidate)
                     if not safety_satisfied:
                         return {
@@ -3942,7 +3913,7 @@ class PracticeSession:
     # Input reference_before: Reference before supplied by the caller.
     # Updates member state: self.dynamic_reference_history.
     # Delegates to self.dynamic_reference_history.append, action_record.get, _clone.
-    # Delegates to self._student_action_summary, self._match_dynamic_reference, self._build_dynamic_reference.
+    # Delegates to self._student_action_summary, self._match_dynamic_reference, self._build_decision_reference.
     def _append_dynamic_reference_record(self, action_record, reference_before):
         self.dynamic_reference_history.append({
             "stepIndex": len(self.dynamic_reference_history) + 1,
@@ -3950,7 +3921,7 @@ class PracticeSession:
             "referenceBeforeAction": _clone(reference_before),
             "studentAction": self._student_action_summary(action_record),
             "matchResult": self._match_dynamic_reference(action_record, reference_before),
-            "referenceAfterAction": self._build_dynamic_reference(),
+            "referenceAfterAction": self._build_decision_reference(),
         })
 
     # 求值路径quality（_evaluate_path_quality）。
@@ -4026,6 +3997,7 @@ class PracticeSession:
     # Delegates to copy.deepcopy.
     def _restore_action_transaction_snapshot(self, snapshot):
         self.simulation_session.restore_state_snapshot(snapshot["simulation"])
+        self._index_diagnostic_knowledge_graph()
         self._latest_result = snapshot["latestResult"]
         for field, value in snapshot["practice"].items():
             setattr(self, field, copy.deepcopy(value))
@@ -4236,6 +4208,15 @@ class PracticeSession:
             "targetPortId",
         )
         if not all(_text(action_record.get(field)) for field in endpoint_fields):
+            # A public wire can span several executable edges. A direct wire
+            # replacement must update the same edges as its endpoint form.
+            target_id = (action_record.get("target") or {}).get("id")
+            if target_id in self.wire_ids:
+                public_id = self.wire_ids[target_id]
+                edge_ids = [edge.id for edge in self.simulation_session.graph.edges
+                            if self.wire_ids.get(edge.id) == public_id]
+                if edge_ids:
+                    return {**action_record, "targetIds": edge_ids}
             return action_record
 
         source_component_id = _text(action_record.get("sourceComponentId"))
@@ -4350,7 +4331,7 @@ class PracticeSession:
         if action_record.get("actionType") == "replaceComponent":
             action_record, resolved_component_node_id = self._resolve_component_module_target(action_record)
         action_record.setdefault("recordedAt", time.time())
-        reference_before = self._build_dynamic_reference()
+        reference_before = self._build_decision_reference()
         if action_record.get("actionType") == "measurePoint":
             result = self._record_measure_point_action(action_record, normalized_action, steps, reference_before)
             return self._remember_operation_result(normalized_action, result)
@@ -4358,7 +4339,12 @@ class PracticeSession:
         transaction_snapshot = self._create_action_transaction_snapshot()
         try:
             safety_check = self.rule_engine.evaluate(action_record)
+            previous_conditions = self._current_condition_values()
             action_application = self.action_runtime.apply(action_record)
+            current_conditions = self._current_condition_values()
+            changed_keys = {k for k in current_conditions if previous_conditions.get(k) != current_conditions[k]}
+            if changed_keys:
+                self._index_diagnostic_knowledge_graph()
             action_record["simulationActionResult"] = _clone(action_application)
             if safety_check.get("safetyViolation"):
                 action_record["safetyViolation"] = True
@@ -4376,7 +4362,7 @@ class PracticeSession:
             view = self._rerun_and_build_view(action_record.get("actionType") in {"replaceComponent", "replaceWire"})
             snapshot = self._physical_snapshot_from_d_matrix()
             repair_effect = compare_physical_snapshots(previous_snapshot, snapshot)
-            invalidated_virtual_point_codes = self._invalidate_virtual_measurements_after_repair(action_application)
+            invalidated_virtual_point_codes = self._invalidate_virtual_measurements_after_repair(action_application, changed_keys)
             self.latest_physical_measurement_snapshot = _clone(snapshot)
             self.physical_measurement_snapshots.append(_clone(snapshot))
             repair_attempt = {

@@ -10,6 +10,15 @@ from backend.schemas import SimulationBackendError
 # 模块配置 ALLOWED_ACTIONS：允许的动作集合。
 # 初始化值：{'measure', 'replaceWire', 'replaceComponent'}。
 ALLOWED_ACTIONS = {"measure", "replaceWire", "replaceComponent"}
+MAX_CONCURRENT_FAULTS = 4
+
+
+def _candidate_depth(max_faults):
+    if max_faults is None:
+        return MAX_CONCURRENT_FAULTS
+    if isinstance(max_faults, bool) or not isinstance(max_faults, int) or max_faults < 1:
+        raise SimulationBackendError("INVALID_SCHEMA", "maxFaults", "maxFaults must be a positive integer")
+    return min(max_faults, MAX_CONCURRENT_FAULTS)
 
 
 # arr（_arr）。
@@ -685,7 +694,7 @@ def _graph_reference(relation, name):
 # Delegates to _point_code, relation.get, _graph_reference.
 # Raises SimulationBackendError('INVALID_SCHEMA', 'knowledgeGraph', 'knowledgeGraph must be an object').
 # Raises SimulationBackendError('INVALID_SCHEMA', 'knowledgeGraph.nodes', 'knowledge graph must contain concrete fault nodes').
-def _knowledge_graph_diagnostic_data(knowledge_graph):
+def _knowledge_graph_diagnostic_data(knowledge_graph, *, sparse=False):
     if not isinstance(knowledge_graph, dict):
         raise SimulationBackendError("INVALID_SCHEMA", "knowledgeGraph", "knowledgeGraph must be an object")
     nodes = _arr(knowledge_graph.get("nodes"))
@@ -720,7 +729,7 @@ def _knowledge_graph_diagnostic_data(knowledge_graph):
 
     point_codes = [_point_code(point) for point in points]
     signatures = {
-        _text(node.get("id")): {point_code: False for point_code in point_codes}
+        _text(node.get("id")): {} if sparse else dict.fromkeys(point_codes, False)
         for node in fault_nodes
     }
     for relation in relations:
@@ -732,7 +741,7 @@ def _knowledge_graph_diagnostic_data(knowledge_graph):
             continue
         fault_id = _text(source.get("id"))
         point_code = point_code_by_id.get(_text(target.get("id")), _text(target.get("id")))
-        if fault_id in signatures and point_code in signatures[fault_id]:
+        if fault_id in signatures and (sparse or point_code in signatures[fault_id]):
             signatures[fault_id][point_code] = bool(relation.get("detectable"))
 
     faults = {
@@ -763,7 +772,7 @@ def _knowledge_graph_diagnostic_data(knowledge_graph):
                 {
                     "type": "masks",
                     "faultIds": [_text(value) for value in fault_ids if _text(value)],
-                    "pointIds": [point_code] if point_code else [],
+                    "pointIds": [point_code_by_id.get(point_code, point_code)] if point_code else [],
                 }
             )
 
@@ -868,6 +877,70 @@ def _apply_manual_combination_relations(signature, combo_ids, relations):
             if normalized:
                 combined[normalized] = False
     return combined
+
+
+def iter_fault_combinations(rows, signatures, observations, constraints, max_faults=None):
+    """Yield compatible tuples in size and matrix order. Missing cells stay unknown."""
+    depth = _candidate_depth(max_faults)
+    normal = {code for code, value in observations.items() if value is False}
+    abnormal = [code for code, value in observations.items() if value is True]
+    masks = [rule for rule in constraints if rule["type"] == "masks"]
+    mutex = [set(rule["faultIds"]) for rule in constraints if rule["type"] == "mutex"]
+    # A later fault can mask a detection. Only permanently conflicting rows
+    # can be discarded before the full combination is known.
+    masked_codes = {code for rule in masks for code in rule["pointIds"]}
+    required_normal = normal - masked_codes
+    viable = []
+    for row in rows:
+        signature = signatures[_fault_id(row)]
+        if any(signature.get(code) for code in required_normal):
+            continue
+        detected = known = 0
+        for index, code in enumerate(abnormal):
+            if code in signature:
+                known |= 1 << index
+                if signature[code]:
+                    detected |= 1 << index
+        viable.append((row, detected, known))
+
+    if not abnormal and not constraints:
+        valid_rows = [item[0] for item in viable]
+        for size in range(1, min(depth, len(valid_rows)) + 1):
+            yield from itertools.combinations(valid_rows, size)
+        return
+
+    # Each bit denotes an abnormal point that this suffix can still explain.
+    suffix = [0] * (len(viable) + 1)
+    for index in range(len(viable) - 1, -1, -1):
+        suffix[index] = suffix[index + 1] | viable[index][1]
+    selected = []
+
+    def visit(start, remaining, detected, known):
+        if known & ~(detected | suffix[start]):
+            return
+        if not remaining:
+            if known & ~detected:
+                return
+            if masks:
+                ids = [_fault_id(row) for row in selected]
+                states = {code: any(signatures[f].get(code) for f in ids) for code in masked_codes}
+                states = _apply_manual_combination_relations(states, ids, masks)
+                if any(states[code] for code in normal & masked_codes):
+                    return
+                if any(not states[code] for code in abnormal if code in masked_codes
+                       and any(code in signatures[f] for f in ids)):
+                    return
+            yield tuple(selected)
+            return
+        for index in range(start, len(viable) - remaining + 1):
+            row, hits, present = viable[index]
+            selected.append(row)
+            if not mutex or not any(rule.issubset({_fault_id(r) for r in selected}) for rule in mutex):
+                yield from visit(index + 1, remaining - 1, detected | hits, known | present)
+            selected.pop()
+
+    for size in range(1, min(depth, len(viable)) + 1):
+        yield from visit(0, size, 0, 0)
 
 
 # 规范化observations（_normalize_observations）。
@@ -993,10 +1066,7 @@ def build_fault_candidates_from_knowledge_graph(knowledge_graph, observations=No
     graph_data = _knowledge_graph_diagnostic_data(knowledge_graph)
     point_codes = graph_data["pointCodes"]
     rows = [graph_data["faults"][fault_id] for fault_id in graph_data["faultOrder"]]
-    if max_faults is None:
-        max_faults = len(rows)
-    if isinstance(max_faults, bool) or not isinstance(max_faults, int) or max_faults < 1:
-        raise SimulationBackendError("INVALID_SCHEMA", "maxFaults", "maxFaults must be a positive integer")
+    max_faults = _candidate_depth(max_faults)
     row_signatures = graph_data["signatures"]
     row_names = {fault_id: _fault_name(row) for fault_id, row in graph_data["faults"].items()}
     manual_relations = graph_data["constraints"]
@@ -1004,16 +1074,12 @@ def build_fault_candidates_from_knowledge_graph(knowledge_graph, observations=No
         graph_data["pointCodeById"].get(point_key, point_key): observed
         for point_key, observed in _normalize_observations(observations).items()
     }
-    candidates = []
-
-    for size in range(1, min(max_faults, len(rows)) + 1):
-        for combo in itertools.combinations(rows, size):
-            fault_ids = [_fault_id(row) for row in combo]
-            if _is_mutex(fault_ids, manual_relations):
-                continue
-            candidates.append(
-                _build_candidate(combo, point_codes, row_signatures, row_names, manual_relations, normalized_observations)
-            )
+    # This ranking API also publishes imperfect matches. Apply observation
+    # pruning only in the exact-match planner and the practice session.
+    candidates = [
+        _build_candidate(combo, point_codes, row_signatures, row_names, manual_relations, normalized_observations)
+        for combo in iter_fault_combinations(rows, row_signatures, {}, manual_relations, max_faults)
+    ]
     candidates.sort(key=lambda candidate: (candidate["contradictions"], -candidate["score"], len(candidate["faultIds"]), candidate["faultIds"]))
     return candidates
 
@@ -1452,9 +1518,13 @@ def _diagnostic_replacement_probe_steps(graph_data, candidates, target_candidate
     if len({_candidate_key(candidate) for candidate in candidates}) < 2:
         return []
 
-    probes = []
+    probe = None
+    best_key = None
+    active = {f for c in candidates for f in _active_fault_ids(c)}
     for target in _repair_targets_from_knowledge_graph(graph_data):
         resolved_fault_ids = target["resolvedFaultIds"]
+        if active.isdisjoint(resolved_fault_ids):
+            continue
         after_signatures = {
             _candidate_key(candidate): _signature_after_repair(graph_data, _active_fault_ids(candidate), resolved_fault_ids)
             for candidate in candidates
@@ -1494,56 +1564,35 @@ def _diagnostic_replacement_probe_steps(graph_data, candidates, target_candidate
             point_code = _point_code(point)
             if not point_code:
                 continue
-            abnormal = [
-                candidate
-                for candidate in candidates
-                if bool(after_signatures[_candidate_key(candidate)].get(point_code, False))
-            ]
-            normal = [candidate for candidate in candidates if candidate not in abnormal]
-            information_gain = _entropy(len(abnormal), len(normal))
+            # Keep a partition only for the best probe, not one per
+            # (repair target, test point) pair.
+            abnormal_count = sum(bool(signature.get(point_code)) for signature in after_signatures.values())
+            information_gain = _entropy(abnormal_count, len(candidates) - abnormal_count)
             if information_gain <= 0:
                 continue
-            if _is_physical_point(point):
-                probes.append(
-                    {
-                        "target": target,
-                        "point": point,
-                        "pointCode": point_code,
-                        "probeType": "physical",
-                        "abnormal": abnormal,
-                        "normal": normal,
-                        "expectedAbnormal": bool(target_signature.get(point_code, False)),
-                        "invalidatedVirtualPointCodes": invalidated_virtual_points,
-                        "automaticPhysicalUpdates": physical_updates,
-                        # A physical result is available automatically after
-                        # replacement.  Keep its score comparable to a virtual
-                        # retest so an already more-informative virtual probe
-                        # still wins when one exists.
-                        "score": information_gain * 100,
-                    }
-                )
+            physical = _is_physical_point(point)
+            score = information_gain * 100 + (0 if physical else len(invalidated_virtual_points) * 2)
+            key = (-score, target["action"], target["targetId"], point_code)
+            if best_key is not None and key >= best_key:
                 continue
-            probes.append(
-                {
-                    "target": target,
-                    "point": point,
-                    "pointCode": point_code,
-                    "probeType": "virtual",
-                    "abnormal": abnormal,
-                    "normal": normal,
-                    "expectedAbnormal": bool(target_signature.get(point_code, False)),
-                    "invalidatedVirtualPointCodes": invalidated_virtual_points,
-                    "automaticPhysicalUpdates": physical_updates,
-                    "score": (information_gain * 100) + (len(invalidated_virtual_points) * 2),
-                }
-            )
+            best_key = key
+            probe = {
+                "target": target,
+                "point": point,
+                "pointCode": point_code,
+                "probeType": "physical" if physical else "virtual",
+                "abnormal": [],
+                "normal": [],
+                "expectedAbnormal": bool(target_signature.get(point_code)),
+                "invalidatedVirtualPointCodes": invalidated_virtual_points,
+                "automaticPhysicalUpdates": physical_updates,
+            }
+            for candidate in candidates:
+                detected = after_signatures[_candidate_key(candidate)].get(point_code)
+                probe["abnormal" if detected else "normal"].append(candidate)
 
-    if not probes:
+    if probe is None:
         return []
-    probe = sorted(
-        probes,
-        key=lambda item: (-item["score"], item["target"]["action"], item["target"]["targetId"], item["pointCode"]),
-    )[0]
     target = probe["target"]
     point = probe["point"]
     repair_index = start_index
@@ -1712,11 +1761,7 @@ def build_multi_fault_troubleshooting_plan_from_knowledge_graph(
             normalized_target_ids.append(normalized)
     if isinstance(max_steps, bool) or not isinstance(max_steps, int) or not 0 <= max_steps <= 12:
         raise SimulationBackendError("INVALID_SCHEMA", "maxSteps", "maxSteps must be an integer from 0 to 12")
-    if max_faults is None:
-        max_faults = len(graph_data["faults"])
-    if isinstance(max_faults, bool) or not isinstance(max_faults, int) or max_faults < 1:
-        raise SimulationBackendError("INVALID_SCHEMA", "maxFaults", "maxFaults must be a positive integer")
-    max_faults = max(max_faults, len(normalized_target_ids))
+    max_faults = _candidate_depth(max_faults)
 
     rows_by_id = graph_data["faults"]
     missing = [fault_id for fault_id in normalized_target_ids if fault_id not in rows_by_id]
@@ -1726,37 +1771,21 @@ def build_multi_fault_troubleshooting_plan_from_knowledge_graph(
     manual_relations = graph_data["constraints"]
     if _is_mutex(normalized_target_ids, manual_relations):
         raise SimulationBackendError("INVALID_SCHEMA", "targetFaultIds", "the selected faults violate the manual fault constraints")
-    candidate_depth = min(max_faults, len(graph_data["faults"]))
-    candidates = build_fault_candidates_from_knowledge_graph(
-        knowledge_graph,
-        observations=observations,
-        max_faults=candidate_depth,
-    )
-    target_key = tuple(sorted(normalized_target_ids))
-    target_candidate = next((candidate for candidate in candidates if _candidate_key(candidate) == target_key), None)
-    if target_candidate is None:
-        point_codes = graph_data["pointCodes"]
-        row_signatures = graph_data["signatures"]
-        row_names = {fault_id: _fault_name(row) for fault_id, row in graph_data["faults"].items()}
-        target_candidate = _build_candidate(
-            target_rows,
-            point_codes,
-            row_signatures,
-            row_names,
-            manual_relations,
-            _normalize_observations(observations),
-        )
-        candidates.append(target_candidate)
-        candidates.sort(key=lambda candidate: (candidate["contradictions"], -candidate["score"], len(candidate["faultIds"]), candidate["faultIds"]))
-
     normalized_observations = {
         graph_data["pointCodeById"].get(point_key, point_key): observed
         for point_key, observed in _normalize_observations(observations).items()
     }
-    comparable = [candidate for candidate in candidates if candidate["contradictions"] == 0]
-    remaining = comparable if comparable else candidates[: max(1, min(32, len(candidates)))]
-    if not any(_candidate_key(candidate) == target_key for candidate in remaining):
-        remaining.append(target_candidate)
+    rows = [rows_by_id[fault_id] for fault_id in graph_data["faultOrder"]]
+    signatures = graph_data["signatures"]
+    names = {fault_id: _fault_name(row) for fault_id, row in rows_by_id.items()}
+
+    def candidate_for(combo):
+        return _build_candidate(
+            combo, graph_data["pointCodes"], signatures, names, manual_relations, normalized_observations
+        )
+
+    target_key = tuple(sorted(normalized_target_ids))
+    target_candidate = candidate_for(target_rows)
     points_by_code = {_point_code(point): point for point in graph_data["points"]}
     known_conditions = []
     physical_states = {}
@@ -1777,12 +1806,16 @@ def build_multi_fault_troubleshooting_plan_from_knowledge_graph(
                 "source": "observation" if explicit_state is not None else "target-signature",
             }
         )
-    if physical_states:
-        remaining = [
-            candidate
-            for candidate in remaining
-            if all(bool(candidate["signature"].get(point_code, False)) == observed for point_code, observed in physical_states.items())
-        ]
+    # Build full candidate records only for combinations consistent with
+    # the known measurements. The private target belongs to this plan only.
+    evidence = {**normalized_observations, **physical_states}
+    remaining = [
+        candidate_for(combo)
+        for combo in iter_fault_combinations(rows, signatures, evidence, manual_relations, max_faults)
+    ]
+    if not any(_candidate_key(candidate) == target_key for candidate in remaining):
+        remaining.append(target_candidate)
+    remaining.sort(key=lambda c: (c["contradictions"], -c["score"], len(c["faultIds"]), c["faultIds"]))
     used_codes = {
         point_code for point_code, value in normalized_observations.items() if value is not None
     } | set(physical_states)
@@ -1808,7 +1841,7 @@ def build_multi_fault_troubleshooting_plan_from_knowledge_graph(
     # state transition.  Follow its target-result branch and continue planning
     # until the original target combination is isolated, rather than ending at
     # the mandatory virtual retest.
-    while not isolated and diagnostic_rounds < len(graph_data["faults"]):
+    while not isolated and _active_fault_ids(target_candidate) and diagnostic_rounds < len(graph_data["faults"]):
         probe_steps = _diagnostic_replacement_probe_steps(
             graph_data,
             remaining,
@@ -1912,7 +1945,10 @@ def build_multi_fault_troubleshooting_plan_from_knowledge_graph(
         isolated = unique_remaining == {target_key}
 
     fault_type_isolated = isolated
-    confirmed_repair_targets = _confirmed_repair_targets(graph_data, remaining) if not fault_type_isolated else []
+    confirmed_repair_targets = (
+        _confirmed_repair_targets(graph_data, remaining)
+        if not fault_type_isolated and _active_fault_ids(target_candidate) else []
+    )
     repair_target_isolated = any(
         target["resolvesEveryCandidateFault"]
         for target in confirmed_repair_targets

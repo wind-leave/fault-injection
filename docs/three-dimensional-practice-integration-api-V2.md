@@ -455,7 +455,7 @@ POST /api/practice/session
 | `studentid` | string/number | 检查及通电自检任务必填 | 学员标识；排故任务在最终 `evaluationReport` 中以 `studentId` 返回，检查及通电自检任务在最终响应顶层以 `studentId` 返回 |
 | `jobid` | string/number | 检查及通电自检任务必填 | 外部实践任务标识；排故任务在最终 `evaluationReport` 中以 `jobId` 返回，检查及通电自检任务在最终响应顶层以 `jobId` 返回 |
 | `targetFaultId` | string | 单故障兼容字段 | `privateData.targetFaultId`；未提供时后端使用 `targetFaultIds[0]` |
-| `targetFaultIds` | array | 是 | `privateData.targetFaultIds`；仅供后端根据 D 矩阵映射出正确的组件、连线 ID 集合并评分。诊断阶段会基于 D 矩阵中的全部故障同时考虑单故障与多故障组合。 |
+| `targetFaultIds` | array | 是 | 来自 `privateData.targetFaultIds`。诊断阶段从整个 D 矩阵中搜索包含 1 至 4 个故障的候选组合。 |
 | `initialRecommendedPath` | object | 否 | `privateData.initialRecommendedPath`；其 `keySteps` 是关键评分步骤，后端会自动据此生成测点与维修动作的关键节点；缺省时后端根据 D 矩阵生成 |
 | `initialPointStates` | array | 是 | `privateData.initialPointStates`；后端直接读取各测点的 `observed` 作为初始诊断状态 |
 | `displayConsoleControls` | array | 有显控台控制时必填 | `privateData.displayConsoleControls`；用于约束实践动作可修改的组件及参数 |
@@ -1095,8 +1095,27 @@ faultLocalization = 30 × setAccuracy
 
 每次学员操作前，后端都会根据当前证据重新查询会话知识图谱：检测动作依据测点节点、
 `OBSERVES` 和 `DETECTABILITY` 关系计算信息增益；更换设备和更换连线依据候选故障组合及
-`RESOLVED_BY_REPLACING` 关系生成。操作完成后更新证据并再次生成推荐集合。运行时真实注入
-故障不参与操作前推荐和步骤合理性评分，仅用于动作执行后的维修效果与最终答案评估。
+`RESOLVED_BY_REPLACING` 关系生成。单步决策评分只使用操作前的证据。基于真实注入故障生成的
+标准路径用于复盘，不参与单步决策评分。最终排故结论仍按公开组件 ID 或连线 ID 比对。
+
+例如，现有证据无法区分组件故障和连线故障时，若两个维修对象的候选组合支持率相同，
+且均满足安全要求，则两种更换操作获得相同的评价等级。能够有效区分候选故障的测点会优先推荐。
+若所有候选组合都指向同一维修对象，直接更换该对象也可获得最优评价。
+更换后，后端按实际更换的对象更新候选故障和相关虚拟测点，并用新观测评估下一步。
+已知测点均正常时，暂停推荐继续更换。若仍有潜在故障，优先推荐能区分正常状态与潜在故障的复测点。
+
+最大并发故障数固定为 4。该上限只影响组合搜索深度，不限制故障库行数，也无需三维端增加请求字段。
+同一会话内，观测、已更换对象和工况不变时复用候选计算结果。工况变化会使相关虚拟测点的旧读数失效。
+
+| `troubleshootingState.status` | 当前推荐规则 |
+|---|---|
+| `inProgress` | 根据当前证据评估检测和维修动作 |
+| `pendingVerification` | 更换后暂无异常证据，仅推荐能验证剩余候选故障的复测 |
+| `resolved` | 更换后暂无异常证据，也没有有效的复测动作，停止推荐 |
+
+同一轮的测量建议按测点编码合并。维修建议按动作类型与公开目标 ID 合并。
+同一候选组合中的多个故障即使指向同一条公开连线的不同内部连线，也只贡献一次支持。
+更换或切换工况后，已失效的测点仍可再次推荐。
 
 `deductionReasons[].code` 使用稳定的机器可读标识，当前包括：
 

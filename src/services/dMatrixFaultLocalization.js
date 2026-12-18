@@ -91,64 +91,60 @@ export function diagnoseDMatrixFaultCombinations(model, pointStates) {
     return { complete: false, incompletePointIds, candidates: [], allNormal: false };
   }
 
-  const abnormalIndices = points.flatMap((point, index) => pointStates[pointId(point)] === 'abnormal' ? [index] : []);
-  const allNormal = abnormalIndices.length === 0;
-  // With OR detectability, a fault affecting a normal point cannot belong to
-  // any matching combination.
+  // BigInt keeps the mask accurate for matrices with more than 32 points.
+  const bits = points.map((_, index) => 1n << BigInt(index));
+  const abnormal = points.reduce((mask, point, index) =>
+    pointStates[pointId(point)] === 'abnormal' ? mask | bits[index] : mask, 0n);
+  const allNormal = abnormal === 0n;
+  const masks = [];
+  const mutex = [];
+  let maskable = 0n;
+  for (const rule of model?.faultRelations ?? []) {
+    const type = String(rule.type || rule.relationType || '').toLowerCase();
+    const ids = rule.faultIds ?? [rule.sourceFaultId || rule.source, rule.targetFaultId || rule.target].filter(Boolean);
+    if (['mutex', 'mutuallyexclusive', 'mutually_exclusive', '互斥'].includes(type) && ids.length >= 2) {
+      mutex.push(ids);
+    } else if (['masks', 'mask', '掩盖'].includes(type) && ids.length) {
+      const codes = new Set(rule.pointIds?.length ? rule.pointIds : [rule.pointId || rule.pointCode]);
+      const masked = points.reduce((value, point, index) =>
+        codes.has(pointId(point)) || codes.has(point.shortName || point.pointCode) ? value | bits[index] : value, 0n);
+      masks.push({ ids, masked });
+      maskable |= masked;
+    }
+  }
   const viableRows = rows.map((row) => ({
     row,
-    signature: points.map((point, index) => cellDetectable(row, point, index))
-  })).filter(({ signature }) => signature.every((detectable, index) => !detectable || pointStates[pointId(points[index])] === 'abnormal'));
+    signature: points.reduce((mask, point, index) =>
+      cellDetectable(row, point, index) ? mask | bits[index] : mask, 0n)
+  })).filter(({ signature }) => !(signature & ~(abnormal | maskable)));
 
+  const suffix = Array(viableRows.length + 1).fill(0n);
+  for (let i = viableRows.length - 1; i >= 0; i -= 1) {
+    suffix[i] = suffix[i + 1] | viableRows[i].signature;
+  }
   const candidates = [];
   const chosen = [];
-  const coverage = Array(points.length).fill(false);
+  const containsAll = (ids) => ids.every((id) => chosen.some((row) => row.faultId === id));
 
-  /**
-   * 遍历（visit）。
-   * @param start 启动。
-   * @param remaining remaining。
-   * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
-   * 分支条件：uncovered.length；满足时进入对应处理路径。
-   * 分支条件：uncovered.length > remaining * maxNewCoverage || uncovered.some((index) => !available.some(({ signature }) => signature[index]))；满足时进入对应处理路径。
-   * 后续分支条件：remaining === 0；按函数中的先后顺序参与处理。
-   * 后续分支条件：uncovered.length === 0；按函数中的先后顺序参与处理。
-   */
-  function visit(start, remaining) {
-    /**
-     * Coordinate visit.
-     * Return case: undefined.
-     * Early exit when uncovered.length > remaining * maxNewCoverage || uncovered.some((index) => !available.some(({ signat: undefined.
-     * Updates member state: candidates, chosen.
-     * Delegates to abnormalIndices.filter, viableRows.slice, available.map.
-     * Delegates to uncovered.some, candidates.push, candidateFromRows.
-     * Delegates to chosen.map, coverage.slice, chosen.push.
-     */
-    const uncovered = abnormalIndices.filter((index) => !coverage[index]);
-    if (uncovered.length) {
-      const available = viableRows.slice(start);
-      const maxNewCoverage = Math.max(0, ...available.map(({ signature }) => uncovered.filter((index) => signature[index]).length));
-      if (uncovered.length > remaining * maxNewCoverage
-        || uncovered.some((index) => !available.some(({ signature }) => signature[index]))) return;
-    }
+  function visit(start, remaining, coverage) {
+    if (abnormal & ~(coverage | suffix[start])) return;
     if (remaining === 0) {
-      if (uncovered.length === 0) {
-        candidates.push(candidateFromRows(chosen.map((item) => item.row)));
+      for (const { ids, masked } of masks) {
+        if (containsAll(ids)) coverage &= ~masked;
       }
+      if (coverage === abnormal) candidates.push(candidateFromRows(chosen));
       return;
     }
     for (let index = start; index <= viableRows.length - remaining; index += 1) {
-      const item = viableRows[index];
-      const previous = coverage.slice();
-      chosen.push(item);
-      item.signature.forEach((detectable, pointIndex) => { coverage[pointIndex] ||= detectable; });
-      visit(index + 1, remaining - 1);
+      const { row, signature } = viableRows[index];
+      chosen.push(row);
+      if (!mutex.some(containsAll)) visit(index + 1, remaining - 1, coverage | signature);
       chosen.pop();
-      previous.forEach((value, pointIndex) => { coverage[pointIndex] = value; });
     }
   }
 
   // Show simpler explanations first, including exact single-fault matches.
-  for (let size = 1; size <= viableRows.length; size += 1) visit(0, size);
+  const maxConcurrentFaults = 4;
+  for (let size = 1; size <= Math.min(maxConcurrentFaults, viableRows.length); size += 1) visit(0, size, 0n);
   return { complete: true, incompletePointIds: [], candidates, allNormal };
 }

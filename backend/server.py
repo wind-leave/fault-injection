@@ -664,7 +664,6 @@ class SimulationBackendHandler(BaseHTTPRequestHandler):
             d_matrix,
             normalized_target_fault_ids,
             observations=payload.get("observations"),
-            max_faults=len((d_matrix or {}).get("rows") or []),
             max_steps=max_steps,
             model_graph=payload.get("modelGraph"),
         )

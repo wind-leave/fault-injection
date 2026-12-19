@@ -158,13 +158,61 @@ class PracticeDecisionEvidenceTests(unittest.TestCase):
             self.assertNotIn("nextContinuousAction", reference)
             actions = reference["recommendedActionSet"]
             self.assertCountEqual([a["actionType"] for a in actions], ["replaceComponent", "replaceWire"])
-            self.assertEqual([a["recommendationTier"] for a in actions], ["acceptable", "acceptable"])
+            self.assertEqual([a["recommendationTier"] for a in actions], ["optimal", "optimal"])
 
             report = session.submit({"finalTargetIds": ["passthrough"]})["evaluationReport"]
-            self.assertEqual(report["stepEvaluations"][0]["decisionScore"], 0.7)
+            self.assertEqual(report["stepEvaluations"][0]["decisionScore"], 1.0)
             self.assertEqual(report["targetConclusion"]["correct"], fault_id == "target-fault")
             self.assertEqual(report["initialOptimalPath"]["faultId"], fault_id)
         self.assertEqual(references[0], references[1])
+
+    def test_two_measurements_then_equally_supported_component_earns_full_score(self):
+        matrix = ambiguous_matrix(virtual=True)
+        # Each normal reading rules out one alternative, leaving indistinguishable
+        # component, wire and combined faults. Both repairs have 2/3 support.
+        for row in matrix["rows"]:
+            for cell in row["cells"][-2:]:
+                cell.update(detectable=False, value=0)
+        for index, code in enumerate(("V1", "V2")):
+            alternative = deepcopy(matrix["rows"][index])
+            alternative["faultId"] = f"alternative-{code}"
+            cell = next(cell for cell in alternative["cells"] if cell["pointCode"] == code)
+            cell.update(detectable=True, value=1)
+            matrix["rows"].append(alternative)
+        session = make_practice(matrix, "target-fault")
+        session.record_action({"operationId": "v1", "actionType": "measurePoint",
+                               "componentId": "passthrough", "portId": "socket03", "elementName": "输出"})
+        session.record_action({"operationId": "v2", "actionType": "measurePoint",
+                               "componentId": "scope-3", "portId": "CH1", "elementName": "输入"})
+        replace_component(session)
+        report = session.submit({"finalTargetIds": ["passthrough"]})["evaluationReport"]
+        steps = report["stepEvaluations"]
+        self.assertEqual([step["earnedDecisionPoints"] for step in steps], [10, 10, 10])
+        self.assertEqual(steps[-1]["bestAvailableDecisionScore"], 1.0)
+        self.assertEqual(steps[-1]["studentRating"]["level"], "optimal")
+        self.assertEqual(steps[-1]["deductedDecisionPoints"], 0)
+        self.assertEqual(steps[-1]["deductionReasons"], [])
+        self.assertEqual(report["totalScore"], 100)
+
+    def test_partial_support_still_costs_points_when_measurement_can_distinguish_faults(self):
+        session = make_practice(ambiguous_matrix(virtual=True), "target-fault")
+        replace_component(session)
+        step = session.submit({"finalTargetIds": ["passthrough"]})["evaluationReport"]["stepEvaluations"][0]
+        self.assertEqual(step["decisionScore"], 0.7)
+        self.assertIn("PREMATURE_REPAIR", {reason["code"] for reason in step["deductionReasons"]})
+
+    def test_less_supported_repair_still_costs_points_without_more_measurements(self):
+        matrix = ambiguous_matrix()
+        alternative = deepcopy(matrix["rows"][1])
+        alternative["faultId"] = "another-wire-fault"
+        matrix["rows"].append(alternative)
+        session = make_practice(matrix, "target-fault")
+        replace_component(session)
+        step = session.submit({"finalTargetIds": ["passthrough"]})["evaluationReport"]["stepEvaluations"][0]
+        self.assertEqual(step["systemRecommendedAction"]["actionType"], "replaceWire")
+        self.assertEqual(step["bestAvailableDecisionScore"], 1.0)
+        self.assertEqual(step["decisionScore"], 0.7)
+        self.assertEqual([reason["code"] for reason in step["deductionReasons"]], ["LOW_TARGET_SUPPORT"])
 
     def test_measurement_is_preferred_until_repair_target_is_known(self):
         session = make_practice(ambiguous_matrix(virtual=True), "controller-fault")

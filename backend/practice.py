@@ -42,6 +42,7 @@ from backend.troubleshooting import (
 # 模块配置 DEFAULT_MAX_LIFETIME_SECONDS：默认最大值LIFETIMESECONDS。
 # 初始化值：86400.0。
 DEFAULT_MAX_LIFETIME_SECONDS = 86400.0
+OPTIMAL_ACTION_PRIORITY = 80
 
 _TIME_UNIT_SECONDS = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "ns": 1e-9, "ps": 1e-12}
 
@@ -3416,7 +3417,7 @@ class PracticeSession:
     # Early exit when priority >= 80: 'optimal'.
     # Early exit when priority >= 50: 'acceptable'.
     def _recommendation_tier(self, priority):
-        if priority >= 80:
+        if priority >= OPTIMAL_ACTION_PRIORITY:
             return "optimal"
         if priority >= 50:
             return "acceptable"
@@ -3682,7 +3683,9 @@ class PracticeSession:
         )
         observed_count = len(observations)
         actions = []
-        for target_support in self._candidate_repair_target_support(candidate_combinations):
+        targets = self._candidate_repair_target_support(candidate_combinations)
+        max_support = max((target["supportingCombinationCount"] for target in targets), default=0)
+        for target_support in targets:
             support_count = int(target_support.get("supportingCombinationCount") or 0)
             support_ratio = support_count / candidate_count if candidate_count else 0.0
             priority, confidence = self._repair_action_priority(
@@ -3690,6 +3693,10 @@ class PracticeSession:
                 observed_count,
                 support_ratio,
             )
+            # When no measurement can distinguish the remaining hypotheses,
+            # equally supported best repairs deserve the same full credit.
+            if best_measurement_gain == 0 and support_count == max_support:
+                priority = max(priority, OPTIMAL_ACTION_PRIORITY)
             action_type = target_support["actionType"]
             rule = self.rule_engine.rules.get(action_type, {})
             fault_ids = _arr(target_support.get("faultIds"))

@@ -386,11 +386,11 @@ def _step_deduction_reasons(student_action, match_result, reference_before, info
             add("LOWER_INFORMATION_GAIN", f"该测点预期信息增益为 {expected_gain}，低于当前最佳值 {best_gain}。", "优先检测信息增益更高的测点。")
         if information_gain["candidateReductionCount"] <= 0 and match_quality != "optimal":
             add("NO_CANDIDATE_REDUCTION", "该检测步骤没有缩小候选故障组合范围。", "选择能将当前候选划分为不同观测结果的测点。")
-    elif action_type in {"replaceComponent", "replaceWire"}:
+    elif action_type in {"replaceComponent", "replaceWire"} and match_quality != "optimal":
         support_ratio = _score(matched_action.get("candidateSupportRatio"))
         if support_ratio < 1.0:
             add("LOW_TARGET_SUPPORT", f"该维修目标仅得到 {support_ratio} 的候选组合支持率。", "继续收集证据，或选择被更多候选组合共同支持的维修目标。")
-        if information_gain["bestAvailableInformationGain"] > 0 and match_quality != "optimal":
+        if information_gain["bestAvailableInformationGain"] > 0:
             add("PREMATURE_REPAIR", "仍存在具有信息增益的检测动作，当前更换时机偏早。", "先检测高信息增益测点，再决定维修目标。")
 
     if match_quality == "lowValue" and not reasons:

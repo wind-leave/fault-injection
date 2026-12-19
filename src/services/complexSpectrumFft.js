@@ -1,14 +1,48 @@
+// 模块定位：src/services/complexSpectrumFft.js。
+// 公开接口：fftComplexForward。
+/**
+ * 判断功率OfTwo（isPowerOfTwo）。
+ * @param value 值。
+ * 返回路径：value > 0 && (value & (value - 1)) === 0。
+ */
 function isPowerOfTwo(value) {
+  /**
+   * Determine power of two.
+   * Return case: value > 0 && (value & (value - 1)) === 0.
+   */
   return value > 0 && (value & (value - 1)) === 0;
 }
 
+/**
+ * 下一功率OfTwo（nextPowerOfTwo）。
+ * @param value 值。
+ * 返回路径：size。
+ */
 function nextPowerOfTwo(value) {
+  /**
+   * Coordinate next power of two.
+   * Return case: the size value.
+   */
   let size = 1;
   while (size < value) size *= 2;
   return size;
 }
 
+/**
+ * radix2（radix2）。
+ * @param real 实部。
+ * @param imaginary 虚部。
+ * @param inverse inverse；省略时使用 false。
+ * 此函数没有显式返回值；调用效果由函数体中的状态更新或调用体现。
+ * 分支条件：index < reversed；满足时进入对应处理路径。
+ * 分支条件：inverse；满足时进入对应处理路径。
+ * 成员写入：real[even]、imaginary[even]、real[odd]、imaginary[odd]、real[index]、imaginary[index]；调用时需考虑这些状态变更。
+ */
 function radix2(real, imaginary, inverse = false) {
+  /**
+   * Coordinate radix2.
+   * Updates member state: real[], imaginary[].
+   */
   const size = real.length;
   for (let index = 1, reversed = 0; index < size; index += 1) {
     let bit = size >> 1;
@@ -58,6 +92,15 @@ function radix2(real, imaginary, inverse = false) {
  * of silently rounding it to 131,072 points and misreporting its resolution.
  */
 export function fftComplexForward(inputReal, inputImaginary) {
+  /**
+   * Coordinate fft complex forward.
+   * Return case: an object with real, imaginary.
+   * Early exit when !size || inputImaginary.length !== size: an object with real, imaginary.
+   * Updates member state: leftReal[], leftImaginary[], rightReal[].
+   * Updates member state: rightImaginary[], real[], imaginary[].
+   * Delegates to isPowerOfTwo, Float64Array.from, radix2.
+   * Delegates to nextPowerOfTwo.
+   */
   const size = inputReal.length;
   if (!size || inputImaginary.length !== size) {
     return { real: new Float64Array(), imaginary: new Float64Array() };

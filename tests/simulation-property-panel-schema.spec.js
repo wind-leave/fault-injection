@@ -206,7 +206,9 @@ describe('simulation property panel schema service', () => {
     document.querySelector('[data-simulation-parameter="scale"]').value = '0.75';
 
     expect(readSimulationBlockValuesFromPanel(node, document, { binding })).toEqual({
+      portDisplayNames: { inputs: [], outputs: [], middleVars: [] },
       values: {
+        name: '',
         parameterValues: { bias: 3, scale: 0.75 }, parameterUnits: {},
         powerInputs: [{ name: '电源输入', type: '电源', supplyType: 'DC', voltage: '28V' }], powerOutputs: []
       },
@@ -241,7 +243,7 @@ describe('simulation property panel schema service', () => {
 
     expect(html).not.toContain('电源接口');
     expect(readSimulationBlockValuesFromPanel(node, document, { binding }).values).toEqual({
-      parameterValues: {}, parameterUnits: {}
+      name: '', parameterValues: {}, parameterUnits: {}
     });
   });
 
@@ -264,7 +266,9 @@ describe('simulation property panel schema service', () => {
     document.querySelector('[data-simulation-parameter-unit="center_frequency_hz"]').value = 'kHz';
 
     expect(readSimulationBlockValuesFromPanel(node, document, { binding })).toEqual({
+      portDisplayNames: { inputs: [], outputs: [], middleVars: [] },
       values: {
+        name: '',
         parameterValues: { center_frequency_hz: 5000 },
         parameterUnits: { center_frequency_hz: 'kHz' },
         powerInputs: [{ name: '电源输入', type: '电源', supplyType: 'DC', voltage: '28V' }], powerOutputs: []

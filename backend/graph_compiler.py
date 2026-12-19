@@ -1,8 +1,13 @@
+# Python 模块：backend/graph_compiler.py。
+# 公开定义：ExecutableNode、ExecutableEdge、MeasurementBinding、ExecutableGraph、compile_graph。
+# 依赖模块：dataclasses、backend.schemas。
 from dataclasses import dataclass, field
 
 from backend.schemas import SimulationBackendError, normalize_port_data_type, validate_executable_package
 
 
+# 可执行节点（ExecutableNode）。
+# 类接口：__post_init__。
 @dataclass(frozen=True)
 class ExecutableNode:
     id: str
@@ -22,12 +27,21 @@ class ExecutableNode:
     module_input_bindings: tuple = field(init=False)
     module_output_bindings: tuple = field(init=False)
 
+    # 提交初始化（__post_init__）。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：self.type == 'display_console' and len(set(output_names)) != len(output_names)；满足时执行对应分支。
+    # Coordinate post init.
+    # Delegates to object.__setattr__.
     def __post_init__(self):
         output_names = (
             tuple(port["name"] for port in self.input_ports)
             if self.type == "display_console" and self.input_ports
             else tuple(self.outputs or ("output",))
         )
+        if self.type == "display_console" and len(set(output_names)) != len(output_names):
+            # Console traces are keyed by output name, so duplicate labels
+            # would otherwise overwrite the signal from the preceding port.
+            output_names = tuple(f"input-{index}" for index in range(len(output_names)))
         module_outputs = tuple(self.module.outputs or ()) if self.module is not None else ()
         object.__setattr__(self, "output_names", output_names)
         object.__setattr__(self, "module_input_bindings", tuple(enumerate(self.module.inputs)) if self.module is not None else ())
@@ -37,6 +51,7 @@ class ExecutableNode:
         ))
 
 
+# 可执行连线（ExecutableEdge）。
 @dataclass(frozen=True)
 class ExecutableEdge:
     id: str
@@ -49,6 +64,7 @@ class ExecutableEdge:
     source_output_validated: bool = False
 
 
+# 测量绑定（MeasurementBinding）。
 @dataclass(frozen=True)
 class MeasurementBinding:
     id: str
@@ -59,6 +75,8 @@ class MeasurementBinding:
     source_edge: object = None
 
 
+# 可执行图（ExecutableGraph）。
+# 类接口：__post_init__。
 @dataclass(frozen=True)
 class ExecutableGraph:
     nodes: dict
@@ -71,7 +89,16 @@ class ExecutableGraph:
     step_size: float
     input_plans: dict = field(init=False, repr=False)
     recorded_node_ids: frozenset = field(init=False)
+    remaining_roots: tuple = field(init=False, repr=False)
 
+    # 提交初始化（__post_init__）。
+    # 无显式返回数据；主要通过状态更新或下游调用完成处理。
+    # 分支条件：node.type == 'display_console'；满足时执行对应分支。
+    # 分支条件：not edge.is_power and self.nodes[edge.target_node_id].type in {'instrument_scope', 'instrument_spectrum', 'instrument_logger', 'instrument_multimeter'；满足时执行对应分支。
+    # Coordinate post init.
+    # Updates member state: plans[], selected.
+    # Delegates to self.nodes.items, self.incoming.get, selected.add.
+    # Delegates to object.__setattr__, frozenset.
     def __post_init__(self):
         # Cache topology only; parameters and fault state remain live at each step.
         plans = {}
@@ -92,7 +119,43 @@ class ExecutableGraph:
         object.__setattr__(self, "input_plans", plans)
         object.__setattr__(self, "recorded_node_ids", frozenset(selected))
 
+        # Measurements run first. Keep the original DFS order for every other
+        # branch, including feedback loops, without revisiting its upstream nodes.
+        covered = set()
 
+        def cover(node_id):
+            if node_id in covered:
+                return
+            covered.add(node_id)
+            for incoming_edge in plans[node_id][0]:
+                cover(incoming_edge.source_node_id)
+
+        for point in self.measurements:
+            if self.nodes[point.scope_node_id].type != "instrument_scope":
+                cover(point.scope_node_id)
+            elif point.source_edge is not None:
+                cover(point.source_edge.source_node_id)
+        roots = []
+        for node_id in self.nodes:
+            if node_id not in covered:
+                roots.append(node_id)
+                cover(node_id)
+        object.__setattr__(self, "remaining_roots", tuple(roots))
+
+
+# 连线端口（_edge_port）。
+# 参数 edge：连线。
+# 参数 key：键。
+# 返回路径：0。
+# 返回路径：value。
+# 分支条件：isinstance(value, bool) or not isinstance(value, int) or value < 0；满足时执行对应分支。
+# Coordinate edge port.
+# Input edge: Compiled connection joining a source port to a target port.
+# Input key: Key supplied by the caller.
+# Return case: 0.
+# Return case: the value value.
+# Early exit when isinstance(value, bool) or not isinstance(value, int) or value < 0: 0.
+# Delegates to edge.get.
 def _edge_port(edge, key):
     value = edge.get(key, 0)
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -100,6 +163,20 @@ def _edge_port(edge, key):
     return value
 
 
+# 测量端口（_measurement_port）。
+# 参数 point：点。
+# 返回路径：value。
+# 返回路径：0。
+# 返回路径：max(index - 1, 0)。
+# 分支条件：isinstance(value, int) and (not isinstance(value, bool)) and (value >= 0)；满足时执行对应分支。
+# 分支条件：channel.startswith('ch')；满足时执行对应分支。
+# Coordinate measurement port.
+# Input point: Measurement-point metadata and endpoint bindings.
+# Return case: the value value.
+# Return case: 0.
+# Return case: the result of max.
+# Early exit when isinstance(value, int) and (not isinstance(value, bool)) and (value >= 0): the value value.
+# Delegates to point.get, channel.startswith.
 def _measurement_port(point):
     value = point.get("targetPortIndex")
     if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
@@ -114,6 +191,17 @@ def _measurement_port(point):
     return 0
 
 
+# 测量向量索引（_measurement_vector_index）。
+# 参数 point：点。
+# 返回路径：0。
+# 返回路径：max(0, int(value))。
+# 分支条件：isinstance(value, bool)；满足时执行对应分支。
+# Coordinate measurement vector index.
+# Input point: Measurement-point metadata and endpoint bindings.
+# Return case: 0.
+# Return case: the result of max.
+# Early exit when isinstance(value, bool): 0.
+# Delegates to point.get.
 def _measurement_vector_index(point):
     value = point.get("vectorIndex", 0)
     if isinstance(value, bool):
@@ -124,6 +212,17 @@ def _measurement_vector_index(point):
         return 0
 
 
+# 端口定义（_port_definition）。
+# 参数 port：端口。
+# 参数 index：索引。
+# 参数 direction：方向。
+# 返回字段：id（标识）、name（名称）、dataType（数据类型）、vectorLength（向量长度）、collectionKind（集合类别）、allowsVector（allows向量）、unit（单位）、referenceFrequencyHz（reference频率Hz）、impedanceOhm（impedanceOhm）、voltage（电压）、supplyType（supply类型）。
+# Coordinate port definition.
+# Input port: Port supplied by the caller.
+# Input index: Index supplied by the caller.
+# Input direction: Direction supplied by the caller.
+# Return case: a dictionary with id, name, dataType, vectorLength, collectionKind, allowsVector, unit, referenceFrequencyHz, impedanceOhm, voltage, supplyType.
+# Delegates to port.get, normalize_port_data_type.
 def _port_definition(port, index, direction):
     name = str(port.get("name") or port.get("id") or f"{direction}-{index}")
     return {
@@ -141,6 +240,24 @@ def _port_definition(port, index, direction):
     }
 
 
+# compile图（compile_graph）。
+# 参数 package：包。
+# 参数 registry：注册表。
+# 返回路径：ExecutableGraph(nodes=nodes, edges=edges, incoming=incoming, measurements=measurements, reported_node_ids=frozenset((node_id for node_id in package.ge。
+# 分支条件：node['type'] == 'simulation_block'；满足时执行对应分支。
+# 分支条件：source_id not in nodes；满足时执行对应分支。
+# 显式异常：SimulationBackendError；调用方需沿现有异常路径处理。
+# Coordinate compile graph.
+# Input package: Package supplied by the caller.
+# Input registry: Registry supplied by the caller.
+# Return case: the result of ExecutableGraph.
+# Updates member state: nodes[], occupied_inputs[], edges.
+# Updates member state: incoming, node.prepared_call.trusted_inputs, measurements.
+# Delegates to validate_executable_package, node.get, binding.get.
+# Delegates to registry.require, _port_definition, output.get.
+# Delegates to ExecutableNode, module.prepare, edge.get.
+# Raises SimulationBackendError('EDGE_ENDPOINT_NOT_FOUND', f'edges[{index}].sourceNodeId', f'source node not found: {source_id}').
+# Raises SimulationBackendError('EDGE_ENDPOINT_NOT_FOUND', f'edges[{index}].targetNodeId', f'target node not found: {target_id}').
 def compile_graph(package, registry):
     validate_executable_package(package)
     raw_nodes = package["nodes"]

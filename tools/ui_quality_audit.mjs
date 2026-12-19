@@ -5,6 +5,12 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const asJson = process.argv.includes('--json');
 
+/**
+ * Read project file.
+ * @param relativePath Relative path supplied by the caller.
+ * @returns the result of readFileSync.
+ * Delegates to readFileSync, path.join.
+ */
 function readProjectFile(relativePath) {
   return readFileSync(path.join(repoRoot, relativePath), 'utf8');
 }
@@ -26,14 +32,36 @@ const files = {
   platformFileMapDoc: readProjectFile('docs/platform-file-map.md')
 };
 
+/**
+ * Coordinate count.
+ * @param text Text supplied by the caller.
+ * @param pattern Pattern supplied by the caller.
+ * @returns (text.match(pattern) || []).length.
+ * Delegates to text.match.
+ */
 function count(text, pattern) {
   return (text.match(pattern) || []).length;
 }
 
+/**
+ * Check for all.
+ * @param text Text supplied by the caller.
+ * @param needles Needles supplied by the caller.
+ * @returns the boolean match result.
+ * Delegates to needles.every.
+ */
 function hasAll(text, needles) {
   return needles.every((needle) => text.includes(needle));
 }
 
+/**
+ * Coordinate make audit.
+ * @returns the audit value.
+ * Updates member state: audit.suggestions.
+ * Delegates to check, files.consoleCss.includes, files.app.includes.
+ * Delegates to files.baseCss.includes, files.header.includes, files.canvas.includes.
+ * Delegates to hasAll, files.componentsCss.includes, files.statusbar.includes.
+ */
 function makeAudit() {
   const audit = {
     title: 'GZ Fault Platform UI Quality Audit',
@@ -77,6 +105,16 @@ function makeAudit() {
     suggestions: []
   };
 
+  /**
+   * Coordinate check.
+   * @param id Stable identifier supplied by the caller.
+   * @param title Title supplied by the caller.
+   * @param passed Passed supplied by the caller.
+   * @param detail Detail supplied by the caller.
+   * @param source Source record or source value for this operation.
+   * Updates member state: audit.passed, audit.blocking.
+   * Delegates to audit.passed.push, audit.blocking.push.
+   */
   function check(id, title, passed, detail, source) {
     const item = { id, title, detail, source };
     if (passed) {
@@ -462,6 +500,10 @@ function makeAudit() {
   return audit;
 }
 
+/**
+ * Coordinate print text report.
+ * @param audit Audit supplied by the caller.
+ */
 function printTextReport(audit) {
   console.log(audit.title);
   console.log(`Generated: ${audit.generatedAt}`);
